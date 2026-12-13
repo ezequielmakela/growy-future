@@ -17,7 +17,7 @@ class Category(models.Model):
     sort_order = models.IntegerField(default=0)
 
     class Meta:
-        ordering = ['sort_order'] # Senior: Garante que a ordem no banco é a mesma do frontend
+        ordering = ['sort_order']
 
     def __str__(self):
         return f"{self.name} ({self.restaurant.name})"
@@ -28,7 +28,7 @@ class Product(models.Model):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
-    cost_price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00) # O Segredo do Konta
+    cost_price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     image_url = models.URLField(blank=True, null=True)
     is_star = models.BooleanField(default=False)
 
@@ -71,7 +71,6 @@ class Order(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
-        # Senior: UUID evita colisões de ID se 100 pessoas pedirem ao mesmo tempo
         if not self.order_code:
             unique_id = str(uuid.uuid4()).split('-')[0].upper()
             self.order_code = f"{self.restaurant.prefix}-{unique_id}"
@@ -84,8 +83,18 @@ class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
     quantity = models.IntegerField()
-    unit_price = models.DecimalField(max_digits=12, decimal_places=2) # O preço guardado no momento da compra (Histórico)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     notes = models.TextField(blank=True, null=True)
 
     def __str__(self):
         return f"{self.quantity}x {self.product.name}"
+
+class Expense(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name='expenses')
+    description = models.CharField(max_length=255)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    category = models.CharField(max_length=100, blank=True)
+
+    def __str__(self):
+        return f"{self.description} - {self.amount}"
