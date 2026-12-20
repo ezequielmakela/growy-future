@@ -7,20 +7,15 @@ class Restaurant(models.Model):
     prefix = models.CharField(max_length=5, default="GRW")
     branding = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return self.name
+    def __str__(self): return self.name
 
 class Category(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name='categories')
     name = models.CharField(max_length=255)
     sort_order = models.IntegerField(default=0)
-
     class Meta:
         ordering = ['sort_order']
-
-    def __str__(self):
-        return f"{self.name} ({self.restaurant.name})"
+    def __str__(self): return f"{self.name} ({self.restaurant.name})"
 
 class Product(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE)
@@ -31,9 +26,7 @@ class Product(models.Model):
     cost_price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     image_url = models.URLField(blank=True, null=True)
     is_star = models.BooleanField(default=False)
-
-    def __str__(self):
-        return self.name
+    def __str__(self): return self.name
 
 class Customer(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE)
@@ -42,12 +35,8 @@ class Customer(models.Model):
     total_visits = models.IntegerField(default=0)
     total_spent = models.DecimalField(max_digits=14, decimal_places=2, default=0.00)
     last_visit_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        unique_together = ('restaurant', 'whatsapp')
-
-    def __str__(self):
-        return f"{self.name} - {self.whatsapp}"
+    class Meta: unique_together = ('restaurant', 'whatsapp')
+    def __str__(self): return f"{self.name} - {self.whatsapp}"
 
 class Order(models.Model):
     STATUS_CHOICES = [
@@ -59,8 +48,8 @@ class Order(models.Model):
     PAYMENT_STATUS = [
         ('pending', 'Aguardando Pagamento'),
         ('paid', 'Pago'),
+        ('refunded', 'Reembolsado'),
     ]
-
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE)
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True)
     order_code = models.CharField(max_length=50, unique=True, blank=True)
@@ -69,15 +58,11 @@ class Order(models.Model):
     payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default='pending')
     total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0.00)
     created_at = models.DateTimeField(auto_now_add=True)
-
     def save(self, *args, **kwargs):
         if not self.order_code:
-            unique_id = str(uuid.uuid4()).split('-')[0].upper()
-            self.order_code = f"{self.restaurant.prefix}-{unique_id}"
+            self.order_code = f"{self.restaurant.prefix}-{str(uuid.uuid4()).split('-')[0].upper()}"
         super().save(*args, **kwargs)
-
-    def __str__(self):
-        return self.order_code
+    def __str__(self): return self.order_code
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
@@ -85,9 +70,7 @@ class OrderItem(models.Model):
     quantity = models.IntegerField()
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     notes = models.TextField(blank=True, null=True)
-
-    def __str__(self):
-        return f"{self.quantity}x {self.product.name}"
+    def __str__(self): return f"{self.quantity}x {self.product.name}"
 
 class Expense(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name='expenses')
@@ -95,6 +78,4 @@ class Expense(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     date = models.DateField()
     category = models.CharField(max_length=100, blank=True)
-
-    def __str__(self):
-        return f"{self.description} - {self.amount}"
+    def __str__(self): return f"{self.description} - {self.amount}"

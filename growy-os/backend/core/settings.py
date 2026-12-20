@@ -27,6 +27,9 @@ DEBUG = True
 
 ALLOWED_HOSTS = []
 
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 
 # Application definition
 
@@ -134,7 +137,7 @@ MAILERS = {
     },
 }
 
-CORS_ALLOW_ALL_ORIGINS = True 
+CORS_ALLOW_ALL_ORIGINS = True
 
 # Configuração Django Ninja
 NINJA_PAGINATION_CLASS = 'ninja.pagination.LimitOffsetPagination'
