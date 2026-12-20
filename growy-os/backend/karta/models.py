@@ -13,8 +13,7 @@ class Category(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name='categories')
     name = models.CharField(max_length=255)
     sort_order = models.IntegerField(default=0)
-    class Meta:
-        ordering = ['sort_order']
+    class Meta: ordering = ['sort_order']
     def __str__(self): return f"{self.name} ({self.restaurant.name})"
 
 class Product(models.Model):
@@ -39,17 +38,8 @@ class Customer(models.Model):
     def __str__(self): return f"{self.name} - {self.whatsapp}"
 
 class Order(models.Model):
-    STATUS_CHOICES = [
-        ('received', 'Recebido'),
-        ('preparing', 'Em Preparação'),
-        ('delivered', 'Entregue'),
-        ('cancelled', 'Cancelado'),
-    ]
-    PAYMENT_STATUS = [
-        ('pending', 'Aguardando Pagamento'),
-        ('paid', 'Pago'),
-        ('refunded', 'Reembolsado'),
-    ]
+    STATUS_CHOICES = [('received','Recebido'),('preparing','Em Preparação'),('delivered','Entregue'),('cancelled','Cancelado')]
+    PAYMENT_STATUS = [('pending','Aguardando Pagamento'),('paid','Pago'),('refunded','Reembolsado')]
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE)
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True)
     order_code = models.CharField(max_length=50, unique=True, blank=True)

@@ -1,17 +1,11 @@
-# Python
 __pycache__/
 *.pyc
 venv/
 .venv/
-*.sqlite3
-.env
-
-# Node
 node_modules/
 .next/
 out/
 dist/
-
-# OS
-.DS_Store
-Thumbs.db
+.env
+db.sqlite3
+media/

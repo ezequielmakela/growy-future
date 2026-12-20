@@ -12,7 +12,6 @@ from .models import Restaurant, Product, Order, OrderItem, Customer, Category, E
 
 api = NinjaAPI()
 
-# ---------- SCHEMAS ----------
 class SuggestedPairOut(Schema):
     id: int
     name: str
@@ -87,11 +86,10 @@ class BrandingIn(Schema):
     background_color: Optional[str] = None
     text_color: Optional[str] = None
 
-# ---------- CROSS-SELL ----------
 PAIR_RULES = [
-    (('pizza', 'pizzas'), ['bebida', 'bebidas', 'sumo', 'suco', 'refrigerante']),
-    (('hambur', 'hambúrguer', 'burger', 'burgers'), ['bebida', 'bebidas', 'gasosa', 'refrigerante']),
-    (('doce', 'doces', 'sobremesa', 'sobremesas', 'cinnabon', 'bolo', 'brownie'), ['café', 'cafe', 'cappuccino', 'espresso']),
+    (('pizza','pizzas'), ['bebida','bebidas','sumo','suco','refrigerante']),
+    (('hambur','hambúrguer','burger','burgers'), ['bebida','bebidas','gasosa','refrigerante']),
+    (('doce','doces','sobremesa','sobremesas','cinnabon','bolo','brownie'), ['café','cafe','cappuccino','espresso']),
 ]
 
 def suggest_pair(product, all_products):
@@ -104,14 +102,12 @@ def suggest_pair(product, all_products):
                 if any(t in ph for t in targets): return p
     return None
 
-# ---------- KARTA ----------
 @api.get("/karta/{slug}", response=RestaurantOut)
 def get_karta(request, slug: str):
     restaurant = get_object_or_404(Restaurant, slug=slug)
     products = list(Product.objects.filter(restaurant=restaurant).select_related('category'))
     by_cat = {}
     for p in products: by_cat.setdefault(p.category_id, []).append(p)
-
     categories_out = []
     for cat in Category.objects.filter(restaurant=restaurant).order_by('sort_order'):
         items_out = []
@@ -120,12 +116,9 @@ def get_karta(request, slug: str):
             items_out.append({
                 "id": p.id, "name": p.name, "description": p.description,
                 "price": float(p.price), "image_url": p.image_url, "is_star": p.is_star,
-                "suggested_pair": {
-                    "id": pair.id, "name": pair.name, "price": float(pair.price), "image_url": pair.image_url,
-                } if pair else None,
+                "suggested_pair": {"id": pair.id, "name": pair.name, "price": float(pair.price), "image_url": pair.image_url} if pair else None,
             })
         categories_out.append({"id": cat.id, "name": cat.name, "products": items_out})
-
     return {"name": restaurant.name, "slug": restaurant.slug, "branding": restaurant.branding or {}, "categories": categories_out}
 
 @api.post("/karta/{slug}/order")
@@ -139,24 +132,21 @@ def create_order(request, slug: str, payload: OrderIn):
                 restaurant=restaurant, whatsapp=payload.whatsapp,
                 defaults={'name': payload.customer_name or 'Cliente'},
             )
-            customer.last_visit_at = timezone.now()
-            customer.save()
+            customer.last_visit_at = timezone.now(); customer.save()
         order = Order.objects.create(restaurant=restaurant, customer=customer, table_number=payload.table_number, status='received')
         for item in payload.items:
             product = get_object_or_404(Product, id=item.product_id, restaurant=restaurant)
             total_amount += (product.price * item.quantity)
             OrderItem.objects.create(order=order, product=product, quantity=item.quantity, unit_price=product.price, notes=item.notes)
-        order.total_amount = total_amount
-        order.save()
+        order.total_amount = total_amount; order.save()
     return {"order_code": order.order_code}
 
-# ---------- KDS ----------
 @api.get("/kds/{slug}/orders")
 def get_kds_orders(request, slug: str):
     restaurant = get_object_or_404(Restaurant, slug=slug)
     cutoff = timezone.now() - timedelta(hours=2)
     orders = Order.objects.filter(restaurant=restaurant).filter(
-        Q(status__in=['received', 'preparing']) | Q(status='delivered', created_at__gte=cutoff)
+        Q(status__in=['received','preparing']) | Q(status='delivered', created_at__gte=cutoff)
     ).prefetch_related('items__product').order_by('created_at')
     return [{
         "id": o.id, "order_code": o.order_code, "table_number": o.table_number,
@@ -168,9 +158,8 @@ def get_kds_orders(request, slug: str):
 @api.patch("/kds/orders/{order_id}/status")
 def update_order_status(request, order_id: int, payload: dict):
     order = get_object_or_404(Order, id=order_id)
-    if payload.get('status') in ['preparing', 'delivered']:
-        order.status = payload['status']
-        order.save()
+    if payload.get('status') in ['preparing','delivered']:
+        order.status = payload['status']; order.save()
     return {"success": True, "status": order.status}
 
 @api.patch("/kds/orders/{order_id}/payment")
@@ -178,8 +167,7 @@ def update_order_payment(request, order_id: int, payload: dict):
     order = get_object_or_404(Order, id=order_id)
     if payload.get('payment_status') == 'paid' and order.payment_status != 'paid':
         with transaction.atomic():
-            order.payment_status = 'paid'
-            order.save()
+            order.payment_status = 'paid'; order.save()
             if order.customer:
                 order.customer.total_visits += 1
                 order.customer.total_spent += order.total_amount
@@ -195,12 +183,9 @@ def refund_order(request, order_id: int):
             c.total_visits = max(0, c.total_visits - 1)
             c.total_spent = max(0, c.total_spent - order.total_amount)
             c.save()
-        order.payment_status = 'refunded'
-        order.status = 'cancelled'
-        order.save()
+        order.payment_status = 'refunded'; order.status = 'cancelled'; order.save()
     return {"success": True}
 
-# ---------- ADMIN ----------
 @api.get("/admin/{slug}/restaurant")
 def get_admin_restaurant(request, slug: str):
     r = get_object_or_404(Restaurant, slug=slug)
@@ -224,19 +209,13 @@ def get_admin_dashboard(request, slug: str):
 @api.get("/admin/{slug}/products")
 def list_admin_products(request, slug: str):
     restaurant = get_object_or_404(Restaurant, slug=slug)
-    return [{
-        "id": p.id, "name": p.name, "description": p.description, "price": float(p.price),
-        "is_star": p.is_star, "image_url": p.image_url, "category_id": p.category_id, "category": p.category.name,
-    } for p in Product.objects.filter(restaurant=restaurant).select_related('category')]
+    return [{"id": p.id, "name": p.name, "description": p.description, "price": float(p.price), "is_star": p.is_star, "image_url": p.image_url, "category_id": p.category_id, "category": p.category.name} for p in Product.objects.filter(restaurant=restaurant).select_related('category')]
 
 @api.post("/admin/{slug}/products")
 def create_admin_product(request, slug: str, payload: ProductIn):
     restaurant = get_object_or_404(Restaurant, slug=slug)
     category = get_object_or_404(Category, id=payload.category_id, restaurant=restaurant)
-    product = Product.objects.create(
-        restaurant=restaurant, category=category, name=payload.name, description=payload.description,
-        price=payload.price, cost_price=payload.cost_price, is_star=payload.is_star, image_url=payload.image_url,
-    )
+    product = Product.objects.create(restaurant=restaurant, category=category, name=payload.name, description=payload.description, price=payload.price, cost_price=payload.cost_price, is_star=payload.is_star, image_url=payload.image_url)
     return {"success": True, "id": product.id}
 
 @api.patch("/admin/products/{product_id}")
@@ -245,8 +224,7 @@ def update_admin_product(request, product_id: int, payload: ProductPatch):
     data = payload.dict(exclude_unset=True)
     if 'category_id' in data and data['category_id']:
         cat = get_object_or_404(Category, id=data['category_id'], restaurant=product.restaurant)
-        product.category = cat
-        del data['category_id']
+        product.category = cat; del data['category_id']
     for k, v in data.items():
         if v is not None: setattr(product, k, v)
     product.save()
@@ -272,15 +250,12 @@ def create_admin_category(request, slug: str, payload: CategoryIn):
 @api.patch("/admin/categories/{cat_id}")
 def update_admin_category(request, cat_id: int, payload: CategoryIn):
     c = get_object_or_404(Category, id=cat_id)
-    c.name = payload.name
-    c.sort_order = payload.sort_order
-    c.save()
+    c.name = payload.name; c.sort_order = payload.sort_order; c.save()
     return {"success": True}
 
 @api.delete("/admin/categories/{cat_id}")
 def delete_admin_category(request, cat_id: int):
-    c = get_object_or_404(Category, id=cat_id)
-    c.delete()
+    c = get_object_or_404(Category, id=cat_id); c.delete()
     return {"success": True}
 
 @api.patch("/admin/{slug}/branding")
@@ -290,8 +265,7 @@ def update_branding(request, slug: str, payload: BrandingIn):
     if payload.primary_color: branding['primary_color'] = payload.primary_color
     if payload.background_color: branding['background_color'] = payload.background_color
     if payload.text_color: branding['text_color'] = payload.text_color
-    restaurant.branding = branding
-    restaurant.save()
+    restaurant.branding = branding; restaurant.save()
     return {"success": True, "branding": branding}
 
 @api.post("/admin/{slug}/upload-image")
@@ -307,7 +281,6 @@ def upload_image(request, slug: str, file: UploadedFile = File(...)):
         for chunk in file.chunks(): f.write(chunk)
     return {"url": f"{settings.MEDIA_URL}products/{filename}"}
 
-# ---------- KONTA ----------
 @api.get("/konta/{slug}/profit")
 def get_profit(request, slug: str):
     restaurant = get_object_or_404(Restaurant, slug=slug)
