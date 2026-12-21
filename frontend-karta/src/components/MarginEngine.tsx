@@ -162,9 +162,7 @@ export function MarginEngine() {
           </BorderBeam>
         </motion.div>
 
-        <p className="mt-5 text-center text-xs leading-relaxed text-[#101b30]/45">
-          Margem bruta: não inclui renda, salários, energia nem taxas.
-        </p>
+    
       </div>
     </section>
   );
