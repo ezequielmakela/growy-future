@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 
-interface WindowWithWebkitAudio extends Window {
+interface WebkitAudioWindow {
+  AudioContext?: typeof AudioContext;
   webkitAudioContext?: typeof AudioContext;
 }
 
@@ -24,9 +25,10 @@ export default function KDSPage() {
 
   const playChime = () => {
     try {
-      const win = window as WindowWithWebkitAudio;
+      const win = window as unknown as WebkitAudioWindow;
       const Ctx = win.AudioContext || win.webkitAudioContext;
       if (!Ctx) return;
+
       const ctx = new Ctx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -39,7 +41,7 @@ export default function KDSPage() {
       osc.stop(ctx.currentTime + 0.3);
       osc.onended = () => void ctx.close();
     } catch {
-      // áudio bloqueado
+      // áudio bloqueado pelo browser
     }
   };
 
@@ -128,7 +130,7 @@ export default function KDSPage() {
   };
 
   const refund = async (id: number) => {
-    if (!confirm("Reembolsar este pedido? Sai do faturamento e do Conta."))
+    if (!confirm("Reembolsar este pedido? Sai do faturamento e do Konta."))
       return;
     setOrders((prev) => prev.filter((o) => o.id !== id));
     await fetch(`${API}/api/kds/orders/${id}/refund`, { method: "PATCH" });
