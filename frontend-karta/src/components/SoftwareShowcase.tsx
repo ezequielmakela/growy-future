@@ -10,14 +10,17 @@ import {
   motion,
   useMotionValueEvent,
   useScroll,
+  useSpring,
   useTransform,
 } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
 
 const GOLD = "#b89a62";
 const NAVY = "#101b30";
-const SCROLL_PER_STEP = 70; // em svh
+const CREAM = "#f3f1eb";
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+const SCROLL_PER_STEP = 70; // em svh: maior = troca mais lenta
 
 function useLoop(length: number, ms: number) {
   const [i, setI] = useState(0);
@@ -28,78 +31,165 @@ function useLoop(length: number, ms: number) {
   return i;
 }
 
-/* 01 — KARTA */
+/* 01: pedido */
+const STATUS = ["Enviado", "Na cozinha", "Em preparo"];
+
 function KartaVisual() {
-  const phase = useLoop(6, 1100);
+  const phase = useLoop(7, 900); // 0 parado, 1 toque, 2-4 estados, 5-6 pausa
   const sent = phase >= 2;
-  const ticket = phase >= 3;
+  const status = Math.min(phase - 2, 2);
 
   return (
-    <div className="flex h-full flex-col justify-center gap-4 sm:gap-6">
-      <div className="flex items-center gap-4">
-        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full sm:h-20 sm:w-20">
-          <Image
-            src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=200&q=80"
-            alt="Petite Burger"
-            fill
-            unoptimized
-            className="object-cover"
-          />
-        </div>
-        <div className="flex-1">
-          <p className="font-display text-lg font-semibold text-[#f3f1eb] sm:text-2xl">
-            Petite Burger
-          </p>
-          <p className="text-sm text-white/55">Mesa 04</p>
-        </div>
-        <p className="font-display text-base font-semibold tabular-nums text-[#b89a62] sm:text-xl">
-          6.500 Kz
-        </p>
-      </div>
+    <div className="flex w-full flex-col items-center">
+      <motion.div
+        className="relative h-[92px] w-[92px] overflow-hidden rounded-full shadow-[0_24px_50px_-12px_rgba(184,154,98,0.45)] md:h-28 md:w-28"
+        animate={{ rotate: sent ? 8 : 0, scale: phase === 1 ? 0.95 : 1 }}
+        transition={{ duration: 0.8, ease: EASE }}
+      >
+        <Image
+          src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80"
+          alt="Petite Burger"
+          fill
+          unoptimized
+          className="object-cover"
+        />
+      </motion.div>
+
+      <p className="mt-4 font-display text-xl font-semibold tracking-tight text-[#f3f1eb]">
+        Petite Burger
+      </p>
+      <p className="text-sm text-white/45">Mesa 04 · 6.500 Kz</p>
 
       <motion.div
         aria-hidden
-        className="flex h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold sm:h-14"
+        className="mt-4 flex h-11 items-center justify-center gap-2 overflow-hidden rounded-full text-sm font-semibold"
         animate={{
-          scale: phase === 1 ? 0.96 : 1,
+          width: sent ? 180 : 140,
+          scale: phase === 1 ? 0.93 : 1,
           backgroundColor: sent ? "rgba(184,154,98,0.14)" : GOLD,
           color: sent ? GOLD : NAVY,
         }}
-        transition={{ duration: 0.25 }}
+        transition={{ duration: 0.45, ease: EASE }}
       >
         {sent ? (
           <>
-            <Check size={16} strokeWidth={3} /> Pedido enviado
+            <Check size={15} strokeWidth={3} /> Pedido enviado
           </>
         ) : (
-          <>
-            Pedir agora <ArrowRight size={16} />
-          </>
+          "Pedir agora"
         )}
       </motion.div>
 
-      <div className="h-[92px] sm:h-[108px]">
-        <AnimatePresence>
-          {ticket && (
-            <motion.div
-              initial={{ opacity: 0, y: -16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.45, ease: EASE }}
-              className="flex h-full flex-col justify-center gap-2 rounded-xl bg-[#f3f1eb] px-5 text-[#101b30]"
+      <div className="relative mt-6 w-full max-w-[300px]">
+        <div className="absolute inset-x-1 top-[3.5px] h-px bg-white/10">
+          <motion.div
+            className="h-px bg-[#b89a62]"
+            animate={{ width: `${Math.max(status, 0) * 50}%` }}
+            transition={{ duration: 0.7, ease: EASE }}
+          />
+        </div>
+        <div className="relative flex justify-between">
+          {STATUS.map((label, i) => (
+            <div
+              key={label}
+              className={`flex w-20 flex-col gap-2.5 ${
+                i === 0 ? "items-start" : i === 1 ? "items-center" : "items-end"
+              }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="font-display text-base font-semibold sm:text-lg">
-                  Cozinha
-                </span>
-                <span className="text-sm font-semibold">
-                  {phase >= 4 ? "Em preparo" : "Novo pedido"}
-                </span>
-              </div>
-              <p className="text-sm text-[#101b30]/65">
-                1× Petite Burger + Batata
+              <span
+                className={`h-2 w-2 rounded-full transition-all duration-500 ${
+                  i <= status
+                    ? "bg-[#b89a62] shadow-[0_0_12px_#b89a62]"
+                    : "bg-[#2a3142]"
+                }`}
+              />
+              <span
+                className={`text-xs transition-colors duration-500 ${
+                  i <= status ? "text-[#f3f1eb]" : "text-white/30"
+                }`}
+              >
+                {label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 02: fidelização */
+const RING = 2 * Math.PI * 90;
+const SEG = RING / 4;
+
+function VoltaVisual() {
+  const phase = useLoop(8, 850);
+  const visits = Math.min(phase + 1, 4);
+  const sent = phase >= 4;
+
+  return (
+    <div className="flex w-full flex-col items-center">
+      <div className="relative h-[176px] w-[176px] md:h-[216px] md:w-[216px]">
+        <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <circle
+              key={i}
+              cx={100}
+              cy={100}
+              r={90}
+              fill="none"
+              strokeWidth={5}
+              strokeLinecap="round"
+              strokeDasharray={`${SEG - 16} ${RING - SEG + 16}`}
+              strokeDashoffset={-(i * SEG + 8)}
+              className="transition-[stroke] duration-500"
+              stroke={i < visits ? GOLD : "rgba(255,255,255,0.08)"}
+            />
+          ))}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={visits}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.18 }}
+              className="font-display text-6xl font-semibold leading-none tabular-nums text-[#f3f1eb] md:text-7xl"
+            >
+              {visits}
+            </motion.span>
+          </AnimatePresence>
+          <span className="mt-1 text-sm text-white/45">de 4 visitas</span>
+        </div>
+      </div>
+
+      <div className="mt-6 flex h-[72px] w-full items-center justify-center">
+        <AnimatePresence mode="wait" initial={false}>
+          {sent ? (
+            <motion.div
+              key="msg"
+              initial={{ opacity: 0, y: 16, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: "spring", stiffness: 260, damping: 22 }}
+              className="rounded-[20px] rounded-bl-[4px] bg-[#f3f1eb] px-4 py-3 text-[#101b30]"
+            >
+              <p className="text-sm font-medium">O teu café é por nossa conta.</p>
+              <p className="mt-0.5 text-[11px] text-[#101b30]/50">
+                Enviado no WhatsApp
               </p>
             </motion.div>
+          ) : (
+            <motion.p
+              key="wait"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="text-sm text-white/35"
+            >
+              Maria, cliente da mesa 04
+            </motion.p>
           )}
         </AnimatePresence>
       </div>
@@ -107,81 +197,24 @@ function KartaVisual() {
   );
 }
 
-/* 02 — VOLTA */
-function VoltaVisual() {
-  const phase = useLoop(7, 1000);
-  const visits = Math.min(phase + 1, 4);
-  const sent = phase >= 4;
+/* 03: lucro */
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const PROFIT = [196, 214, 205, 248, 270, 262, 310, 298, 346, 372, 355, 420]; // milhares
+const W = 340;
+const H = 100;
+const LO = Math.min(...PROFIT) - 20;
+const HI = Math.max(...PROFIT);
+const PTS = PROFIT.map((v, i) => ({
+  x: 6 + (i * (W - 12)) / (PROFIT.length - 1),
+  y: 10 + (1 - (v - LO) / (HI - LO)) * (H - 20),
+}));
+const LINE = PTS.reduce((d, p, i) => {
+  if (i === 0) return `M${p.x},${p.y}`;
+  const prev = PTS[i - 1];
+  const mx = (prev.x + p.x) / 2;
+  return `${d} C${mx},${prev.y} ${mx},${p.y} ${p.x},${p.y}`;
+}, "");
 
-  return (
-    <div className="flex h-full flex-col justify-center gap-5 sm:gap-8">
-      <div>
-        <p className="text-sm text-white/55">Maria S. · Cliente #104</p>
-        <div className="mt-1 flex items-baseline gap-3">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={visits}
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -20, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="font-display text-[88px] font-semibold leading-none tabular-nums text-[#f3f1eb] sm:text-[140px]"
-            >
-              {visits}
-            </motion.span>
-          </AnimatePresence>
-          <span className="text-lg text-white/45 sm:text-2xl">de 4 visitas</span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-4 gap-1.5">
-        {[1, 2, 3, 4].map((n) => (
-          <div key={n} className="h-1.5 overflow-hidden rounded-full bg-white/10">
-            <motion.div
-              className="h-full origin-left bg-[#b89a62]"
-              initial={false}
-              animate={{ scaleX: n <= visits ? 1 : 0 }}
-              transition={{ duration: 0.5, ease: EASE }}
-            />
-          </div>
-        ))}
-      </div>
-
-      <div className="h-[72px]">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={sent ? "msg" : "wait"}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            {sent ? (
-              <div className="w-fit max-w-full rounded-2xl rounded-bl-sm bg-[#f3f1eb] px-4 py-3 text-[#101b30]">
-                <p className="text-sm font-medium">
-                  Volta esta semana: o teu café é nosso.
-                </p>
-                <p className="mt-0.5 text-xs text-[#101b30]/50">
-                  Enviado via WhatsApp
-                </p>
-              </div>
-            ) : (
-              <p className="pt-3 text-sm text-white/55">
-                {visits === 4
-                  ? "Recompensa desbloqueada"
-                  : `Faltam ${4 - visits} para a recompensa`}
-              </p>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
-/* 03 — KONTA */
-const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const PROFIT = [196, 214, 205, 248, 270, 262, 310, 298, 346, 372, 355, 420];
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 function AnimatedNumber({ value }: { value: number }) {
@@ -190,7 +223,7 @@ function AnimatedNumber({ value }: { value: number }) {
 
   useEffect(() => {
     const controls = animate(prev.current, value, {
-      duration: 0.5,
+      duration: 0.6,
       ease: EASE,
       onUpdate: (v) => {
         prev.current = v;
@@ -204,57 +237,53 @@ function AnimatedNumber({ value }: { value: number }) {
 }
 
 function KontaVisual() {
-  const idx = useLoop(PROFIT.length, 800);
+  const i = useLoop(PROFIT.length, 800);
+  const p = PTS[i];
 
   return (
-    <div className="flex h-full flex-col justify-center gap-4 sm:gap-7">
-      <div>
-        <p className="text-sm text-white/55">Lucro líquido</p>
-        <p className="mt-1 font-display text-[44px] font-semibold leading-none tracking-tight tabular-nums text-[#f3f1eb] sm:text-7xl">
-          <AnimatedNumber value={PROFIT[idx] * 1000} />
-          <span className="ml-2 text-lg text-white/40 sm:text-2xl">Kz</span>
-        </p>
-      </div>
+    <div className="flex w-full flex-col items-center">
+      <p className="text-sm text-white/45">Lucro em {MONTHS[i]}</p>
+      <p className="mt-2 flex items-baseline gap-2 font-display text-5xl font-semibold leading-none tracking-tight tabular-nums text-[#f3f1eb] md:text-6xl">
+        <AnimatedNumber value={PROFIT[i] * 1000} />
+        <span className="text-base font-medium text-white/35">Kz</span>
+      </p>
 
-      <div>
-        <div className="flex h-24 items-end gap-1.5 sm:h-40">
-          {PROFIT.map((v, i) => (
-            <motion.div
-              key={i}
-              className="flex-1 rounded-sm"
-              style={{ height: `${(v / 420) * 100}%` }}
-              animate={{
-                backgroundColor: i === idx ? GOLD : "rgba(255,255,255,0.09)",
-              }}
-              transition={{ duration: 0.3 }}
-            />
-          ))}
-        </div>
-        <div className="mt-2 flex gap-1.5">
-          {MONTHS.map((m, i) => (
-            <span
-              key={i}
-              className={`flex-1 text-center text-[11px] ${
-                i === idx ? "text-[#b89a62]" : "text-white/35"
-              }`}
-            >
-              {m}
-            </span>
-          ))}
-        </div>
-      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-6 w-full overflow-visible" aria-hidden>
+        <defs>
+          <linearGradient id="konta-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={GOLD} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={GOLD} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${LINE} L${W - 6},${H} L6,${H} Z`} fill="url(#konta-fill)" />
+        <motion.path
+          d={LINE}
+          fill="none"
+          stroke={GOLD}
+          strokeWidth={2}
+          strokeLinecap="round"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: 1 }}
+          transition={{ duration: 1.4, ease: EASE }}
+        />
+        <motion.g
+          initial={false}
+          animate={{ x: p.x, y: p.y }}
+          transition={{ type: "spring", stiffness: 180, damping: 24 }}
+        >
+          <circle r={11} fill={GOLD} fillOpacity={0.18} />
+          <circle r={4} fill={CREAM} />
+        </motion.g>
+      </svg>
 
-      <div className="flex justify-between">
+      <div className="mt-6 flex gap-10 text-center">
         {[
-          ["Faturamento", "1,2M"],
-          ["Margem", "35%"],
-          ["CMV", "38%"],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <p className="text-xs text-white/50">{k}</p>
-            <p className="font-display text-xl font-semibold text-[#f3f1eb] sm:text-2xl">
-              {v}
-            </p>
+          ["35%", "margem"],
+          ["38%", "custo dos pratos"],
+        ].map(([value, label]) => (
+          <div key={label}>
+            <p className="font-display text-2xl font-semibold text-[#f3f1eb]">{value}</p>
+            <p className="text-xs text-white/40">{label}</p>
           </div>
         ))}
       </div>
@@ -262,62 +291,42 @@ function KontaVisual() {
   );
 }
 
-/* STEPS */
+/* passos: título numa linha, frase curta */
 const STEPS = [
   {
     id: "karta",
-    name: "Karta",
-    tag: "Menu digital",
-    title: "O cliente pede em 3 toques, a cozinha recebe sem ruído.",
-    desc: "Menu digital via QR code, sem app para instalar. Pedido organizado em tempo real.",
-    bullets: [
-      "Pedido em 3 cliques na mesa",
-      "Nome + WhatsApp capturados sem fricção",
-      "Entra direto no ecrã da cozinha",
-    ],
+    title: "Pedidos sem ruído.",
+    line: "O cliente pede, a cozinha recebe.",
     href: "/entrar",
     Visual: KartaVisual,
   },
   {
     id: "volta",
-    name: "Volta",
-    tag: "CRM",
-    title: "Cada cliente com histórico e um motivo para voltar.",
-    desc: "Guarda visitas, valor acumulado e produto favorito. Desbloqueia recompensa e prepara WhatsApp.",
-    bullets: [
-      "Meta de fidelização automática (4 visitas/mês)",
-      "Mensagem pronta via WhatsApp (wa.me)",
-      "Reativação de clientes ocasionais",
-    ],
+    title: "Clientes que voltam.",
+    line: "Fidelização automática no WhatsApp.",
     href: "/entrar",
     Visual: VoltaVisual,
   },
   {
     id: "konta",
-    name: "Konta",
-    tag: "Inteligência financeira",
-    title: "Faturamento, custos e margem no mesmo ecrã.",
-    desc: "4 indicadores claros, evolução anual e leitura prática. Código calcula; IA explica.",
-    bullets: [
-      "Faturamento diário, mensal, lucro e margem",
-      "Evolução de Janeiro a Dezembro",
-      "Recomendação prática sem inventar números",
-    ],
+    title: "Lucro à vista.",
+    line: "Margem e custos num só ecrã.",
     href: "/entrar",
     Visual: KontaVisual,
   },
 ];
 
-function Segment({ i, progress }: { i: number; progress: MotionValue<number> }) {
+/* barra que enche com o scroll */
+function Segment({ progress, index }: { progress: MotionValue<number>; index: number }) {
   const scaleX = useTransform(
     progress,
-    [i / STEPS.length, (i + 1) / STEPS.length],
+    [index / STEPS.length, (index + 1) / STEPS.length],
     [0, 1]
   );
   return (
-    <div className="h-0.5 flex-1 bg-white/10">
-      <motion.div className="h-full origin-left bg-[#b89a62]" style={{ scaleX }} />
-    </div>
+    <span className="h-[2px] w-10 overflow-hidden rounded-full bg-white/10">
+      <motion.span className="block h-full origin-left bg-[#b89a62]" style={{ scaleX }} />
+    </span>
   );
 }
 
@@ -328,9 +337,10 @@ export function SoftwareShowcase() {
     target: ref,
     offset: ["start start", "end end"],
   });
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
 
   useMotionValueEvent(scrollYProgress, "change", (v) => {
-    setActive(Math.min(STEPS.length - 1, Math.floor(v * STEPS.length)));
+    setActive(Math.max(0, Math.min(STEPS.length - 1, Math.floor(v * STEPS.length))));
   });
 
   const step = STEPS[active];
@@ -343,60 +353,58 @@ export function SoftwareShowcase() {
       className="relative bg-[#070c16]"
       style={{ height: `${100 + (STEPS.length - 1) * SCROLL_PER_STEP}svh` }}
     >
-      <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden pt-16">
-        <div className="mx-auto w-full max-w-6xl px-6">
-          <div className="mb-6 flex gap-2 sm:mb-12">
-            {STEPS.map((s, i) => (
-              <Segment key={s.id} i={i} progress={scrollYProgress} />
-            ))}
-          </div>
+      <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden px-6 pb-6 pt-20">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-[62%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(184,154,98,0.10),transparent)] md:h-[680px] md:w-[680px]"
+        />
 
+        <div className="relative mx-auto flex w-full max-w-3xl flex-col">
           <AnimatePresence mode="wait">
             <motion.div
               key={step.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
+              initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -10, filter: "blur(6px)" }}
               transition={{ duration: 0.35, ease: EASE }}
-              className="grid items-center gap-6 lg:grid-cols-2 lg:gap-24"
+              className="md:text-center"
             >
-              <div>
-                <p className="text-sm font-medium text-[#b89a62] sm:text-base">
-                  {step.tag}
-                </p>
-                <h2 className="mt-1 whitespace-nowrap font-display text-6xl font-semibold leading-none tracking-[-0.04em] text-[#f3f1eb] sm:text-8xl">
-                  {step.name}
-                </h2>
-                <p className="mt-3 max-w-md text-balance text-lg leading-snug text-[#f3f1eb]/85 sm:mt-6 sm:text-2xl [@media(max-height:640px)]:hidden">
-                  {step.title}
-                </p>
-
-                <div className="hidden lg:block">
-                  <p className="mt-4 max-w-md text-base leading-relaxed text-white/60">
-                    {step.desc}
-                  </p>
-                  <ul className="mt-6 space-y-2.5">
-                    {step.bullets.map((b) => (
-                      <li key={b} className="flex items-center gap-3 text-base text-[#f3f1eb]/85">
-                        <span className="h-px w-4 shrink-0 bg-[#b89a62]" />
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    href={step.href}
-                    className="mt-8 inline-flex items-center gap-2 text-base font-semibold text-[#b89a62] transition-colors hover:text-[#d4b77f]"
-                  >
-                    Aceder no Growy OS <ArrowRight size={16} />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="mx-auto h-[290px] w-full max-w-md sm:h-[420px]">
-                <Visual />
-              </div>
+              <h2 className="whitespace-nowrap font-display text-[clamp(1.75rem,8vw,3.5rem)] font-semibold leading-tight tracking-[-0.03em] text-[#f3f1eb]">
+                {step.title}
+              </h2>
+              <p className="mt-2 text-base text-[#858b94] md:text-lg">{step.line}</p>
             </motion.div>
           </AnimatePresence>
+
+          {/* altura fixa: nada salta quando a cena muda */}
+          <div className="mx-auto mt-8 flex h-[300px] w-full max-w-[340px] items-center justify-center md:h-[360px] md:max-w-[420px]">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={step.id}
+                initial={{ opacity: 0, scale: 0.96, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.98, y: -16 }}
+                transition={{ duration: 0.4, ease: EASE }}
+                className="flex w-full justify-center"
+              >
+                <Visual />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <div className="mt-6 flex items-center justify-between md:flex-col md:gap-5">
+            <div className="flex gap-2">
+              {STEPS.map((s, i) => (
+                <Segment key={s.id} progress={progress} index={i} />
+              ))}
+            </div>
+            <Link
+              href={step.href}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#b89a62] transition-colors hover:text-[#d4b77f]"
+            >
+              Experimentar <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
       </div>
     </section>
