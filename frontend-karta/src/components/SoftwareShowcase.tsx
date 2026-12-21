@@ -14,6 +14,7 @@ import {
   useTransform,
 } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
+import { Words } from "@/components/Motion";
 
 const GOLD = "#b89a62";
 const NAVY = "#101b30";
@@ -188,7 +189,7 @@ function VoltaVisual() {
               exit={{ opacity: 0 }}
               className="text-sm text-white/35"
             >
-              Maria, cliente da mesa 04
+              Maria · cliente da mesa 04
             </motion.p>
           )}
         </AnimatePresence>
@@ -370,9 +371,11 @@ export function SoftwareShowcase() {
               className="md:text-center"
             >
               <h2 className="whitespace-nowrap font-display text-[clamp(1.75rem,8vw,3.5rem)] font-semibold leading-tight tracking-[-0.03em] text-[#f3f1eb]">
-                {step.title}
+                <Words text={step.title} />
               </h2>
-              <p className="mt-2 text-base text-[#858b94] md:text-lg">{step.line}</p>
+              <p className="mt-2 text-base text-[#858b94] md:text-lg">
+                <Words text={step.line} delay={0.15} />
+              </p>
             </motion.div>
           </AnimatePresence>
 

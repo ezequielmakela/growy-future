@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
 
 @theme inline {
   --font-display: var(--font-display);
@@ -9,41 +10,43 @@
   --color-gold: #b89a62;
 }
 
-* {
-  box-sizing: border-box;
-}
+/* estilos base dentro da camada, para as classes do Tailwind ganharem */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-html {
-  scroll-behavior: smooth;
-  color-scheme: dark;
-}
+  html {
+    color-scheme: dark;
+  }
 
-html,
-body {
-  background: #050912;
-  color: #f3f1eb;
-  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  overflow-x: clip;
+  html,
+  body {
+    background: #050912;
+    color: #f3f1eb;
+    font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  a {
+    -webkit-tap-highlight-color: transparent;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 }
 
 ::selection {
   background: #b89a62;
   color: #101b30;
-}
-
-a {
-  -webkit-tap-highlight-color: transparent;
-  color: inherit;
-  text-decoration: none;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
 }
 
 .font-display {

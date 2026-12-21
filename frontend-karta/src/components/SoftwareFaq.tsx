@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
+import { Reveal, Words } from "@/components/Motion";
 
 const FAQS = [
   {
@@ -24,53 +25,54 @@ const FAQS = [
 ];
 
 export function SoftwareFaq() {
-  const [openIdx, setOpenIdx] = useState<number | null>(0);
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   return (
-    <section
-      id="faq"
-      className="px-5 sm:px-6 py-20 sm:py-28 bg-[#f3f1eb] text-[#101b30] border-t border-[#101b30]/10"
-    >
-      <div className="max-w-2xl mx-auto">
-        <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-center text-[#101b30] mb-12">
-          Perguntas Frequentes
+    <section id="faq" className="bg-[#070c16] px-5 py-20 text-[#f3f1eb] sm:px-6 sm:py-28">
+      <div className="mx-auto max-w-3xl">
+        <h2 className="mb-10 text-center font-display text-[clamp(1.75rem,8vw,3rem)] font-semibold leading-tight tracking-[-0.03em] sm:mb-14">
+          <Words text="Perguntas frequentes" />
         </h2>
 
-        <div className="divide-y divide-[#101b30]/10 border-y border-[#101b30]/10">
+        <div>
           {FAQS.map((item, i) => {
             const isOpen = openIdx === i;
             return (
-              <div key={item.q} className="py-5">
-                <button
-                  onClick={() => setOpenIdx(isOpen ? null : i)}
-                  className="w-full flex items-center justify-between text-left gap-4"
-                >
-                  <span className="font-medium text-sm sm:text-base text-[#101b30]">
-                    {item.q}
-                  </span>
-                  <Plus
-                    size={17}
-                    className={`shrink-0 text-[#b89a62] transition-transform duration-200 ${
-                      isOpen ? "rotate-45" : ""
-                    }`}
-                  />
-                </button>
-                <AnimatePresence initial={false}>
-                  {isOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.22 }}
-                      className="overflow-hidden"
+              <Reveal key={item.q} delay={i * 0.07} className="border-b border-white/[0.09]">
+                <h3>
+                  <button
+                    type="button"
+                    id={`faq-q-${i}`}
+                    onClick={() => setOpenIdx(isOpen ? null : i)}
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-a-${i}`}
+                    className="group flex w-full items-center justify-between gap-5 py-5 text-left focus-visible:outline-2 focus-visible:outline-[#b89a62]"
+                  >
+                    <span className="font-display text-[15px] font-semibold leading-snug tracking-[-0.01em] sm:text-base">
+                      {item.q}
+                    </span>
+                    <motion.span
+                      className="shrink-0 text-[#b89a62]"
+                      animate={{ rotate: isOpen ? 45 : 0 }}
                     >
-                      <p className="pt-3 text-sm text-[#6b7280] leading-relaxed">
-                        {item.a}
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                      <Plus size={18} />
+                    </motion.span>
+                  </button>
+                </h3>
+                {/* a resposta fica sempre no HTML (bom para SEO) */}
+                <motion.div
+                  id={`faq-a-${i}`}
+                  role="region"
+                  aria-labelledby={`faq-q-${i}`}
+                  aria-hidden={!isOpen}
+                  initial={false}
+                  animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <p className="pb-6 pr-10 text-[15px] leading-relaxed text-[#858b94]">{item.a}</p>
+                </motion.div>
+              </Reveal>
             );
           })}
         </div>

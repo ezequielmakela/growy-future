@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { HeroBackground } from "@/components/HeroBackground";
+import { Words } from "@/components/Motion";
 
 const WORDS = ["improvisos.", "planilhas.", "achismos.", "sorte."];
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Hero() {
   const [wordIndex, setWordIndex] = useState(0);
@@ -37,41 +39,33 @@ export function Hero() {
     <section className="relative isolate min-h-[92vh] flex flex-col justify-between pt-28 sm:pt-36 pb-0 overflow-hidden">
       <HeroBackground />
 
-      {/* ALTERADO: text-left md:text-center */}
       <div className="max-w-5xl mx-auto w-full px-5 sm:px-6 text-left md:text-center my-auto">
-
-
-        <motion.h1
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="font-display text-[2.35rem] leading-[1.06] sm:text-6xl md:text-7xl font-semibold tracking-tight text-[#f3f1eb]"
-        >
-          O teu restaurante não
+        <h1 className="font-display text-[2.35rem] leading-[1.06] sm:text-6xl md:text-7xl font-semibold tracking-tight text-[#f3f1eb]">
+          <Words text="O teu restaurante não" />
           <br />
-          deve depender de{" "}
-          <span className="italic font-normal text-[#b89a62]">
+          <Words text="deve depender de" delay={0.25} />{" "}
+          <motion.span
+            className="italic font-normal text-[#b89a62]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.8, duration: 0.5 }}
+          >
             {text}
             <span className="animate-pulse">|</span>
-          </span>
-        </motion.h1>
+          </motion.span>
+        </h1>
 
-        {/* ALTERADO: adicionado md:mx-auto */}
-        <motion.p
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.14 }}
-          className="mt-5 text-sm sm:text-base text-[#858b94] max-w-lg md:mx-auto leading-relaxed"
-        >
-          Karta, Volta e Konta no mesmo ecossistema, do pedido na mesa ao lucro
-          real no teu ecrã.
-        </motion.p>
+        <p className="mt-5 text-sm sm:text-base text-[#858b94] max-w-lg md:mx-auto leading-relaxed">
+          <Words
+            text="Karta, Volta e Konta no mesmo ecossistema, do pedido na mesa ao lucro real no teu ecrã."
+            delay={0.5}
+          />
+        </p>
 
-        {/* ALTERADO: adicionado md:justify-center */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.22 }}
+          transition={{ duration: 0.8, delay: 0.9, ease: EASE }}
           className="mt-8 flex flex-wrap items-center md:justify-center gap-3"
         >
           <Link

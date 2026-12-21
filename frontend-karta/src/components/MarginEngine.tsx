@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { BorderBeam } from "@/components/BorderBeam";
+import { Words } from "@/components/Motion";
 
 const MAX_SLIDER = 10_000_000;
 
@@ -103,20 +104,16 @@ export function MarginEngine() {
   return (
     <section id="margem" className="bg-[#f3f1eb] px-5 py-20 text-[#101b30] sm:px-6 sm:py-28">
       <div className="mx-auto max-w-4xl">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="mb-10 md:text-center"
-        >
+        <div className="mb-10 md:text-center">
           <h2 className="font-display text-[clamp(2rem,9vw,3.5rem)] font-semibold leading-[1.05] tracking-[-0.03em]">
-            Faturamento é ego.
+            <Words text="Faturamento é ego." />
             <br />
-            <span className="font-normal italic text-[#b89a62]">Lucro é rei.</span>
+            <Words text="Lucro é rei." delay={0.3} className="font-normal italic text-[#b89a62]" />
           </h2>
-          <p className="mt-4 text-base text-[#101b30]/55">Vê a tua margem em segundos.</p>
-        </motion.div>
+          <p className="mt-4 text-base text-[#101b30]/55">
+            <Words text="Vê a tua margem em segundos." delay={0.5} />
+          </p>
+        </div>
 
         <motion.div
           initial={{ opacity: 0, y: 24 }}
