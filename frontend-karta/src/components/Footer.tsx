@@ -27,12 +27,7 @@ export function Footer() {
           <Link href="/registar" className="hover:text-[#f3f1eb] transition-colors">
             Registar
           </Link>
-          <Link
-            href="/contacto"
-            className="text-[#b89a62] hover:text-[#d4b77f] font-medium transition-colors inline-flex items-center gap-1"
-          >
-            Falar com especialista <ArrowUpRight size={12} />
-          </Link>
+         
           <a
             href="https://www.growygrowth.com"
             target="_blank"

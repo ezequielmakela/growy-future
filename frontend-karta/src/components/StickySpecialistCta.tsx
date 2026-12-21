@@ -33,15 +33,7 @@ export function StickySpecialistCta() {
           transition={{ duration: 0.25 }}
           className="fixed bottom-5 right-4 sm:right-6 z-50"
         >
-          <Link
-            href="/contacto"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#101b30] text-[#f3f1eb] dark:bg-[#f3f1eb] dark:text-[#101b30] shadow-xl border border-border/20 text-xs sm:text-sm font-semibold hover:opacity-95 transition-opacity"
-          >
-            Falar com especialista
-            <span className="w-5 h-5 rounded-full bg-accent text-[#101b30] flex items-center justify-center">
-              <ArrowUpRight size={12} />
-            </span>
-          </Link>
+         
         </motion.div>
       )}
     </AnimatePresence>

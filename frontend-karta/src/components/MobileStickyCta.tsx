@@ -33,15 +33,7 @@ export function MobileStickyCta() {
           transition={{ duration: 0.25 }}
           className="fixed bottom-4 inset-x-4 z-50 md:hidden"
         >
-          <Link
-            href="/contacto"
-            className="w-full flex items-center justify-between px-5 py-3.5 rounded-full bg-[#b89a62] text-[#101b30] font-semibold text-sm shadow-2xl"
-          >
-            <span>Falar com especialista</span>
-            <span className="w-6 h-6 rounded-full bg-[#101b30] text-[#f3f1eb] flex items-center justify-center">
-              <ArrowUpRight size={13} />
-            </span>
-          </Link>
+         
         </motion.div>
       )}
     </AnimatePresence>
