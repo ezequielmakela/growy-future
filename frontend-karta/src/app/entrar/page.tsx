@@ -3,17 +3,26 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { ArrowUpRight, ChefHat, LayoutDashboard, Lock, QrCode, Wallet } from "lucide-react";
+import { AuthShell } from "@/components/AuthShell";
+import { BorderBeam } from "@/components/BorderBeam";
+
+const MODULES = [
+  { key: "admin", label: "Gerência", hint: "Admin", Icon: LayoutDashboard },
+  { key: "kds", label: "Cozinha", hint: "KDS", Icon: ChefHat },
+  { key: "karta", label: "Menu digital", hint: "Karta", Icon: QrCode },
+  { key: "konta", label: "Financeiro", hint: "Konta", Icon: Wallet },
+] as const;
 
 export default function EntrarPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [restrictedMsg, setRestrictedMsg] = useState("");
 
-  const handleSelect = (module: "admin" | "kds" | "karta" | "konta") => {
+  const handleSelect = (module: (typeof MODULES)[number]["key"]) => {
     const clean = code.trim().toLowerCase();
     if (!clean) {
-      setRestrictedMsg("Insere o código do restaurante atribuído pela Growy.");
+      setRestrictedMsg("Escreve primeiro o código do restaurante.");
       return;
     }
     // Apenas demonstração pública autorizada; restantes workspaces exigem ativação Growy
@@ -21,79 +30,81 @@ export default function EntrarPage() {
       router.push(`/${module}/petite-madame`);
       return;
     }
-    setRestrictedMsg(
-      "Módulo em preparação / acesso restrito. O teu workspace é ativado pela equipa Growy após o diagnóstico."
-    );
+    setRestrictedMsg("Acesso restrito. A equipa Growy ativa o teu workspace após o diagnóstico.");
   };
 
   return (
-    <main className="min-h-screen bg-[#050912] text-[#f3f1eb] px-5 py-16 flex flex-col justify-center">
-      <div className="max-w-md mx-auto w-full">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-[#858b94] hover:text-[#f3f1eb] mb-8"
-        >
-          <ArrowLeft size={14} /> Voltar
-        </Link>
+    <AuthShell
+      headline="Bem-vindo"
+      accent="de volta."
+      points={["Escreve o código", "Escolhe a área", "Trabalha em tempo real"]}
+    >
+      <h1 className="font-display text-4xl font-semibold tracking-[-0.03em]">Entrar</h1>
+      <p className="mt-2 text-base text-white/45">Código do restaurante e área.</p>
 
-        <h1 className="font-display text-3xl font-semibold tracking-tight mb-2">
-          Entrar no Growy OS
-        </h1>
-        <p className="text-sm text-[#858b94] mb-8">
-          Introduz o código do restaurante atribuído pela Growy. Para testar a
-          demonstração pública, usa{" "}
-          <span className="font-mono-tech text-[#b89a62]">demo</span>.
-        </p>
-
-        <div className="p-6 rounded-2xl border border-white/[0.09] bg-[#0a1120] space-y-4">
-          <div>
-            <label className="block font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] mb-2">
-              Código do restaurante
-            </label>
-            <input
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                setRestrictedMsg("");
-              }}
-              placeholder="codigo-do-restaurante"
-              className="w-full h-11 rounded-xl bg-[#050912] border border-white/[0.12] px-4 text-sm text-[#f3f1eb] placeholder:text-[#858b94]/50 focus:outline-none focus:border-[#b89a62]"
-            />
-          </div>
-
-          <div className="space-y-2 pt-2">
-            {[
-              { key: "admin" as const, label: "Dono / Gerente (Admin)" },
-              { key: "kds" as const, label: "Cozinha (KDS)" },
-              { key: "karta" as const, label: "Menu Digital (Karta)" },
-              { key: "konta" as const, label: "Painel Financeiro (Konta)" },
-            ].map((m) => (
-              <button
-                key={m.key}
-                onClick={() => handleSelect(m.key)}
-                className="w-full h-11 rounded-xl border border-white/[0.1] bg-[#070d19] hover:border-[#b89a62]/50 px-4 text-xs font-medium text-[#f3f1eb] flex items-center justify-between transition-colors"
-              >
-                <span>{m.label}</span>
-                <ArrowRight size={14} className="text-[#b89a62]" />
-              </button>
-            ))}
-          </div>
-
-          {restrictedMsg && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-[#b89a62]/30 bg-[#b89a62]/10 p-3.5 text-xs text-[#f3f1eb]">
-              <Lock size={14} className="text-[#b89a62] shrink-0 mt-0.5" />
-              <span>{restrictedMsg}</span>
-            </div>
-          )}
+      <BorderBeam className="mt-8" innerClassName="bg-[#0a1120]">
+        <div className="flex items-center gap-3 px-5">
+          <input
+            aria-label="Código do restaurante"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setRestrictedMsg("");
+            }}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="O teu código"
+            className="h-16 w-full min-w-0 bg-transparent font-display text-xl text-[#f3f1eb] outline-none placeholder:text-white/25"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setCode("demo");
+              setRestrictedMsg("");
+            }}
+            className="shrink-0 rounded-full bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-[#b89a62] transition-colors hover:bg-white/[0.12]"
+          >
+            Usar demo
+          </button>
         </div>
+      </BorderBeam>
 
-        <p className="mt-6 text-xs text-[#858b94] text-center">
-          Ainda não tens conta?{" "}
-          <Link href="/registar" className="text-[#b89a62] underline">
-            Criar conta agora
-          </Link>
-        </p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {MODULES.map(({ key, label, hint, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => handleSelect(key)}
+            className="group flex h-28 flex-col justify-between rounded-3xl bg-white/[0.04] p-4 text-left transition hover:-translate-y-0.5 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-[#b89a62] active:scale-[0.97]"
+          >
+            <span className="flex w-full items-center justify-between">
+              <Icon size={22} strokeWidth={1.6} className="text-[#b89a62]" />
+              <ArrowUpRight size={15} className="text-white/20 transition-colors group-hover:text-white" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold">{label}</span>
+              <span className="block text-xs text-white/35">{hint}</span>
+            </span>
+          </button>
+        ))}
       </div>
-    </main>
+
+      <p role="alert" className="mt-4 flex min-h-10 items-start gap-2 text-sm text-[#d9bd85]">
+        {restrictedMsg && (
+          <>
+            <Lock size={14} className="mt-1 shrink-0" />
+            {restrictedMsg}
+          </>
+        )}
+      </p>
+
+      <p className="mt-2 text-center text-sm text-white/40">
+        Sem conta?{" "}
+        <Link href="/registar" className="font-medium text-[#b89a62] hover:underline">
+          Criar agora
+        </Link>
+      </p>
+    </AuthShell>
   );
 }
