@@ -10,60 +10,59 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        setScrolled(window.scrollY > 40);
+        ticking = false;
+      });
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const links = [
-    { href: "#karta", label: "Karta" },
-    { href: "#volta", label: "Volta" },
-    { href: "#konta", label: "Konta" },
+    { href: "#sistemas", label: "Sistemas" },
+    { href: "#margem", label: "Margem" },
     { href: "#faq", label: "FAQ" },
   ];
 
   return (
-    <header
-      className={`fixed inset-x-0 z-50 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        scrolled ? "top-3 px-4" : "top-0 px-0"
-      }`}
-    >
+    <header className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-3 sm:pt-4">
       <div
-        style={{ maxWidth: scrolled ? "860px" : "1320px" }}
-        className={`mx-auto transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center justify-between ${
+        className={`w-full transition-[max-width,background-color,border-color,border-radius,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center justify-between ${
           scrolled
-            ? "rounded-full px-4 py-2 bg-[#070d19]/90 ring-1 ring-[#b89a62]/25 shadow-[0_12px_44px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
-            : "rounded-none px-5 sm:px-8 py-4 bg-[#050912]/80 border-b border-white/[0.06] backdrop-blur-xl"
+            ? "max-w-3xl rounded-full px-4 py-2 bg-[#070d19]/90 border border-[#b89a62]/25 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-2xl"
+            : "max-w-6xl rounded-2xl px-5 py-3 bg-[#070d19]/60 border border-white/[0.06] backdrop-blur-xl"
         }`}
       >
-        {/* Logotipo limpo, sem círculo */}
         <Link href="/" className="flex items-center shrink-0">
           <Image
             src="/logo.jpg"
             alt="Growy OS"
-            width={108}
-            height={30}
+            width={106}
+            height={28}
             unoptimized
-            className="h-7 w-auto object-contain"
+            className="h-6 sm:h-7 w-auto object-contain brightness-0 invert"
           />
         </Link>
 
-        {/* Links centrados */}
         <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-[#858b94]">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
-              className="hover:text-[#f3f1eb] transition-colors duration-200"
+              className="hover:text-[#f3f1eb] transition-colors duration-150"
             >
               {l.label}
             </a>
           ))}
         </nav>
 
-        {/* Ações à direita */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2">
           <Link
             href="/entrar"
             className="hidden sm:inline-flex px-3.5 py-2 rounded-full text-xs font-medium text-[#f3f1eb]/85 hover:text-[#f3f1eb] transition-colors"
@@ -73,7 +72,7 @@ export function Navbar() {
 
           <Link
             href="/registar"
-            className="hidden sm:inline-flex px-4 py-2 rounded-full text-xs font-semibold bg-[#b89a62] text-[#101b30] hover:bg-[#c8aa72] transition-colors"
+            className="btn-shine hidden sm:inline-flex px-4 py-2 rounded-full text-xs font-semibold bg-[#b89a62] text-[#101b30] hover:bg-[#c8aa72] transition-colors"
           >
             Começar Agora
           </Link>
@@ -88,9 +87,8 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Menu mobile */}
       {open && (
-        <div className="md:hidden mx-4 mt-2 rounded-2xl bg-[#070d19]/95 ring-1 ring-white/[0.08] backdrop-blur-2xl p-4 space-y-3">
+        <div className="md:hidden absolute top-16 inset-x-4 rounded-2xl bg-[#070d19]/95 border border-white/[0.08] backdrop-blur-2xl p-4 space-y-3">
           {links.map((l) => (
             <a
               key={l.href}
@@ -105,7 +103,7 @@ export function Navbar() {
             <Link
               href="/entrar"
               onClick={() => setOpen(false)}
-              className="text-center py-2.5 rounded-xl ring-1 ring-white/[0.1] text-xs font-medium text-[#f3f1eb]"
+              className="text-center py-2.5 rounded-xl border border-white/[0.1] text-xs font-medium text-[#f3f1eb]"
             >
               Entrar
             </Link>

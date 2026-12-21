@@ -2,9 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Sparkles } from "lucide-react";
 
 const fmt = (v: number) =>
   new Intl.NumberFormat("pt-AO", {
@@ -14,142 +11,111 @@ const fmt = (v: number) =>
   }).format(v || 0);
 
 export function MarginEngine() {
-  const [revenue, setRevenue] = useState(1500000);
-  const [cmv, setCmv] = useState(600000);
-  const [expenses, setExpenses] = useState(300000);
+  const [revenue, setRevenue] = useState(2000000);
+  const [cmv, setCmv] = useState(800000);
 
-  const { grossProfit, marginGross, netProfit, marginNet } = useMemo(() => {
+  const { grossProfit, marginGross } = useMemo(() => {
     const gp = revenue - cmv;
     const mg = revenue > 0 ? (gp / revenue) * 100 : 0;
-    const np = gp - expenses;
-    const mn = revenue > 0 ? (np / revenue) * 100 : 0;
-    return {
-      grossProfit: gp,
-      marginGross: mg,
-      netProfit: np,
-      marginNet: mn,
-    };
-  }, [revenue, cmv, expenses]);
-
-  const insight =
-    marginNet >= 25
-      ? "Margem saudável. Próximo passo: subir o ticket médio com upsell no Karta e aumentar a recorrência no Volta."
-      : marginNet >= 10
-      ? "Estás a ganhar, mas a margem está apertada. Revê o CMV dos pratos mais vendidos e corta desperdício."
-      : "Alerta: CMV e custos estão a comer o lucro. Ajusta o mix de produtos antes de tentar vender mais.";
+    return { grossProfit: gp, marginGross: mg };
+  }, [revenue, cmv]);
 
   return (
     <section
       id="margem"
-      className="px-4 sm:px-6 py-24 sm:py-32 bg-[#f3f1eb] text-[#101b30]"
+      className="px-5 sm:px-6 py-24 sm:py-32 bg-[#f3f1eb] text-[#101b30]"
     >
       <div className="max-w-4xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-xl mb-10"
-        >
-        
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#101b30]">
-            Faturamento é ego.{" "}
-            <span className="italic font-normal text-[#b89a62]">
-              Lucro é rei.
-            </span>
-          </h2>
-          <p className="mt-3 text-sm text-[#858b94]">
-            Coloca os números do teu restaurante e vê a margem real em segundos.
-          </p>
-        </motion.div>
+        <div className="grid md:grid-cols-2 gap-6 items-end mb-12">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+          >
+            <h2 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.1]">
+              Faturamento é ego.
+              <br />
+              <span className="italic font-normal text-[#b89a62]">
+                Lucro é rei.
+              </span>
+            </h2>
+          </motion.div>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5, delay: 0.08 }}
+            className="text-sm text-[#6b7280] leading-relaxed"
+          >
+            Coloca o teu faturamento e o custo dos produtos vendidos (CMV). Vê
+            em segundos o lucro bruto e a margem sem contabilista, sem planilha.
+          </motion.p>
+        </div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-2xl bg-white ring-1 ring-[#101b30]/10 p-6 sm:p-8 shadow-[0_20px_50px_rgba(16,27,48,0.06)]"
+          transition={{ duration: 0.55 }}
+          className="rounded-2xl border border-[#101b30]/12 bg-[#f3f1eb] p-6 sm:p-10"
         >
-          <div className="grid sm:grid-cols-3 gap-4 mb-8">
+          <div className="grid sm:grid-cols-2 gap-5">
             <div>
-              <Label className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] mb-1.5 block">
+              <label className="block font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#858b94] font-semibold mb-2">
                 Faturamento mensal (Kz)
-              </Label>
-              <Input
+              </label>
+              <input
                 type="number"
                 value={revenue}
                 onChange={(e) => setRevenue(Number(e.target.value) || 0)}
-                className="bg-[#f3f1eb]/60 border-[#101b30]/15 text-[#101b30] h-11 font-mono-tech tabular-nums"
+                className="w-full h-12 rounded-xl bg-transparent border border-[#101b30]/15 px-4 font-mono-tech text-base text-[#101b30] tabular-nums focus:outline-none focus:border-[#b89a62]"
               />
             </div>
+
             <div>
-              <Label className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] mb-1.5 block">
-                CMV · Custos dos produtos (Kz)
-              </Label>
-              <Input
+              <label className="block font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#858b94] font-semibold mb-2">
+                Custo dos produtos vendidos / CMV (Kz)
+              </label>
+              <input
                 type="number"
                 value={cmv}
                 onChange={(e) => setCmv(Number(e.target.value) || 0)}
-                className="bg-[#f3f1eb]/60 border-[#101b30]/15 text-[#101b30] h-11 font-mono-tech tabular-nums"
-              />
-            </div>
-            <div>
-              <Label className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] mb-1.5 block">
-                Despesas fixas (Kz)
-              </Label>
-              <Input
-                type="number"
-                value={expenses}
-                onChange={(e) => setExpenses(Number(e.target.value) || 0)}
-                className="bg-[#f3f1eb]/60 border-[#101b30]/15 text-[#101b30] h-11 font-mono-tech tabular-nums"
+                className="w-full h-12 rounded-xl bg-transparent border border-[#101b30]/15 px-4 font-mono-tech text-base text-[#101b30] tabular-nums focus:outline-none focus:border-[#b89a62]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 border-t border-[#101b30]/10">
-            <div>
-              <p className="font-mono-tech text-[9px] uppercase tracking-[0.16em] text-[#858b94]">
+          <div className="mt-8 pt-6 border-t border-[#101b30]/12 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold">
                 Lucro bruto
-              </p>
-              <p className="font-display text-xl sm:text-2xl font-semibold mt-1 tabular-nums text-[#101b30]">
+              </span>
+              <span className="font-display text-2xl sm:text-3xl font-semibold tabular-nums text-[#101b30]">
                 {fmt(grossProfit)}
-              </p>
+              </span>
             </div>
-            <div>
-              <p className="font-mono-tech text-[9px] uppercase tracking-[0.16em] text-[#858b94]">
+
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold">
                 Margem bruta
-              </p>
-              <p className="font-display text-xl sm:text-2xl font-semibold mt-1 tabular-nums text-[#b89a62]">
+              </span>
+              <span className="font-display text-2xl sm:text-3xl font-semibold tabular-nums text-[#101b30]">
                 {marginGross.toFixed(1)}%
-              </p>
-            </div>
-            <div>
-              <p className="font-mono-tech text-[9px] uppercase tracking-[0.16em] text-[#858b94]">
-                Lucro líquido
-              </p>
-              <p
-                className={`font-display text-xl sm:text-2xl font-semibold mt-1 tabular-nums ${
-                  netProfit >= 0 ? "text-[#2f7a53]" : "text-[#c76b5e]"
-                }`}
-              >
-                {fmt(netProfit)}
-              </p>
-            </div>
-            <div>
-              <p className="font-mono-tech text-[9px] uppercase tracking-[0.16em] text-[#858b94]">
-                Margem líquida
-              </p>
-              <p className="font-display text-xl sm:text-2xl font-semibold mt-1 tabular-nums text-[#101b30]">
-                {marginNet.toFixed(1)}%
-              </p>
+              </span>
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#101b30]/10 flex items-start gap-2.5">
-            <Sparkles size={15} className="text-[#b89a62] shrink-0 mt-0.5" />
-            <p className="text-xs text-[#5c6675] leading-relaxed">
-              <strong className="text-[#101b30]">Leitura Growy:</strong>{" "}
-              {insight}
+          <div className="mt-8 pt-5 border-t border-[#101b30]/12 space-y-1.5">
+            <p className="text-xs sm:text-sm text-[#101b30]">
+              <strong>Margem saudável.</strong> Próximo passo: aumentar o ticket
+              médio e a recorrência.
+            </p>
+            <p className="text-[11px] text-[#858b94] leading-relaxed">
+              Esta é a margem bruta, só desconta o custo dos produtos. Renda,
+              salários, energia e taxas não entram aqui. Para o lucro líquido
+              real, o Konta cruza o DRE completo.
             </p>
           </div>
         </motion.div>

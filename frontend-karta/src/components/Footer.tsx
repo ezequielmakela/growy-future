@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 
 export function Footer() {
   return (
-    <footer className="bg-[#050912] border-t border-white/[0.08] px-4 sm:px-6 py-14 text-[#f3f1eb]">
+    <footer className="bg-[#050912] border-t border-white/[0.08] px-5 sm:px-6 py-14 text-[#f3f1eb]">
       <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
         <div>
           <Image
@@ -13,7 +13,7 @@ export function Footer() {
             width={108}
             height={30}
             unoptimized
-            className="h-7 w-auto object-contain mb-3"
+            className="h-7 w-auto object-contain brightness-0 invert mb-3"
           />
           <p className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#858b94]">
             Karta · Volta · Konta

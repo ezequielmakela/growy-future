@@ -3,27 +3,35 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 
 export default function EntrarPage() {
   const router = useRouter();
-  const [slug, setSlug] = useState("petite-madame");
+  const [code, setCode] = useState("");
+  const [restrictedMsg, setRestrictedMsg] = useState("");
 
-  const go = (module: "admin" | "kds" | "karta" | "konta" | "volta") => {
-    const clean = slug.trim().toLowerCase();
-    if (!clean) return;
-    router.push(`/${module}/${clean}`);
+  const handleSelect = (module: "admin" | "kds" | "karta" | "konta") => {
+    const clean = code.trim().toLowerCase();
+    if (!clean) {
+      setRestrictedMsg("Insere o código do restaurante atribuído pela Growy.");
+      return;
+    }
+    // Apenas demonstração pública autorizada; restantes workspaces exigem ativação Growy
+    if (clean === "demo") {
+      router.push(`/${module}/petite-madame`);
+      return;
+    }
+    setRestrictedMsg(
+      "Módulo em preparação / acesso restrito. O teu workspace é ativado pela equipa Growy após o diagnóstico."
+    );
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground px-4 sm:px-6 py-14 flex flex-col justify-center">
+    <main className="min-h-screen bg-[#050912] text-[#f3f1eb] px-5 py-16 flex flex-col justify-center">
       <div className="max-w-md mx-auto w-full">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-8"
+          className="inline-flex items-center gap-1.5 text-xs text-[#858b94] hover:text-[#f3f1eb] mb-8"
         >
           <ArrowLeft size={14} /> Voltar
         </Link>
@@ -31,59 +39,55 @@ export default function EntrarPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight mb-2">
           Entrar no Growy OS
         </h1>
-        <p className="text-sm text-muted-foreground mb-8">
-          Introduz o código do teu restaurante para abrir o workspace.
+        <p className="text-sm text-[#858b94] mb-8">
+          Introduz o código do restaurante atribuído pela Growy. Para testar a
+          demonstração pública, usa{" "}
+          <span className="font-mono-tech text-[#b89a62]">demo</span>.
         </p>
 
-        <div className="p-6 rounded-3xl border border-border bg-card space-y-4">
+        <div className="p-6 rounded-2xl border border-white/[0.09] bg-[#0a1120] space-y-4">
           <div>
-            <Label className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground font-semibold mb-1.5 block">
-              Código do restaurante (slug)
-            </Label>
-            <Input
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="petite-madame"
-              className="bg-background border-border h-11"
+            <label className="block font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#858b94] mb-2">
+              Código do restaurante
+            </label>
+            <input
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setRestrictedMsg("");
+              }}
+              placeholder="codigo-do-restaurante"
+              className="w-full h-11 rounded-xl bg-[#050912] border border-white/[0.12] px-4 text-sm text-[#f3f1eb] placeholder:text-[#858b94]/50 focus:outline-none focus:border-[#b89a62]"
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-2 pt-2">
-            <Button
-              onClick={() => go("admin")}
-              className="h-11 rounded-xl bg-[#101b30] text-[#f3f1eb] dark:bg-[#f3f1eb] dark:text-[#101b30] flex items-center justify-between px-4"
-            >
-              <span>Dono / Gerente (Admin)</span>
-              <ArrowRight size={14} />
-            </Button>
-            <Button
-              onClick={() => go("kds")}
-              variant="outline"
-              className="h-11 rounded-xl border-border justify-between px-4"
-            >
-              <span>Cozinha (KDS)</span>
-              <ArrowRight size={14} />
-            </Button>
-            <Button
-              onClick={() => go("karta")}
-              variant="outline"
-              className="h-11 rounded-xl border-border justify-between px-4"
-            >
-              <span>Menu Digital (Karta)</span>
-              <ArrowRight size={14} />
-            </Button>
-            <Button
-              onClick={() => go("konta")}
-              variant="outline"
-              className="h-11 rounded-xl border-border justify-between px-4"
-            >
-              <span>Painel Financeiro (Konta)</span>
-              <ArrowRight size={14} />
-            </Button>
+          <div className="space-y-2 pt-2">
+            {[
+              { key: "admin" as const, label: "Dono / Gerente (Admin)" },
+              { key: "kds" as const, label: "Cozinha (KDS)" },
+              { key: "karta" as const, label: "Menu Digital (Karta)" },
+              { key: "konta" as const, label: "Painel Financeiro (Konta)" },
+            ].map((m) => (
+              <button
+                key={m.key}
+                onClick={() => handleSelect(m.key)}
+                className="w-full h-11 rounded-xl border border-white/[0.1] bg-[#070d19] hover:border-[#b89a62]/50 px-4 text-xs font-medium text-[#f3f1eb] flex items-center justify-between transition-colors"
+              >
+                <span>{m.label}</span>
+                <ArrowRight size={14} className="text-[#b89a62]" />
+              </button>
+            ))}
           </div>
+
+          {restrictedMsg && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#b89a62]/30 bg-[#b89a62]/10 p-3.5 text-xs text-[#f3f1eb]">
+              <Lock size={14} className="text-[#b89a62] shrink-0 mt-0.5" />
+              <span>{restrictedMsg}</span>
+            </div>
+          )}
         </div>
 
-        <p className="mt-6 text-xs text-muted-foreground text-center">
+        <p className="mt-6 text-xs text-[#858b94] text-center">
           Ainda não tens conta?{" "}
           <Link href="/registar" className="text-[#b89a62] underline">
             Criar conta agora

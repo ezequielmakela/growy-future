@@ -29,11 +29,10 @@ export function SoftwareFaq() {
   return (
     <section
       id="faq"
-      className="px-4 sm:px-6 py-20 sm:py-28 bg-[#ece9e1] text-[#101b30] border-t border-[#101b30]/10"
+      className="px-5 sm:px-6 py-20 sm:py-28 bg-[#f3f1eb] text-[#101b30] border-t border-[#101b30]/10"
     >
       <div className="max-w-2xl mx-auto">
-
-        <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-[#101b30] mb-10">
+        <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-center text-[#101b30] mb-12">
           Perguntas Frequentes
         </h2>
 
@@ -46,11 +45,11 @@ export function SoftwareFaq() {
                   onClick={() => setOpenIdx(isOpen ? null : i)}
                   className="w-full flex items-center justify-between text-left gap-4"
                 >
-                  <span className="font-medium text-sm text-[#101b30]">
+                  <span className="font-medium text-sm sm:text-base text-[#101b30]">
                     {item.q}
                   </span>
                   <Plus
-                    size={16}
+                    size={17}
                     className={`shrink-0 text-[#b89a62] transition-transform duration-200 ${
                       isOpen ? "rotate-45" : ""
                     }`}
@@ -65,7 +64,7 @@ export function SoftwareFaq() {
                       transition={{ duration: 0.22 }}
                       className="overflow-hidden"
                     >
-                      <p className="pt-3 text-xs sm:text-sm text-[#5c6675] leading-relaxed">
+                      <p className="pt-3 text-sm text-[#6b7280] leading-relaxed">
                         {item.a}
                       </p>
                     </motion.div>
