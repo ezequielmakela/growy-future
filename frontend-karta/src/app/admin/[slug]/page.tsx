@@ -1,7 +1,9 @@
+// frontend-karta/src/app/admin/[slug]/page.tsx
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
 import {
   LayoutDashboard,
@@ -16,6 +18,8 @@ import {
   Trash2,
   Pencil,
   Star,
+  ChefHat,
+  ArrowUpRight,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -33,6 +37,7 @@ import type {
   Product,
   Restaurant,
 } from "@/types";
+import { authFetch } from "@/lib/session";
 import { API, mediaUrl } from "@/lib/api";
 import {
   Dialog,
@@ -101,16 +106,16 @@ export default function AdminPage() {
     if (!slug) return;
     try {
       const [r, s, p, c] = await Promise.all([
-        fetch(`${API}/api/admin/${slug}/restaurant`)
+        authFetch(`${API}/api/admin/${slug}/restaurant`)
           .then((x) => (x.ok ? x.json() : null))
           .catch(() => null),
-        fetch(`${API}/api/admin/${slug}/dashboard`)
+        authFetch(`${API}/api/admin/${slug}/dashboard`)
           .then((x) => (x.ok ? x.json() : null))
           .catch(() => null),
-        fetch(`${API}/api/admin/${slug}/products`)
+        authFetch(`${API}/api/admin/${slug}/products`)
           .then((x) => (x.ok ? x.json() : []))
           .catch(() => []),
-        fetch(`${API}/api/admin/${slug}/categories`)
+        authFetch(`${API}/api/admin/${slug}/categories`)
           .then((x) => (x.ok ? x.json() : []))
           .catch(() => []),
       ]);
@@ -185,13 +190,13 @@ export default function AdminPage() {
     };
 
     if (editing) {
-      await fetch(`${API}/api/admin/products/${editing.id}`, {
+      await authFetch(`${API}/api/admin/products/${editing.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
     } else {
-      await fetch(`${API}/api/admin/${slug}/products`, {
+      await authFetch(`${API}/api/admin/${slug}/products`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -204,14 +209,14 @@ export default function AdminPage() {
 
   const deleteProduct = async (id: number) => {
     if (!confirm("Remover este produto?")) return;
-    await fetch(`${API}/api/admin/products/${id}`, { method: "DELETE" });
+    await authFetch(`${API}/api/admin/products/${id}`, { method: "DELETE" });
     await loadAll();
   };
 
   const addCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryForm.name.trim()) return;
-    await fetch(`${API}/api/admin/${slug}/categories`, {
+    await authFetch(`${API}/api/admin/${slug}/categories`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -225,12 +230,12 @@ export default function AdminPage() {
 
   const deleteCategory = async (id: number) => {
     if (!confirm("Remover esta categoria?")) return;
-    await fetch(`${API}/api/admin/categories/${id}`, { method: "DELETE" });
+    await authFetch(`${API}/api/admin/categories/${id}`, { method: "DELETE" });
     await loadAll();
   };
 
   const saveBrand = async () => {
-    await fetch(`${API}/api/admin/${slug}/branding`, {
+    await authFetch(`${API}/api/admin/${slug}/branding`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -249,7 +254,7 @@ export default function AdminPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(`${API}/api/admin/${slug}/upload-image`, {
+      const res = await authFetch(`${API}/api/admin/${slug}/upload-image`, {
         method: "POST",
         body: fd,
       });
@@ -322,12 +327,22 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-[#f3f1eb] text-[#101b30] md:flex">
-      {/* navegação: barra lateral no desktop, barra inferior no telemóvel */}
       <aside className="md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:p-4">
         <div className="px-5 pt-6 md:px-3 md:pt-3">
           <p className="font-display text-lg font-semibold leading-tight">{restaurant?.name || "Restaurante"}</p>
           <p className="text-xs text-[#101b30]/45">Growy OS</p>
         </div>
+
+        <Link
+          href={`/kds/${slug}`}
+          className="mx-5 mt-4 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-medium text-[#101b30] ring-1 ring-[#101b30]/10 transition hover:ring-[#b89a62]/50 md:mx-3 md:mt-6"
+        >
+          <span className="flex items-center gap-2.5">
+            <ChefHat size={16} className="text-[#b89a62]" />
+            Cozinha · KDS
+          </span>
+          <ArrowUpRight size={14} className="text-[#101b30]/35" />
+        </Link>
 
         <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-between rounded-full bg-[#101b30] p-1.5 shadow-2xl md:static md:mt-8 md:flex-col md:gap-1 md:rounded-none md:bg-transparent md:p-0 md:shadow-none">
           {nav.map((n) => {
@@ -385,7 +400,9 @@ export default function AdminPage() {
                 <p className="mt-2 font-display text-[clamp(2.25rem,10vw,3.75rem)] font-semibold leading-none tracking-tight tabular-nums">
                   {fmt(stats.revenue_today)}
                 </p>
-                <p className="mt-3 text-sm text-[#b89a62]">{stats.total_orders_today ?? 0} pedidos hoje</p>
+                <p className="mt-3 text-sm text-[#b89a62]">
+                  {stats.total_orders_today ?? 0} {stats.total_orders_today === 1 ? "pedido" : "pedidos"} hoje
+                </p>
 
                 <div className="mt-6 h-52 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -396,7 +413,7 @@ export default function AdminPage() {
                           <stop offset="95%" stopColor="#b89a62" stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <XAxis dataKey="name" interval={0} tick={{ fill: "#858b94", fontSize: 11 }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="name" interval={0} padding={{ left: 10, right: 10 }} tick={{ fill: "#858b94", fontSize: 11 }} axisLine={false} tickLine={false} />
                       <Tooltip
                         contentStyle={{ backgroundColor: "#f3f1eb", border: "none", borderRadius: 14, color: "#101b30", fontSize: 12 }}
                         formatter={(value) => [fmt(Number(value)), "Vendas"]}
@@ -543,7 +560,6 @@ export default function AdminPage() {
                 </button>
               </div>
 
-              {/* pré-visualização das cores */}
               <div className="rounded-3xl p-8 transition-colors" style={{ background: colors.background, color: colors.text }}>
                 <p className="font-display text-2xl font-semibold">{restaurant?.name || "O teu menu"}</p>
                 <p className="mt-6 font-medium">Prato do dia</p>

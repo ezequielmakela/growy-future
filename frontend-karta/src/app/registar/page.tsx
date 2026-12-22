@@ -34,8 +34,8 @@ export default function RegistarPage() {
 
   return (
     <AuthShell
-      headline="O teu restaurante,"
-      accent="num só sistema."
+      headline="O teu restaurante"
+      accent="com controlo real."
       points={["Envias os dados", "A equipa Growy ativa", "Começas a vender"]}
     >
       {sent ? (

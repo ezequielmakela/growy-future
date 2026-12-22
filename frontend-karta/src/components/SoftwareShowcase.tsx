@@ -19,6 +19,7 @@ import { Words } from "@/components/Motion";
 const GOLD = "#b89a62";
 const NAVY = "#101b30";
 const CREAM = "#f3f1eb";
+const GREY = "#858b94";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const SCROLL_PER_STEP = 70; // em svh: maior = troca mais lenta
@@ -43,7 +44,7 @@ function KartaVisual() {
   return (
     <div className="flex w-full flex-col items-center">
       <motion.div
-        className="relative h-[92px] w-[92px] overflow-hidden rounded-full shadow-[0_24px_50px_-12px_rgba(184,154,98,0.45)] md:h-28 md:w-28"
+        className="relative h-[92px] w-[92px] overflow-hidden rounded-full border border-[#f3f1eb]/10 md:h-28 md:w-28"
         animate={{ rotate: sent ? 8 : 0, scale: phase === 1 ? 0.95 : 1 }}
         transition={{ duration: 0.8, ease: EASE }}
       >
@@ -59,7 +60,7 @@ function KartaVisual() {
       <p className="mt-4 font-display text-xl font-semibold tracking-tight text-[#f3f1eb]">
         Big Burger
       </p>
-      <p className="text-sm text-white/45">Mesa 04 | 5.500 Kz</p>
+      <p className="text-sm text-[#858b94]">Mesa 04 - 5.500 Kz</p>
 
       <motion.div
         aria-hidden
@@ -82,7 +83,7 @@ function KartaVisual() {
       </motion.div>
 
       <div className="relative mt-6 w-full max-w-[300px]">
-        <div className="absolute inset-x-1 top-[3.5px] h-px bg-white/10">
+        <div className="absolute inset-x-1 top-[3.5px] h-px bg-[#858b94]/20">
           <motion.div
             className="h-px bg-[#b89a62]"
             animate={{ width: `${Math.max(status, 0) * 50}%` }}
@@ -99,14 +100,12 @@ function KartaVisual() {
             >
               <span
                 className={`h-2 w-2 rounded-full transition-all duration-500 ${
-                  i <= status
-                    ? "bg-[#b89a62] shadow-[0_0_12px_#b89a62]"
-                    : "bg-[#2a3142]"
+                  i <= status ? "bg-[#b89a62]" : "bg-[#858b94]/25"
                 }`}
               />
               <span
                 className={`text-xs transition-colors duration-500 ${
-                  i <= status ? "text-[#f3f1eb]" : "text-white/30"
+                  i <= status ? "text-[#f3f1eb]" : "text-[#858b94]/50"
                 }`}
               >
                 {label}
@@ -144,7 +143,7 @@ function VoltaVisual() {
               strokeDasharray={`${SEG - 16} ${RING - SEG + 16}`}
               strokeDashoffset={-(i * SEG + 8)}
               className="transition-[stroke] duration-500"
-              stroke={i < visits ? GOLD : "rgba(255,255,255,0.08)"}
+              stroke={i < visits ? GOLD : "rgba(133,139,148,0.18)"}
             />
           ))}
         </svg>
@@ -161,7 +160,7 @@ function VoltaVisual() {
               {visits}
             </motion.span>
           </AnimatePresence>
-          <span className="mt-1 text-sm text-white/45">de 4 visitas</span>
+          <span className="mt-1 text-sm text-[#858b94]">de 4 visitas</span>
         </div>
       </div>
 
@@ -187,7 +186,7 @@ function VoltaVisual() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="text-sm text-white/35"
+              className="text-sm text-[#858b94]/70"
             >
               Maria, cliente da mesa 04
             </motion.p>
@@ -199,7 +198,20 @@ function VoltaVisual() {
 }
 
 /* 03: lucro */
-const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const MONTHS = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
 const PROFIT = [196, 214, 205, 248, 270, 262, 310, 298, 346, 372, 355, 420]; // milhares
 const W = 340;
 const H = 100;
@@ -243,16 +255,20 @@ function KontaVisual() {
 
   return (
     <div className="flex w-full flex-col items-center">
-      <p className="text-sm text-white/45">Lucro em {MONTHS[i]}</p>
+      <p className="text-sm text-[#858b94]">Lucro em {MONTHS[i]}</p>
       <p className="mt-2 flex items-baseline gap-2 font-display text-5xl font-semibold leading-none tracking-tight tabular-nums text-[#f3f1eb] md:text-6xl">
         <AnimatedNumber value={PROFIT[i] * 1000} />
-        <span className="text-base font-medium text-white/35">Kz</span>
+        <span className="text-base font-medium text-[#858b94]">Kz</span>
       </p>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-6 w-full overflow-visible" aria-hidden>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="mt-6 w-full overflow-visible"
+        aria-hidden
+      >
         <defs>
           <linearGradient id="konta-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={GOLD} stopOpacity="0.28" />
+            <stop offset="0%" stopColor={GOLD} stopOpacity="0.22" />
             <stop offset="100%" stopColor={GOLD} stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -272,8 +288,8 @@ function KontaVisual() {
           animate={{ x: p.x, y: p.y }}
           transition={{ type: "spring", stiffness: 180, damping: 24 }}
         >
-          <circle r={11} fill={GOLD} fillOpacity={0.18} />
-          <circle r={4} fill={CREAM} />
+          <circle r={10} fill={GOLD} fillOpacity={0.16} />
+          <circle r={3.5} fill={CREAM} />
         </motion.g>
       </svg>
 
@@ -283,8 +299,10 @@ function KontaVisual() {
           ["38%", "custo dos pratos"],
         ].map(([value, label]) => (
           <div key={label}>
-            <p className="font-display text-2xl font-semibold text-[#f3f1eb]">{value}</p>
-            <p className="text-xs text-white/40">{label}</p>
+            <p className="font-display text-2xl font-semibold text-[#f3f1eb]">
+              {value}
+            </p>
+            <p className="text-xs text-[#858b94]/80">{label}</p>
           </div>
         ))}
       </div>
@@ -318,15 +336,24 @@ const STEPS = [
 ];
 
 /* barra que enche com o scroll */
-function Segment({ progress, index }: { progress: MotionValue<number>; index: number }) {
+function Segment({
+  progress,
+  index,
+}: {
+  progress: MotionValue<number>;
+  index: number;
+}) {
   const scaleX = useTransform(
     progress,
     [index / STEPS.length, (index + 1) / STEPS.length],
     [0, 1]
   );
   return (
-    <span className="h-[2px] w-10 overflow-hidden rounded-full bg-white/10">
-      <motion.span className="block h-full origin-left bg-[#b89a62]" style={{ scaleX }} />
+    <span className="h-[2px] w-10 overflow-hidden rounded-full bg-[#858b94]/20">
+      <motion.span
+        className="block h-full origin-left bg-[#b89a62]"
+        style={{ scaleX }}
+      />
     </span>
   );
 }
@@ -338,10 +365,16 @@ export function SoftwareShowcase() {
     target: ref,
     offset: ["start start", "end end"],
   });
-  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
+  const progress = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 30,
+    restDelta: 0.001,
+  });
 
   useMotionValueEvent(scrollYProgress, "change", (v) => {
-    setActive(Math.max(0, Math.min(STEPS.length - 1, Math.floor(v * STEPS.length))));
+    setActive(
+      Math.max(0, Math.min(STEPS.length - 1, Math.floor(v * STEPS.length)))
+    );
   });
 
   const step = STEPS[active];
@@ -355,11 +388,6 @@ export function SoftwareShowcase() {
       style={{ height: `${100 + (STEPS.length - 1) * SCROLL_PER_STEP}svh` }}
     >
       <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden px-6 pb-6 pt-20">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-[62%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(184,154,98,0.10),transparent)] md:h-[680px] md:w-[680px]"
-        />
-
         <div className="relative mx-auto flex w-full max-w-3xl flex-col">
           <AnimatePresence mode="wait">
             <motion.div

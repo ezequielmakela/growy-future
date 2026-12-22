@@ -8,7 +8,18 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ReactLenis root options={{ lerp: 0.09, smoothWheel: !reduce, anchors: true }}>
+      <ReactLenis
+        root
+        options={{
+          lerp: 0.08,
+          smoothWheel: !reduce,
+          syncTouch: !reduce,
+          wheelMultiplier: 1,
+          touchMultiplier: 1.6,
+          gestureOrientation: "vertical",
+          anchors: true,
+        }}
+      >
         {children}
       </ReactLenis>
     </MotionConfig>

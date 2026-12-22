@@ -1,3 +1,4 @@
+// frontend-karta/src/components/VoltaCard.tsx
 "use client";
 
 import { motion } from "framer-motion";
@@ -9,10 +10,10 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 export interface VoltaCardProps {
   restaurant: string;
   customer: string;
-  visits: number; // visitas pagas este mês (vem do servidor)
+  visits: number;
   goal?: number;
   reward: string;
-  code: string; // identificador do cartão, lido pelo staff
+  code: string;
   validUntil: string;
 }
 
@@ -55,7 +56,6 @@ export function VoltaCard({
         </span>
       </h2>
 
-      {/* carimbos */}
       <ol
         aria-label={`${done} de ${goal} visitas`}
         className="grid gap-3 px-6 pt-6"
@@ -88,7 +88,6 @@ export function VoltaCard({
         {reward} · válido até {validUntil}
       </p>
 
-      {/* picote de bilhete */}
       <div className="relative my-6 border-t border-dashed border-[#101b30]/20">
         <span className="absolute -top-3 -left-3 h-6 w-6 rounded-full bg-[#070c16]" />
         <span className="absolute -top-3 -right-3 h-6 w-6 rounded-full bg-[#070c16]" />

@@ -1,9 +1,11 @@
+// frontend-karta/src/app/kds/[slug]/page.tsx
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ChefHat, CheckCircle, Clock, Loader2, RotateCcw } from "lucide-react";
 import type { Order } from "@/types";
+import { authFetch } from "@/lib/session";
 import { API } from "@/lib/api";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -16,7 +18,7 @@ export default function KDSPage() {
   const { slug } = useParams<{ slug: string }>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mobileCol, setMobileCol] = useState("received"); // coluna visível no telemóvel
+  const [mobileCol, setMobileCol] = useState("received");
 
   const prevIds = useRef<Set<number>>(new Set());
   const pendingStatus = useRef<Map<number, string>>(new Map());
@@ -47,7 +49,7 @@ export default function KDSPage() {
   const fetchOrders = useCallback(async () => {
     if (!slug) return;
     try {
-      const res = await fetch(`${API}/api/kds/${slug}/orders`);
+      const res = await authFetch(`${API}/api/kds/${slug}/orders`);
       if (!res.ok) return;
       const data: Order[] = await res.json();
 
@@ -98,7 +100,7 @@ export default function KDSPage() {
     pendingStatus.current.set(id, status);
     setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
     try {
-      await fetch(`${API}/api/kds/orders/${id}/status`, {
+      await authFetch(`${API}/api/kds/orders/${id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
@@ -116,7 +118,7 @@ export default function KDSPage() {
       prev.map((o) => (o.id === id ? { ...o, payment_status: "paid" } : o))
     );
     try {
-      await fetch(`${API}/api/kds/orders/${id}/payment`, {
+      await authFetch(`${API}/api/kds/orders/${id}/payment`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ payment_status: "paid" }),
@@ -132,7 +134,11 @@ export default function KDSPage() {
     if (!confirm("Reembolsar este pedido? Sai do faturamento e do Konta."))
       return;
     setOrders((prev) => prev.filter((o) => o.id !== id));
-    await fetch(`${API}/api/kds/orders/${id}/refund`, { method: "PATCH" });
+    const res = await authFetch(`${API}/api/kds/orders/${id}/refund`, { method: "PATCH" });
+    if (!res.ok) {
+      alert("Não foi possível reembolsar. Só o dono ou gerente podem.");
+      await fetchOrders();
+    }
   };
 
   const columnOf = (o: Order) => {
@@ -186,19 +192,18 @@ export default function KDSPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070c16] bg-[radial-gradient(80%_35%_at_50%_0%,rgba(29,74,138,0.28),transparent)] text-[#f3f1eb]">
+    <div className="min-h-screen bg-[#070c16] text-[#f3f1eb]">
       <header className="flex items-center justify-between px-5 py-5 md:px-8">
         <div className="flex items-center gap-3">
           <ChefHat size={24} className="text-[#b89a62]" strokeWidth={1.5} />
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Cozinha</h1>
         </div>
         <div className="flex items-center gap-2 text-sm text-white/50">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-[#5a9e77] shadow-[0_0_10px_#5a9e77]" />
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#5a9e77]" />
           Em linha
         </div>
       </header>
 
-      {/* telemóvel: uma coluna de cada vez */}
       <div className="sticky top-0 z-10 bg-[#070c16]/90 px-3 py-2 backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-4 gap-1 rounded-full bg-white/[0.05] p-1">
           {columns.map((col) => (
