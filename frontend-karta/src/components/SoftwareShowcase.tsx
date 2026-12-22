@@ -59,7 +59,7 @@ function KartaVisual() {
       <p className="mt-4 font-display text-xl font-semibold tracking-tight text-[#f3f1eb]">
         Petite Burger
       </p>
-      <p className="text-sm text-white/45">Mesa 04 · 6.500 Kz</p>
+      <p className="text-sm text-white/45">Mesa 04 | 3.500 Kz</p>
 
       <motion.div
         aria-hidden
