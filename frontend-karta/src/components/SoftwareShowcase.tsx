@@ -176,7 +176,7 @@ function VoltaVisual() {
               transition={{ type: "spring", stiffness: 260, damping: 22 }}
               className="rounded-[20px] rounded-bl-[4px] bg-[#f3f1eb] px-4 py-3 text-[#101b30]"
             >
-              <p className="text-sm font-medium">O teu café é por nossa conta.</p>
+              <p className="text-sm font-medium">O teu café hoje é por nossa conta.</p>
               <p className="mt-0.5 text-[11px] text-[#101b30]/50">
                 Enviado no WhatsApp
               </p>
