@@ -129,7 +129,7 @@ export default function KontaPage() {
 
         <header className="mb-8 mt-6">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Konta</h1>
-          <p className="mt-1.5 text-sm text-[#858b94]">Faturamento é ego. Lucro é rei.</p>
+          <p className="mt-1.5 text-sm text-[#858b94]">Faturamento é ego, Lucro é rei.</p>
         </header>
 
         <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
