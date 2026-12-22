@@ -24,7 +24,7 @@ export default function RegistarPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const phone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "244900000000";
+    const phone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "244952355696";
     const text = encodeURIComponent(
       `Olá Growy! Quero ativar a conta do meu restaurante no Growy OS.\n\nNome: ${form.name}\nWhatsApp: ${form.whatsapp}\nRestaurante: ${form.restaurant}\nCidade: ${form.city}`
     );

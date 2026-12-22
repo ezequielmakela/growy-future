@@ -189,7 +189,7 @@ function VoltaVisual() {
               exit={{ opacity: 0 }}
               className="text-sm text-white/35"
             >
-              Maria · cliente da mesa 04
+              Maria, cliente da mesa 04
             </motion.p>
           )}
         </AnimatePresence>
