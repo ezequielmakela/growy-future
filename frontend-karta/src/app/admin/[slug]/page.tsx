@@ -25,6 +25,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { motion } from "framer-motion";
 
 import type {
   AdminStats,
@@ -33,25 +34,6 @@ import type {
   Restaurant,
 } from "@/types";
 import { API, mediaUrl } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -308,40 +290,46 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f3f1eb] flex items-center justify-center text-[#858b94] text-sm">
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f1eb] text-sm text-[#101b30]/50">
         A carregar...
       </div>
     );
   }
 
-  const nav: { key: Tab; label: string; icon: LucideIcon }[] = [
-    { key: "overview", label: "Visão geral", icon: LayoutDashboard },
-    { key: "menu", label: "Cardápio", icon: Utensils },
-    { key: "categories", label: "Categorias", icon: Tag },
-    { key: "qr", label: "QR Codes", icon: QrCode },
-    { key: "brand", label: "Identidade", icon: Palette },
+  const nav: { key: Tab; label: string; short: string; icon: LucideIcon }[] = [
+    { key: "overview", label: "Visão geral", short: "Início", icon: LayoutDashboard },
+    { key: "menu", label: "Cardápio", short: "Menu", icon: Utensils },
+    { key: "categories", label: "Categorias", short: "Secções", icon: Tag },
+    { key: "qr", label: "QR Codes", short: "QR", icon: QrCode },
+    { key: "brand", label: "Identidade", short: "Marca", icon: Palette },
   ];
 
   const topProducts = stats?.top_products?.slice(0, 3) ?? [];
+  const title = nav.find((n) => n.key === tab)?.label;
+
+  const PANEL = "rounded-3xl bg-white p-5 shadow-[0_20px_50px_-35px_rgba(16,27,48,0.35)] sm:p-7";
+  const FIELD =
+    "h-12 w-full rounded-2xl bg-[#101b30]/[0.04] px-4 text-base text-[#101b30] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#b89a62]";
+  const PRIMARY =
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#101b30] px-6 text-sm font-semibold text-[#f3f1eb] transition active:scale-[0.97]";
+  const ICON_BTN = "flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-[#101b30]/5";
+  const LABEL = "mb-1.5 block text-sm text-[#101b30]/55";
+  const TONES = {
+    green: "bg-[#5a9e77]/15 text-[#2f7350]",
+    red: "bg-[#c76b5e]/15 text-[#a8473a]",
+    amber: "bg-[#b89a62]/18 text-[#80652f]",
+  };
 
   return (
-    <div className="min-h-screen bg-[#f3f1eb] text-[#101b30] flex flex-col md:flex-row">
-      <aside className="md:w-64 border-b md:border-b-0 md:border-r border-[#101b30]/10 bg-[#f3f1eb] md:min-h-screen md:sticky md:top-0">
-        <div className="p-6 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#101b30] flex items-center justify-center text-[#f3f1eb] font-display font-semibold">
-            G
-          </div>
-          <div>
-            <p className="font-display text-sm font-semibold leading-tight">
-              {restaurant?.name || "Restaurante"}
-            </p>
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[#858b94]">
-              Growy OS
-            </p>
-          </div>
+    <div className="min-h-screen bg-[#f3f1eb] text-[#101b30] md:flex">
+      {/* navegação: barra lateral no desktop, barra inferior no telemóvel */}
+      <aside className="md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:p-4">
+        <div className="px-5 pt-6 md:px-3 md:pt-3">
+          <p className="font-display text-lg font-semibold leading-tight">{restaurant?.name || "Restaurante"}</p>
+          <p className="text-xs text-[#101b30]/45">Growy OS</p>
         </div>
 
-        <nav className="px-4 pb-4 flex md:flex-col gap-1 overflow-x-auto no-scrollbar">
+        <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-between rounded-full bg-[#101b30] p-1.5 shadow-2xl md:static md:mt-8 md:flex-col md:gap-1 md:rounded-none md:bg-transparent md:p-0 md:shadow-none">
           {nav.map((n) => {
             const Icon = n.icon;
             const active = tab === n.key;
@@ -349,524 +337,270 @@ export default function AdminPage() {
               <button
                 key={n.key}
                 onClick={() => setTab(n.key)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm whitespace-nowrap transition-colors ${
-                  active
-                    ? "bg-[#101b30] text-[#f3f1eb]"
-                    : "text-[#101b30]/70 hover:bg-[#101b30]/5"
+                aria-current={active ? "page" : undefined}
+                className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition-colors md:flex-none md:flex-row md:gap-3 md:px-4 md:py-3 md:text-sm ${
+                  active ? "text-[#101b30] md:text-[#f3f1eb]" : "text-white/55 md:text-[#101b30]/60"
                 }`}
               >
-                <Icon size={16} strokeWidth={1.75} />
-                <span>{n.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="admin-tab"
+                    className="absolute inset-0 rounded-full bg-[#f3f1eb] md:bg-[#101b30]"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  />
+                )}
+                <Icon size={17} strokeWidth={1.75} className="relative" />
+                <span className="relative md:hidden">{n.short}</span>
+                <span className="relative hidden md:inline">{n.label}</span>
               </button>
             );
           })}
         </nav>
       </aside>
 
-      <main className="flex-1 p-6 md:p-10 max-w-6xl mx-auto w-full">
-        {tab === "overview" && stats && (
-          <div>
-            <header className="mb-8">
-              <h1 className="font-display text-3xl font-semibold tracking-tight mb-1">
-                Visão geral
-              </h1>
-              <p className="text-sm text-[#858b94]">
-                Operação em tempo real.
-              </p>
-            </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-28 md:p-10">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-display text-4xl font-semibold tracking-[-0.03em]">{title}</h1>
+          {tab === "menu" && (
+            <button onClick={openNew} className={PRIMARY}>
+              <Plus size={16} /> Novo produto
+            </button>
+          )}
+        </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-              <Card className="border-[#101b30]/10">
-                <CardHeader className="pb-2">
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold flex items-center gap-2">
-                    <ShoppingBag size={14} strokeWidth={1.75} /> Pedidos hoje
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <p className="font-display text-4xl font-semibold tracking-tight">
-                    {stats.total_orders_today ?? 0}
-                  </p>
-                </CardContent>
-              </Card>
+        <motion.div
+          key={tab}
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {tab === "overview" && !stats && (
+            <p className={`${PANEL} text-sm text-[#101b30]/55`}>Não foi possível carregar os dados. Tentamos de novo em breve.</p>
+          )}
 
-              <Card className="border-[#101b30]/10">
-                <CardHeader className="pb-2">
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold flex items-center gap-2">
-                    <DollarSign size={14} strokeWidth={1.75} /> Faturamento hoje
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <p className="font-display text-4xl font-semibold tracking-tight">
-                    {fmt(stats.revenue_today)}
-                  </p>
-                </CardContent>
-              </Card>
+          {tab === "overview" && stats && (
+            <div className="space-y-4">
+              <div className="rounded-3xl bg-[#101b30] p-6 text-[#f3f1eb] sm:p-8">
+                <p className="text-sm text-white/50">Faturamento hoje</p>
+                <p className="mt-2 font-display text-[clamp(2.25rem,10vw,3.75rem)] font-semibold leading-none tracking-tight tabular-nums">
+                  {fmt(stats.revenue_today)}
+                </p>
+                <p className="mt-3 text-sm text-[#b89a62]">{stats.total_orders_today ?? 0} pedidos hoje</p>
 
-              <Card className="border-[#101b30]/10">
-                <CardHeader className="pb-2">
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold flex items-center gap-2">
-                    <TrendingUp size={14} strokeWidth={1.75} /> Mais pedidos
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-1.5">
-                    {topProducts.length === 0 && (
-                      <p className="text-xs text-[#858b94]">
-                        Sem dados ainda.
-                      </p>
-                    )}
-                    {topProducts.map((p, i) => (
-                      <div key={i} className="flex justify-between text-sm">
-                        <span className="truncate pr-2 text-[#101b30]/80">
-                          {p.name}
-                        </span>
-                        <span className="text-[#858b94] font-medium">
-                          {p.count}×
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card className="border-[#101b30]/10">
-              <CardHeader>
-                <CardTitle className="font-display text-lg">
-                  Faturamento · últimos 7 dias
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-64 w-full">
+                <div className="mt-6 h-52 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={stats.chart_data || []}
-                      margin={{ top: 10, right: 0, left: -20, bottom: 0 }}
-                    >
+                    <AreaChart data={stats.chart_data || []} margin={{ top: 10, right: 8, left: 8, bottom: 0 }}>
                       <defs>
                         <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-                          <stop
-                            offset="5%"
-                            stopColor={colors.primary}
-                            stopOpacity={0.35}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor={colors.primary}
-                            stopOpacity={0}
-                          />
+                          <stop offset="5%" stopColor="#b89a62" stopOpacity={0.4} />
+                          <stop offset="95%" stopColor="#b89a62" stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <XAxis
-                        dataKey="name"
-                        stroke="#101b30"
-                        tick={{ fill: "#858b94", fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
+                      <XAxis dataKey="name" interval={0} tick={{ fill: "#858b94", fontSize: 11 }} axisLine={false} tickLine={false} />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#101b30",
-                          border: "none",
-                          borderRadius: 12,
-                          color: "#f3f1eb",
-                          fontSize: 12,
-                        }}
+                        contentStyle={{ backgroundColor: "#f3f1eb", border: "none", borderRadius: 14, color: "#101b30", fontSize: 12 }}
                         formatter={(value) => [fmt(Number(value)), "Vendas"]}
                       />
-                      <Area
-                        type="monotone"
-                        dataKey="vendas"
-                        stroke={colors.primary}
-                        strokeWidth={2}
-                        fillOpacity={1}
-                        fill="url(#grad)"
-                      />
+                      <Area type="monotone" dataKey="vendas" stroke="#d9bd85" strokeWidth={2} fill="url(#grad)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {tab === "menu" && (
-          <div>
-            <header className="mb-8 flex items-center justify-between">
-              <div>
-                <h1 className="font-display text-3xl font-semibold tracking-tight mb-1">
-                  Cardápio
-                </h1>
-                <p className="text-sm text-[#858b94]">
-                  Edita produtos, define o CMV e destaca o que dá margem.
-                </p>
               </div>
-              <Button
-                onClick={openNew}
-                className="rounded-full bg-[#101b30] text-[#f3f1eb]"
-              >
-                <Plus size={14} className="mr-1.5" /> Novo produto
-              </Button>
-            </header>
 
-            <Card className="border-[#101b30]/10 overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="text-[10px] uppercase tracking-[0.12em] text-[#858b94]">
-                      Produto
-                    </TableHead>
-                    <TableHead className="text-[10px] uppercase tracking-[0.12em] text-[#858b94]">
-                      Categoria
-                    </TableHead>
-                    <TableHead className="text-[10px] uppercase tracking-[0.12em] text-[#858b94]">
-                      Preço
-                    </TableHead>
-                    <TableHead className="text-[10px] uppercase tracking-[0.12em] text-[#858b94]">
-                      CMV / MC
-                    </TableHead>
-                    <TableHead className="text-right text-[10px] uppercase tracking-[0.12em] text-[#858b94]">
-                      Ações
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products.map((p) => {
-                    const m = marginInfo(p);
-                    return (
-                      <TableRow key={p.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-[#f3f1eb] shrink-0">
-                              {p.image_url && (
-                                <Image
-                                  src={mediaUrl(p.image_url)}
-                                  alt={p.name}
-                                  fill
-                                  unoptimized
-                                  className="object-cover"
-                                  sizes="40px"
-                                />
-                              )}
-                            </div>
-                            <span className="font-medium text-[#101b30]">
-                              {p.name}
-                            </span>
-                            {p.is_star && (
-                              <Star
-                                size={12}
-                                className="text-[#b89a62] fill-[#b89a62]"
-                              />
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-[#101b30]/70 text-sm">
-                          {p.category || "—"}
-                        </TableCell>
-                        <TableCell className="text-[#101b30]/70 text-sm">
-                          {fmt(p.price)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="text-[#101b30]/80 text-sm">
-                              CMV {fmt(p.cost_price)} · MC {fmt(m.mc)} (
-                              {m.mcPct.toFixed(0)}%)
-                            </span>
-                            <Badge
-                              className={`mt-1 w-fit text-[9px] uppercase tracking-[0.12em] ${
-                                m.tone === "green"
-                                  ? "bg-[#5a9e77]/15 text-[#5a9e77] hover:bg-[#5a9e77]/15"
-                                  : m.tone === "red"
-                                  ? "bg-[#c76b5e]/15 text-[#c76b5e] hover:bg-[#c76b5e]/15"
-                                  : "bg-[#b89a62]/15 text-[#b89a62] hover:bg-[#b89a62]/15"
-                              }`}
-                            >
-                              {m.label}
-                            </Badge>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEdit(p)}
-                              className="text-[#101b30]/60 hover:text-[#101b30]"
-                              aria-label="Editar"
-                            >
-                              <Pencil size={14} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteProduct(p.id)}
-                              className="text-[#c76b5e]/70 hover:text-[#c76b5e]"
-                              aria-label="Remover"
-                            >
-                              <Trash2 size={14} />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
-          </div>
-        )}
+              <div className={PANEL}>
+                <h2 className="mb-4 font-display text-lg font-semibold">Mais pedidos</h2>
+                {topProducts.length === 0 && <p className="text-sm text-[#101b30]/45">Sem dados ainda.</p>}
+                {topProducts.map((p, i) => (
+                  <div key={i} className="flex items-center gap-4 py-3">
+                    <span className="w-6 font-display text-xl font-semibold text-[#b89a62]">{i + 1}</span>
+                    <span className="flex-1 truncate font-medium">{p.name}</span>
+                    <span className="tabular-nums text-[#101b30]/45">{p.count}×</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-        {tab === "categories" && (
-          <div>
-            <header className="mb-8">
-              <h1 className="font-display text-3xl font-semibold tracking-tight mb-1">
-                Categorias
-              </h1>
-              <p className="text-sm text-[#858b94]">
-                Organiza o menu por secções.
-              </p>
-            </header>
+          {tab === "menu" && (
+            <ul className="space-y-2">
+              {products.length === 0 && <li className={`${PANEL} text-sm text-[#101b30]/55`}>Ainda não há produtos.</li>}
+              {products.map((p) => {
+                const m = marginInfo(p);
+                return (
+                  <li key={p.id} className="flex items-center gap-4 rounded-3xl bg-white p-3 pr-2">
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[#101b30]/5">
+                      {p.image_url && (
+                        <Image src={mediaUrl(p.image_url)} alt={p.name} fill unoptimized sizes="64px" className="object-cover" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <span className="truncate">{p.name}</span>
+                        {p.is_star && <Star size={13} className="shrink-0 fill-[#b89a62] text-[#b89a62]" />}
+                      </p>
+                      <p className="text-sm text-[#101b30]/50">
+                        {fmt(p.price)} · {p.category || "Sem categoria"}
+                      </p>
+                      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#101b30]/50">
+                        <span className={`rounded-full px-2.5 py-1 font-semibold ${TONES[m.tone]}`}>
+                          {m.label}
+                          {Number(p.cost_price) > 0 && ` ${m.mcPct.toFixed(0)}%`}
+                        </span>
+                        CMV {fmt(p.cost_price)} · MC {fmt(m.mc)}
+                      </p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row">
+                      <button onClick={() => openEdit(p)} aria-label="Editar" className={ICON_BTN}>
+                        <Pencil size={16} />
+                      </button>
+                      <button onClick={() => deleteProduct(p.id)} aria-label="Remover" className={`${ICON_BTN} text-[#c76b5e]`}>
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
-            <form onSubmit={addCategory} className="mb-6 flex gap-2">
-              <Input
-                type="text"
-                value={categoryForm.name}
-                onChange={(e) => setCategoryForm({ name: e.target.value })}
-                placeholder="Nome da nova categoria"
-                className="flex-1 bg-white border-[#101b30]/10"
-              />
-              <Button
-                type="submit"
-                className="rounded-xl bg-[#101b30] text-[#f3f1eb]"
-              >
-                Adicionar
-              </Button>
-            </form>
-
-            <Card className="border-[#101b30]/10 overflow-hidden">
-              {categories.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between p-4 border-b border-[#101b30]/5 last:border-b-0"
-                >
-                  <span className="text-sm font-medium">{c.name}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => deleteCategory(c.id)}
-                    className="text-[#c76b5e]/70 hover:text-[#c76b5e]"
-                    aria-label="Remover"
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </div>
-              ))}
-            </Card>
-          </div>
-        )}
-
-        {tab === "qr" && (
-          <div>
-            <header className="mb-8">
-              <h1 className="font-display text-3xl font-semibold tracking-tight mb-1">
-                QR Codes
-              </h1>
-              <p className="text-sm text-[#858b94]">
-                Cada mesa tem o seu QR. O cliente escolhe a mesa ao pedir.
-              </p>
-            </header>
-
-            <Card className="border-[#101b30]/10 p-6 mb-4">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-4">
-                Menu geral
-              </p>
-              <div className="flex flex-col md:flex-row gap-6 items-start">
-                <Image
-                  src={qrUrl(menuUrl)}
-                  alt="QR menu"
-                  width={192}
-                  height={192}
-                  unoptimized
-                  className="w-48 h-48 rounded-xl border border-[#101b30]/10"
+          {tab === "categories" && (
+            <div>
+              <form onSubmit={addCategory} className="mb-4 flex gap-2">
+                <input
+                  aria-label="Nome da nova categoria"
+                  value={categoryForm.name}
+                  onChange={(e) => setCategoryForm({ name: e.target.value })}
+                  placeholder="Nova categoria"
+                  className={`${FIELD} min-w-0 flex-1 !bg-white`}
                 />
-                <div className="text-sm text-[#101b30]/70 space-y-2">
-                  <p>
-                    <strong className="text-[#101b30]">URL:</strong> {menuUrl}
-                  </p>
-                  <p className="text-xs text-[#858b94] leading-relaxed">
-                    Imprime este QR para a entrada do restaurante. O cliente
-                    acede ao menu sem app.
-                  </p>
+                <button type="submit" className={PRIMARY}>
+                  Adicionar
+                </button>
+              </form>
+              <ul className="space-y-2">
+                {categories.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between rounded-full bg-white py-2 pr-2 pl-6">
+                    <span className="font-medium">{c.name}</span>
+                    <button onClick={() => deleteCategory(c.id)} aria-label="Remover" className={`${ICON_BTN} text-[#c76b5e]`}>
+                      <Trash2 size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {tab === "qr" && (
+            <div className="space-y-4">
+              <div className={`${PANEL} flex flex-col items-center gap-6 sm:flex-row`}>
+                <Image src={qrUrl(menuUrl)} alt="QR do menu" width={192} height={192} unoptimized className="h-48 w-48" />
+                <div className="min-w-0 text-center sm:text-left">
+                  <h2 className="font-display text-2xl font-semibold">Menu geral</h2>
+                  <p className="mt-1 text-sm text-[#101b30]/50">Imprime e coloca na entrada.</p>
+                  <p className="mt-3 break-all text-sm font-medium text-[#80652f]">{menuUrl}</p>
                 </div>
               </div>
-            </Card>
-
-            <Card className="border-[#101b30]/10 p-6">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-4">
-                QR por mesa
-              </p>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
                   const tableCode = String(n).padStart(2, "0");
                   const url = `${menuUrl}?table=${tableCode}`;
                   return (
-                    <div key={n} className="text-center">
-                      <Image
-                        src={qrUrl(url)}
-                        alt={`Mesa ${n}`}
-                        width={200}
-                        height={200}
-                        unoptimized
-                        className="w-full aspect-square rounded-xl border border-[#101b30]/10 mb-2"
-                      />
-                      <p className="text-xs font-medium text-[#101b30]">
-                        Mesa {tableCode}
-                      </p>
+                    <div key={n} className="rounded-3xl bg-white p-4 text-center">
+                      <Image src={qrUrl(url)} alt={`Mesa ${n}`} width={200} height={200} unoptimized className="aspect-square w-full" />
+                      <p className="mt-3 text-sm font-semibold">Mesa {tableCode}</p>
                     </div>
                   );
                 })}
               </div>
-            </Card>
-          </div>
-        )}
+            </div>
+          )}
 
-        {tab === "brand" && (
-          <div>
-            <header className="mb-8">
-              <h1 className="font-display text-3xl font-semibold tracking-tight mb-1">
-                Identidade
-              </h1>
-              <p className="text-sm text-[#858b94]">
-                Cores usadas no menu digital do cliente.
-              </p>
-            </header>
-
-            <Card className="border-[#101b30]/10 p-6 max-w-lg space-y-6">
-              {[
-                {
-                  key: "primary" as const,
-                  label: "Destaque",
-                  help: "Botões, preços, selos.",
-                },
-                {
-                  key: "background" as const,
-                  label: "Fundo",
-                  help: "Cor de fundo do menu.",
-                },
-                {
-                  key: "text" as const,
-                  label: "Texto",
-                  help: "Texto principal e títulos.",
-                },
-              ].map(({ key, label, help }) => (
-                <div key={key}>
-                  <Label className="block text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-2">
-                    {label}
-                  </Label>
-                  <div className="flex items-center gap-4">
+          {tab === "brand" && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className={`${PANEL} space-y-6`}>
+                {[
+                  { key: "primary" as const, label: "Destaque", help: "Botões, preços, selos." },
+                  { key: "background" as const, label: "Fundo", help: "Cor de fundo do menu." },
+                  { key: "text" as const, label: "Texto", help: "Texto principal e títulos." },
+                ].map(({ key, label, help }) => (
+                  <label key={key} className="flex cursor-pointer items-center gap-4">
                     <input
                       type="color"
                       value={colors[key]}
-                      onChange={(e) =>
-                        setColors({ ...colors, [key]: e.target.value })
-                      }
-                      className="w-12 h-12 rounded-xl cursor-pointer border-0 p-0 bg-transparent"
+                      onChange={(e) => setColors({ ...colors, [key]: e.target.value })}
+                      className="h-14 w-14 cursor-pointer appearance-none border-0 bg-transparent p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-[#101b30]/10 [&::-webkit-color-swatch-wrapper]:p-0"
                     />
-                    <div>
-                      <p className="font-display text-base font-semibold">
-                        {colors[key].toUpperCase()}
-                      </p>
-                      <p className="text-[10px] text-[#858b94]">{help}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              <Button
-                onClick={saveBrand}
-                className="rounded-full bg-[#101b30] text-[#f3f1eb]"
-              >
-                Guardar
-              </Button>
-            </Card>
-          </div>
-        )}
+                    <span>
+                      <span className="block font-semibold">{label}</span>
+                      <span className="block text-sm text-[#101b30]/45">
+                        {help} {colors[key].toUpperCase()}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+                <button onClick={saveBrand} className={PRIMARY}>
+                  Guardar
+                </button>
+              </div>
+
+              {/* pré-visualização das cores */}
+              <div className="rounded-3xl p-8 transition-colors" style={{ background: colors.background, color: colors.text }}>
+                <p className="font-display text-2xl font-semibold">{restaurant?.name || "O teu menu"}</p>
+                <p className="mt-6 font-medium">Prato do dia</p>
+                <p className="font-semibold" style={{ color: colors.primary }}>
+                  {fmt(6500)}
+                </p>
+                <span className="mt-6 inline-block rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: colors.primary, color: colors.background }}>
+                  Pedir
+                </span>
+              </div>
+            </div>
+          )}
+        </motion.div>
       </main>
 
       <Dialog open={productModal} onOpenChange={setProductModal}>
-        <DialogContent className="max-w-md bg-[#f3f1eb] border-[#101b30]/10">
+        <DialogContent data-lenis-prevent className="max-h-[90svh] max-w-md overflow-y-auto rounded-[28px] border-0 bg-[#f3f1eb] text-[#101b30]">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-semibold">
+            <DialogTitle className="font-display text-2xl font-semibold">
               {editing ? "Editar produto" : "Novo produto"}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={saveProduct} className="space-y-3 mt-2">
-            <div>
-              <Label className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-1.5">
-                Nome
-              </Label>
-              <Input
-                required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="bg-white border-[#101b30]/10"
-              />
-            </div>
+          <form onSubmit={saveProduct} className="mt-2 space-y-4">
+            <label className="block">
+              <span className={LABEL}>Nome</span>
+              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} />
+            </label>
 
-            <div>
-              <Label className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-1.5">
-                Descrição
-              </Label>
-              <Textarea
+            <label className="block">
+              <span className={LABEL}>Descrição</span>
+              <textarea
                 value={form.description}
-                onChange={(e) =>
-                  setForm({ ...form, description: e.target.value })
-                }
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
                 rows={2}
-                className="bg-white border-[#101b30]/10 resize-none"
+                className={`${FIELD} !h-auto resize-none py-3`}
               />
-            </div>
+            </label>
 
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-1.5">
-                  Preço (Kz)
-                </Label>
-                <Input
-                  required
-                  type="number"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  className="bg-white border-[#101b30]/10"
-                />
-              </div>
-              <div>
-                <Label className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-1.5">
-                  CMV / Custo (Kz)
-                </Label>
-                <Input
-                  type="number"
-                  value={form.cost_price}
-                  onChange={(e) =>
-                    setForm({ ...form, cost_price: e.target.value })
-                  }
-                  className="bg-white border-[#101b30]/10"
-                />
-              </div>
+              <label className="block">
+                <span className={LABEL}>Preço (Kz)</span>
+                <input required type="number" inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={FIELD} />
+              </label>
+              <label className="block">
+                <span className={LABEL}>Custo / CMV (Kz)</span>
+                <input type="number" inputMode="numeric" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} className={FIELD} />
+              </label>
             </div>
 
             <div>
-              <Label className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-1.5">
-                Categoria
-              </Label>
-              <Select
-                value={form.category_id}
-                onValueChange={(v) => setForm({ ...form, category_id: v })}
-              >
-                <SelectTrigger className="bg-white border-[#101b30]/10">
+              <span className={LABEL}>Categoria</span>
+              <Select value={form.category_id} onValueChange={(v) => setForm({ ...form, category_id: v })}>
+                <SelectTrigger className="!h-12 w-full rounded-2xl border-0 bg-[#101b30]/[0.04]">
                   <SelectValue placeholder="Escolher" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent data-lenis-prevent>
                   {categories.map((c) => (
                     <SelectItem key={c.id} value={String(c.id)}>
                       {c.name}
@@ -876,51 +610,28 @@ export default function AdminPage() {
               </Select>
             </div>
 
-            <div>
-              <Label className="text-[10px] uppercase tracking-[0.16em] text-[#858b94] font-semibold mb-1.5">
-                Imagem
-              </Label>
+            <label className="block">
+              <span className={LABEL}>Imagem</span>
               <input
                 type="file"
                 accept="image/*"
                 onChange={handleUpload}
-                className="w-full text-sm text-[#101b30]/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#101b30] file:text-[#f3f1eb]"
+                className="w-full text-sm text-[#101b30]/60 file:mr-4 file:rounded-full file:border-0 file:bg-white file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-[#101b30]"
               />
-              {uploading && (
-                <p className="text-xs text-[#858b94] mt-1">A enviar...</p>
-              )}
-              {form.image_url && (
-                <Image
-                  src={mediaUrl(form.image_url)}
-                  alt="Preview"
-                  width={80}
-                  height={80}
-                  unoptimized
-                  className="mt-2 w-20 h-20 rounded-xl object-cover"
-                />
-              )}
-            </div>
+            </label>
+            {uploading && <p className="text-xs text-[#101b30]/50">A enviar...</p>}
+            {form.image_url && (
+              <Image src={mediaUrl(form.image_url)} alt="Pré-visualização" width={80} height={80} unoptimized className="h-20 w-20 rounded-2xl object-cover" />
+            )}
 
-            <label className="flex items-center gap-2 cursor-pointer py-2">
-              <input
-                type="checkbox"
-                checked={form.is_star}
-                onChange={(e) =>
-                  setForm({ ...form, is_star: e.target.checked })
-                }
-                className="w-4 h-4 accent-[#101b30]"
-              />
-              <span className="text-sm text-[#101b30]/80">
-                Marcar como produto estrela
-              </span>
+            <label className="flex cursor-pointer items-center gap-3 py-1">
+              <input type="checkbox" checked={form.is_star} onChange={(e) => setForm({ ...form, is_star: e.target.checked })} className="h-5 w-5 accent-[#101b30]" />
+              <span className="text-sm">Marcar como produto estrela</span>
             </label>
 
-            <Button
-              type="submit"
-              className="w-full py-6 rounded-xl bg-[#101b30] text-[#f3f1eb] text-sm font-semibold mt-2"
-            >
+            <button type="submit" className={`${PRIMARY} w-full`}>
               {editing ? "Guardar alterações" : "Criar produto"}
-            </Button>
+            </button>
           </form>
         </DialogContent>
       </Dialog>

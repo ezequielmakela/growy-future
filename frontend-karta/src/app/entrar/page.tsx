@@ -14,6 +14,9 @@ const MODULES = [
   { key: "konta", label: "Financeiro", hint: "Konta", Icon: Wallet },
 ] as const;
 
+/* restaurante fictício, só para demonstração. Tem de existir no backend. */
+const DEMO_SLUG = "demo-growy";
+
 export default function EntrarPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -27,7 +30,7 @@ export default function EntrarPage() {
     }
     // Apenas demonstração pública autorizada; restantes workspaces exigem ativação Growy
     if (clean === "demo") {
-      router.push(`/${module}/petite-madame`);
+      router.push(`/${module}/${DEMO_SLUG}`);
       return;
     }
     setRestrictedMsg("Acesso restrito. A equipa Growy ativa o teu workspace após o diagnóstico.");

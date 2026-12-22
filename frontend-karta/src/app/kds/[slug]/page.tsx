@@ -5,9 +5,7 @@ import { useParams } from "next/navigation";
 import { ChefHat, CheckCircle, Clock, Loader2, RotateCcw } from "lucide-react";
 import type { Order } from "@/types";
 import { API } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { AnimatePresence, motion } from "framer-motion";
 
 interface WebkitAudioWindow {
   AudioContext?: typeof AudioContext;
@@ -18,6 +16,7 @@ export default function KDSPage() {
   const { slug } = useParams<{ slug: string }>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mobileCol, setMobileCol] = useState("received"); // coluna visível no telemóvel
 
   const prevIds = useRef<Set<number>>(new Set());
   const pendingStatus = useRef<Map<number, string>>(new Map());
@@ -152,172 +151,145 @@ export default function KDSPage() {
     { key: "paid", label: "Pagos", accent: "#7c9cff" },
   ];
 
-  return (
-    <div className="min-h-screen bg-[#101b30] text-[#f3f1eb]">
-      <header className="px-6 py-5 border-b border-[#f3f1eb]/10 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#f3f1eb]/5 flex items-center justify-center">
-            <ChefHat size={20} className="text-[#b89a62]" strokeWidth={1.5} />
-          </div>
-          <div>
-            <h1 className="font-display text-lg font-semibold tracking-tight">
-              Cozinha
-            </h1>
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[#f3f1eb]/50">
-              KDS · 4 estados
-            </p>
-          </div>
-        </div>
+  const money = (v: number) =>
+    new Intl.NumberFormat("pt-AO", {
+      style: "currency",
+      currency: "AOA",
+      maximumFractionDigits: 0,
+    }).format(v);
 
-        <div className="flex items-center gap-2 text-xs text-[#5a9e77] bg-[#5a9e77]/10 border border-[#5a9e77]/20 px-3 py-1.5 rounded-full">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#5a9e77] animate-pulse" />
+  const action = (o: Order, col: string) => {
+    const base = "h-12 w-full rounded-full text-sm font-semibold transition active:scale-[0.97]";
+    if (col === "received")
+      return (
+        <button onClick={() => updateStatus(o.id, "preparing")} className={`${base} bg-[#f3f1eb] text-[#101b30]`}>
+          Iniciar preparação
+        </button>
+      );
+    if (col === "preparing")
+      return (
+        <button onClick={() => updateStatus(o.id, "delivered")} className={`${base} bg-[#b89a62] text-[#101b30]`}>
+          Pronto
+        </button>
+      );
+    if (col === "delivered")
+      return (
+        <button onClick={() => markPaid(o.id)} className={`${base} bg-[#5a9e77] text-[#06130c]`}>
+          Marcar como pago
+        </button>
+      );
+    return (
+      <button onClick={() => refund(o.id)} className="flex h-10 w-full items-center justify-center gap-2 text-xs text-white/40 transition hover:text-[#e08b7e]">
+        <RotateCcw size={13} /> Reembolsar
+      </button>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[#070c16] bg-[radial-gradient(80%_35%_at_50%_0%,rgba(29,74,138,0.28),transparent)] text-[#f3f1eb]">
+      <header className="flex items-center justify-between px-5 py-5 md:px-8">
+        <div className="flex items-center gap-3">
+          <ChefHat size={24} className="text-[#b89a62]" strokeWidth={1.5} />
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Cozinha</h1>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-white/50">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#5a9e77] shadow-[0_0_10px_#5a9e77]" />
           Em linha
         </div>
       </header>
 
+      {/* telemóvel: uma coluna de cada vez */}
+      <div className="sticky top-0 z-10 bg-[#070c16]/90 px-3 py-2 backdrop-blur-xl md:hidden">
+        <div className="grid grid-cols-4 gap-1 rounded-full bg-white/[0.05] p-1">
+          {columns.map((col) => (
+            <button
+              key={col.key}
+              onClick={() => setMobileCol(col.key)}
+              aria-pressed={mobileCol === col.key}
+              className={`rounded-full py-2 text-[11px] font-semibold transition-colors ${
+                mobileCol === col.key ? "bg-[#f3f1eb] text-[#101b30]" : "text-white/50"
+              }`}
+            >
+              {col.label.replace("Em preparo", "Preparo")} {byColumn(col.key).length}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {loading ? (
-        <div className="flex justify-center mt-32">
-          <Loader2 size={28} className="animate-spin text-[#f3f1eb]/40" />
+        <div className="mt-32 flex justify-center">
+          <Loader2 size={28} className="animate-spin text-white/40" />
         </div>
       ) : (
-        <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-6 max-w-[1600px] mx-auto">
+        <div className="mx-auto grid max-w-[1600px] gap-4 p-3 md:grid-cols-4 md:px-6">
           {columns.map((col) => {
             const list = byColumn(col.key);
 
             return (
-              <div key={col.key}>
-                <div className="flex items-center gap-2 mb-4">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: col.accent }}
-                  />
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#f3f1eb]/80">
-                    {col.label}
-                  </h2>
-                  <span className="text-[10px] text-[#f3f1eb]/40 font-medium ml-auto">
-                    {list.length}
-                  </span>
+              <section key={col.key} className={mobileCol === col.key ? "block" : "hidden md:block"}>
+                <div className="mb-4 hidden border-t-2 pt-3 md:flex md:items-baseline md:justify-between" style={{ borderColor: col.accent }}>
+                  <h2 className="text-sm font-semibold">{col.label}</h2>
+                  <span className="font-display text-2xl font-semibold tabular-nums text-white/35">{list.length}</span>
                 </div>
 
                 <div className="space-y-3">
-                  {list.length === 0 && (
-                    <div className="text-xs text-[#f3f1eb]/30 py-8 text-center border border-dashed border-[#f3f1eb]/10 rounded-2xl">
-                      Sem pedidos
-                    </div>
-                  )}
+                  {list.length === 0 && <p className="py-12 text-center text-sm text-white/25">Sem pedidos</p>}
 
-                  {list.map((o) => {
-                    const paid = o.payment_status === "paid";
-                    const time = new Date(o.created_at).toLocaleTimeString(
-                      "pt-AO",
-                      { hour: "2-digit", minute: "2-digit" }
-                    );
+                  <AnimatePresence initial={false}>
+                    {list.map((o) => {
+                      const paid = o.payment_status === "paid";
+                      const time = new Date(o.created_at).toLocaleTimeString("pt-AO", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      });
 
-                    return (
-                      <Card
-                        key={o.id}
-                        className="bg-[#f3f1eb]/5 border-[#f3f1eb]/10 text-[#f3f1eb]"
-                      >
-                        <CardContent className="p-5">
-                          <div className="flex items-start justify-between mb-4">
+                      return (
+                        <motion.article
+                          key={o.id}
+                          layout
+                          initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.95 }}
+                          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                          className="rounded-3xl bg-white/[0.05] p-5"
+                        >
+                          <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f3f1eb]/40 mb-1">
-                                {o.order_code}
+                              <p className="text-xs text-white/35">
+                                {o.order_code} · {time}
                               </p>
-                              <h3 className="font-display text-2xl font-semibold leading-none">
+                              <h3 className="mt-1 font-display text-3xl font-semibold leading-none tracking-tight">
                                 Mesa {o.table_number}
                               </h3>
                             </div>
-
-                            <Badge
-                              className={`text-[9px] font-semibold uppercase tracking-[0.12em] px-2 py-1 rounded-full flex items-center gap-1 ${
-                                paid
-                                  ? "bg-[#5a9e77]/15 text-[#5a9e77] hover:bg-[#5a9e77]/15"
-                                  : "bg-[#c76b5e]/15 text-[#c76b5e] hover:bg-[#c76b5e]/15"
-                              }`}
-                            >
-                              {paid ? (
-                                <CheckCircle size={10} />
-                              ) : (
-                                <Clock size={10} />
-                              )}
+                            <span className={`flex items-center gap-1 text-xs font-medium ${paid ? "text-[#5a9e77]" : "text-[#e08b7e]"}`}>
+                              {paid ? <CheckCircle size={13} /> : <Clock size={13} />}
                               {paid ? "Pago" : "Pendente"}
-                            </Badge>
-                          </div>
-
-                          <div className="space-y-1.5 mb-4">
-                            {o.items.map((it) => (
-                              <div key={it.id} className="text-sm">
-                                <span className="text-[#b89a62] font-semibold mr-2">
-                                  {it.quantity}×
-                                </span>
-                                <span className="text-[#f3f1eb]/85">
-                                  {it.product_name}
-                                </span>
-                                {it.notes && (
-                                  <p className="text-[11px] text-[#c76b5e]/90 mt-0.5 pl-6">
-                                    — {it.notes}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="text-xs text-[#f3f1eb]/50 mb-4 flex items-center justify-between">
-                            <span>{time}</span>
-                            <span className="font-semibold text-[#f3f1eb]/80">
-                              {new Intl.NumberFormat("pt-AO", {
-                                style: "currency",
-                                currency: "AOA",
-                                maximumFractionDigits: 0,
-                              }).format(o.total_amount)}
                             </span>
                           </div>
 
-                          <div className="space-y-2">
-                            {col.key === "received" && (
-                              <Button
-                                onClick={() => updateStatus(o.id, "preparing")}
-                                className="w-full py-5 bg-[#f3f1eb] text-[#101b30] hover:bg-[#f3f1eb]/90 rounded-xl text-xs font-semibold"
-                              >
-                                Iniciar preparação
-                              </Button>
-                            )}
+                          <ul className="my-5 space-y-2.5">
+                            {o.items.map((it) => (
+                              <li key={it.id} className="flex gap-3 text-base">
+                                <span className="w-7 shrink-0 font-semibold tabular-nums text-[#b89a62]">{it.quantity}×</span>
+                                <span>
+                                  {it.product_name}
+                                  {it.notes && <span className="mt-0.5 block text-sm text-[#e08b7e]">{it.notes}</span>}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
 
-                            {col.key === "preparing" && (
-                              <Button
-                                onClick={() => updateStatus(o.id, "delivered")}
-                                className="w-full py-5 bg-[#b89a62] text-[#101b30] hover:bg-[#b89a62]/90 rounded-xl text-xs font-semibold"
-                              >
-                                Pronto
-                              </Button>
-                            )}
-
-                            {col.key === "delivered" && (
-                              <Button
-                                onClick={() => markPaid(o.id)}
-                                className="w-full py-5 bg-[#5a9e77]/15 text-[#5a9e77] border border-[#5a9e77]/30 hover:bg-[#5a9e77]/25 rounded-xl text-xs font-semibold"
-                              >
-                                Marcar como pago
-                              </Button>
-                            )}
-
-                            {col.key === "paid" && (
-                              <Button
-                                onClick={() => refund(o.id)}
-                                variant="outline"
-                                className="w-full py-5 bg-transparent text-[#c76b5e]/70 border-[#c76b5e]/20 hover:bg-[#c76b5e]/10 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5"
-                              >
-                                <RotateCcw size={12} /> Reembolsar
-                              </Button>
-                            )}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+                          <p className="mb-3 text-right text-sm font-semibold tabular-nums text-white/60">
+                            {money(o.total_amount)}
+                          </p>
+                          {action(o, col.key)}
+                        </motion.article>
+                      );
+                    })}
+                  </AnimatePresence>
                 </div>
-              </div>
+              </section>
             );
           })}
         </div>

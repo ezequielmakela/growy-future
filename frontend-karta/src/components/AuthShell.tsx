@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
+import { HeroBackground } from "@/components/HeroBackground";
+import { Words } from "@/components/Motion";
 
 export function AuthShell({
   headline,
@@ -16,28 +18,19 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="grid min-h-[100svh] bg-[#050912] text-[#f3f1eb] lg:grid-cols-[1.05fr_1fr]">
-      {/* painel de marca: só desktop */}
-      <aside className="relative m-3 hidden overflow-hidden rounded-[28px] bg-[#0a1222] p-14 lg:flex lg:flex-col lg:justify-end">
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_11px,rgba(255,255,255,0.035)_11px_12px)] [mask-image:linear-gradient(to_top,black,transparent_80%)]"
-        />
-        <motion.div
-          aria-hidden
-          className="absolute -bottom-40 left-1/2 h-[460px] w-[640px] -translate-x-1/2 rounded-full bg-[#1d4a8f] blur-[120px]"
-          animate={{ opacity: [0.35, 0.65, 0.35] }}
-          transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <div className="relative">
+    <main className="relative isolate grid min-h-[100svh] text-[#f3f1eb] lg:grid-cols-[1.05fr_1fr]">
+      <HeroBackground />
+      {/* marca: só desktop, assente diretamente no fundo */}
+      <aside className="hidden p-14 lg:flex lg:flex-col lg:justify-center">
+        <div className="mx-auto w-full max-w-md">
           <h2 className="font-display text-5xl font-semibold leading-[1.05] tracking-[-0.03em]">
-            {headline}
+            <Words text={headline} />
             <br />
-            <span className="font-normal italic text-[#b89a62]">{accent}</span>
+            <Words text={accent} delay={0.25} className="font-normal italic text-[#b89a62]" />
           </h2>
           <ol className="mt-10 space-y-4">
             {points.map((p, i) => (
-              <li key={p} className="flex items-center gap-4 text-sm text-white/65">
+              <li key={p} className="flex items-center gap-4 text-sm text-white/70">
                 <span className="w-5 tabular-nums text-[#b89a62]">0{i + 1}</span>
                 {p}
               </li>
