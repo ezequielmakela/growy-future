@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { HeroBackground } from "@/components/HeroBackground";
 
-const WORDS = ["rentabilidade.", "margem.", "lucro.", "recorrência."];
+const WORDS = ["rentabilidade.", "margem.", "operação.", "recorrência."];
 
 export default function Hero() {
   const [wordIndex, setWordIndex] = useState(0);
@@ -48,9 +48,9 @@ export default function Hero() {
           transition={{ duration: 0.55, ease: [0.22, 1, 0, 1] }}
           className="font-display text-[2.35rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl md:text-7xl"
         >
-          Controla a operação.
+
           <br />
-          Conheça a{" "}
+           Controla a{" "}
           <span className="italic font-normal text-[#b89a62]">
             {text}
             <span className="animate-pulse">|</span>
