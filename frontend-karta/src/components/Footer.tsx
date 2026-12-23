@@ -52,7 +52,7 @@ export function Footer() {
         </div>
 
         <div className="mt-16 flex flex-col gap-2 border-t border-[#101b30]/10 py-6 text-xs text-[#101b30]/50 sm:flex-row sm:justify-between">
-          <p>© {new Date().getFullYear()} Growy</p>
+          <p>© {new Date().getFullYear()} Growy All rights reserved</p>
           <p>Faturamento é ego, Lucro é rei.</p>
         </div>
 
