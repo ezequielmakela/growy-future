@@ -1,3 +1,4 @@
+
 "use client";
 
 import { ReactLenis } from "lenis/react";
@@ -11,11 +12,12 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
       <ReactLenis
         root
         options={{
-          lerp: 0.08,
+          lerp: 0.075,
           smoothWheel: !reduce,
           syncTouch: !reduce,
+          syncTouchLerp: 0.075,
           wheelMultiplier: 1,
-          touchMultiplier: 1.6,
+          touchMultiplier: 1.2,
           gestureOrientation: "vertical",
           anchors: true,
         }}
