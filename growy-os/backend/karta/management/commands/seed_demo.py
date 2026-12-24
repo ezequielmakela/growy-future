@@ -1,13 +1,20 @@
 """python manage.py seed_demo  (repõe a demo; agenda uma vez por noite)"""
 
+import uuid
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
-from karta.models import Category, Membership, Product, Restaurant
+from karta.models import (Category, Customer, Expense, Membership, Order, OrderItem,
+                          Product, Restaurant)
 
 MENU = {
     "Hambúrgueres": [("Burger da Casa", 6500, 2300, True), ("Burger Duplo", 8500, 3400, False)],
+    "Combos": [("Combo Burger da Casa", 7500, 2900, True), ("Combo Duplo", 9800, 4000, False)],
+    "Para a família": [("Balde Família", 19500, 8200, True), ("Mesa para 4", 24000, 10500, False)],
     "Bebidas": [("Sumo de múcua", 1500, 500, False), ("Gasosa", 800, 350, False)],
     "Sobremesas": [("Brownie", 2500, 900, False)],
 }
@@ -33,4 +40,36 @@ class Command(BaseCommand):
         user.is_staff = user.is_superuser = False
         user.save()
         Membership.objects.create(user=user, restaurant=r, role="manager")
+        history(r)
         self.stdout.write(self.style.SUCCESS("Demo pronta."))
+
+
+def history(r):
+    """Vendas, despesas e clientes de exemplo, para a demo não abrir vazia."""
+    products = list(Product.objects.filter(restaurant=r))
+    now = timezone.now()
+    people = [
+        Customer.objects.create(restaurant=r, name=name, whatsapp=f"+244 000 000 00{i}", card_token=uuid.uuid4())
+        for i, name in enumerate(["Cliente Exemplo A", "Cliente Exemplo B", "Cliente Exemplo C"], start=1)
+    ]
+    for n in range(240):
+        when = now - timedelta(days=(n * 7) % 330, minutes=n)
+        customer = people[n % 3] if n % 9 == 0 else None
+        items = [products[n % len(products)], products[(n * 3 + 1) % len(products)]]
+        order = Order.objects.create(
+            restaurant=r, customer=customer, table_number=str(n % 12 + 1), status="delivered",
+            payment_status="paid", paid_at=when, total_amount=sum(p.price for p in items),
+        )
+        Order.objects.filter(pk=order.pk).update(created_at=when)
+        for p in items:
+            OrderItem.objects.create(order=order, product=p, quantity=1, unit_price=p.price, unit_cost=p.cost_price)
+        if customer:
+            customer.total_visits += 1
+            customer.total_spent += order.total_amount
+            customer.last_visit_at = max(customer.last_visit_at or when, when)
+            customer.save()
+    for m in range(0, 330, 30):
+        Expense.objects.create(
+            restaurant=r, description="Renda e energia (exemplo)", amount=18000,
+            date=timezone.localdate() - timedelta(days=m),
+        )

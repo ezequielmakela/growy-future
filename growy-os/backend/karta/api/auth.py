@@ -6,7 +6,8 @@ from ninja.security import django_auth
 from ninja.throttling import AnonRateThrottle
 
 from ..models import Membership
-from ..schemas import LoginIn
+from ..onboarding import find_code, redeem, register
+from ..schemas import CodeIn, LoginIn, RedeemCodeIn, RegisterIn
 
 router = Router()
 
@@ -15,8 +16,10 @@ def session_payload(request, user):
     memberships = Membership.objects.filter(user=user).select_related("restaurant")
     return {
         "csrf": get_token(request),
+        "is_ops": user.is_superuser,
         "restaurants": [
-            {"slug": m.restaurant.slug, "name": m.restaurant.name, "role": m.role}
+            {"slug": m.restaurant.slug, "name": m.restaurant.name, "role": m.role, "is_demo": m.restaurant.is_demo,
+             "approved": m.restaurant.approved, "active": m.restaurant.is_active}
             for m in memberships
         ],
     }
@@ -55,3 +58,23 @@ def me(request):
 def sign_out(request):
     logout(request)
     return {"success": True}
+
+
+@router.post("/activation/check", throttle=[AnonRateThrottle("10/m")])
+def check_code(request, payload: CodeIn):
+    code = find_code(payload.code)
+    return {"restaurant": code.restaurant.name, "username": code.user.username if code.user else None}
+
+
+@router.post("/activation/redeem", throttle=[AnonRateThrottle("10/m")])
+def redeem_code(request, payload: RedeemCodeIn):
+    user = redeem(payload.code, payload.username, payload.password)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return session_payload(request, user)
+
+
+@router.post("/register", throttle=[AnonRateThrottle("5/h")])
+def sign_up(request, payload: RegisterIn):
+    user = register(payload.restaurant, payload.whatsapp, payload.username, payload.password)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return session_payload(request, user)

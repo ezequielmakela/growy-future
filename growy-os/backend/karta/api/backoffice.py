@@ -160,6 +160,7 @@ def delete_category(request, cat_id: int):
 @router.patch("/{slug}/branding")
 def update_branding(request, slug: str, payload: BrandingIn):
     restaurant = restaurant_for(request, slug)
+    check_image_url(payload.logo_url)
     restaurant.branding = {**merge_branding(restaurant), **{k: v for k, v in payload.dict().items() if v}}
     restaurant.save(update_fields=["branding"])
     return {"success": True, "branding": restaurant.branding}

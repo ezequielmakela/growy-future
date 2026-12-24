@@ -51,10 +51,10 @@ def day_range(day):
 
 @transaction.atomic
 def place_order(restaurant, data):
-    customer = None
+    customer, is_new = None, False
     if data.whatsapp and data.consent:  # sem autorização não guardamos o número
         number = data.whatsapp.replace(" ", "")
-        customer, _ = Customer.objects.get_or_create(
+        customer, is_new = Customer.objects.get_or_create(
             restaurant=restaurant,
             whatsapp=number,
             defaults={"name": data.customer_name or "Cliente", "consent_at": timezone.now()},
@@ -83,6 +83,7 @@ def place_order(restaurant, data):
         )
     order.total_amount = total
     order.save(update_fields=["total_amount"])
+    order.new_customer = customer if is_new else None
     return order
 
 

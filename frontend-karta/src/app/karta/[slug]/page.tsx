@@ -23,27 +23,17 @@ async function Loader({ params }: { params: Promise<{ slug: string }> }) {
 
 function MenuSkeleton() {
   return (
-    <div
-      role="status"
-      aria-label="A carregar o menu"
-      className="mx-auto max-w-xl animate-pulse px-5 py-8"
-    >
-      <div className="h-9 w-2/3 rounded-full bg-[#101b30]/10" />
-      <div className="mt-3 h-4 w-1/3 rounded-full bg-[#101b30]/5" />
-      <div className="mt-8 flex gap-2">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-10 w-24 rounded-full bg-[#101b30]/[0.07]" />
-        ))}
+    <div role="status" aria-label="A carregar o menu" className="mx-auto max-w-lg animate-pulse px-4">
+      <div className="flex h-20 items-center justify-center">
+        <div className="h-5 w-32 rounded-full bg-[#101b30]/10" />
       </div>
-      <div className="mt-6 space-y-3">
+      <div className="aspect-[4/5] max-h-[52svh] w-full rounded-[28px] bg-[#101b30]/[0.08]" />
+      <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-6">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex gap-4 rounded-3xl bg-white p-3">
-            <div className="h-24 w-24 shrink-0 rounded-2xl bg-[#101b30]/[0.07]" />
-            <div className="flex-1 space-y-3 py-3">
-              <div className="h-4 w-3/4 rounded-full bg-[#101b30]/10" />
-              <div className="h-3 w-1/2 rounded-full bg-[#101b30]/5" />
-              <div className="h-4 w-1/4 rounded-full bg-[#b89a62]/25" />
-            </div>
+          <div key={i}>
+            <div className="aspect-square rounded-[22px] bg-[#101b30]/[0.07]" />
+            <div className="mt-3 h-3.5 w-3/4 rounded-full bg-[#101b30]/10" />
+            <div className="mt-2 h-3 w-1/3 rounded-full bg-[#101b30]/5" />
           </div>
         ))}
       </div>
@@ -58,21 +48,14 @@ function MenuUnavailable() {
       <p className="max-w-sm text-sm text-[#101b30]/60">
         Não conseguimos carregar o menu agora. Tenta novamente dentro de momentos ou chama a equipa.
       </p>
-      <Link
-        href="/"
-        className="mt-2 inline-flex h-11 items-center rounded-full bg-[#101b30] px-6 text-sm font-semibold text-[#f3f1eb]"
-      >
+      <Link href="/" className="mt-2 inline-flex h-11 items-center rounded-full bg-[#101b30] px-6 text-sm font-semibold text-[#f3f1eb]">
         Voltar
       </Link>
     </div>
   );
 }
 
-export default function KartaPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default function KartaPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <main className="min-h-screen bg-[#f3f1eb] text-[#101b30]">
       <Suspense fallback={<MenuSkeleton />}>

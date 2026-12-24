@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.throttling import AnonRateThrottle
 
+from ..loyalty import ensure_token
 from ..models import Category, Product, Restaurant
 from ..schemas import OrderIn, RestaurantOut
 from ..services import merge_branding, place_order, suggest_pair
@@ -13,7 +14,7 @@ router = Router()
 
 @router.get("/{slug}", response=RestaurantOut)
 def get_karta(request, slug: str):
-    restaurant = get_object_or_404(Restaurant, slug=slug)
+    restaurant = get_object_or_404(Restaurant, slug=slug, is_active=True, approved=True)
     products = list(
         Product.objects.filter(
             restaurant=restaurant, is_active=True, category__is_active=True
@@ -52,5 +53,8 @@ def get_karta(request, slug: str):
 # o Wi-Fi do restaurante partilha um IP, por isso o limite é folgado
 @router.post("/{slug}/order", throttle=[AnonRateThrottle("30/m")])
 def create_order(request, slug: str, payload: OrderIn):
-    restaurant = get_object_or_404(Restaurant, slug=slug)
-    return {"order_code": place_order(restaurant, payload).order_code}
+    restaurant = get_object_or_404(Restaurant, slug=slug, is_active=True, approved=True)
+    order = place_order(restaurant, payload)
+    # só um cliente novo recebe o cartão: saber o número de alguém não dá acesso ao dele
+    card = ensure_token(order.new_customer) if order.new_customer else None
+    return {"order_code": order.order_code, "card": card}

@@ -1,3 +1,4 @@
+import datetime
 from typing import List, Literal, Optional
 
 from ninja import Field, Schema
@@ -95,6 +96,7 @@ class BrandingIn(Schema):
     primary_color: Optional[str] = Field(None, pattern=HEX)
     background_color: Optional[str] = Field(None, pattern=HEX)
     text_color: Optional[str] = Field(None, pattern=HEX)
+    logo_url: Optional[str] = Field(None, max_length=500)
 
 
 class StatusIn(Schema):
@@ -103,3 +105,43 @@ class StatusIn(Schema):
 
 class PaymentIn(Schema):
     payment_status: Literal["paid"]
+
+
+class RedeemIn(Schema):
+    kind: Literal["welcome", "monthly"]
+
+
+class LoyaltyIn(Schema):
+    goal: int = Field(..., ge=2, le=12)
+    reward: str = Field(..., min_length=3, max_length=80)
+
+
+class ExpenseIn(Schema):
+    description: str = Field(..., min_length=1, max_length=255)
+    amount: float = Field(..., gt=0, le=1_000_000_000)
+    date: datetime.date
+    category: str = Field("", max_length=100)
+
+
+class CodeIn(Schema):
+    code: str = Field(..., min_length=20, max_length=80)
+
+
+class RedeemCodeIn(CodeIn):
+    username: str = Field("", max_length=150)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class RegisterIn(Schema):
+    restaurant: str = Field(..., min_length=2, max_length=80)
+    whatsapp: str = Field(..., pattern=r"^\+?[0-9 ]{9,18}$")
+    username: str = Field(..., min_length=3, max_length=150)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class NewRestaurantIn(Schema):
+    name: str = Field(..., min_length=2, max_length=80)
+
+
+class ActiveIn(Schema):
+    active: bool

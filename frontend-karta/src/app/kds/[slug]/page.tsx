@@ -1,4 +1,3 @@
-// frontend-karta/src/app/kds/[slug]/page.tsx
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,7 +17,7 @@ export default function KDSPage() {
   const { slug } = useParams<{ slug: string }>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mobileCol, setMobileCol] = useState("received");
+  const [mobileCol, setMobileCol] = useState("received"); // coluna visível no telemóvel
 
   const prevIds = useRef<Set<number>>(new Set());
   const pendingStatus = useRef<Map<number, string>>(new Map());
@@ -192,18 +191,19 @@ export default function KDSPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070c16] text-[#f3f1eb]">
+    <div className="min-h-screen bg-[#070c16] bg-[radial-gradient(80%_35%_at_50%_0%,rgba(29,74,138,0.28),transparent)] text-[#f3f1eb]">
       <header className="flex items-center justify-between px-5 py-5 md:px-8">
         <div className="flex items-center gap-3">
           <ChefHat size={24} className="text-[#b89a62]" strokeWidth={1.5} />
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Cozinha</h1>
         </div>
         <div className="flex items-center gap-2 text-sm text-white/50">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-[#5a9e77]" />
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#5a9e77] shadow-[0_0_10px_#5a9e77]" />
           Em linha
         </div>
       </header>
 
+      {/* telemóvel: uma coluna de cada vez */}
       <div className="sticky top-0 z-10 bg-[#070c16]/90 px-3 py-2 backdrop-blur-xl md:hidden">
         <div className="grid grid-cols-4 gap-1 rounded-full bg-white/[0.05] p-1">
           {columns.map((col) => (

@@ -1,456 +1,123 @@
-// frontend-karta/src/app/volta/[slug]/page.tsx
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowLeft, Gift, MessageCircle, Search, Users, Wallet } from "lucide-react";
+import { ArrowLeft, Coffee, Gift, MessageCircle } from "lucide-react";
 import { API } from "@/lib/api";
 import { authFetch } from "@/lib/session";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-interface Customer {
-  id: number;
-  name?: string | null;
-  whatsapp: string;
-  total_visits: number;
-  total_spent: number;
-  last_visit_at?: string | null;
-}
-
-type Filter = "all" | "recurrent" | "occasional";
-
-const fmt = (v: number) =>
-  new Intl.NumberFormat("pt-AO", {
-    style: "currency",
-    currency: "AOA",
-    maximumFractionDigits: 0,
-  }).format(v || 0);
-
-function titleFromSlug(slug: string) {
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-function StampDots({ visits, size = "sm" }: { visits: number; size?: "sm" | "md" }) {
-  const filled = Math.min(4, Math.max(0, visits));
-  const dim = size === "md" ? "h-3.5 w-3.5" : "h-2 w-2";
-  return (
-    <div className="flex items-center gap-1">
-      {[0, 1, 2, 3].map((i) => (
-        <span
-          key={i}
-          className={`${dim} rounded-full ${
-            i < filled ? "bg-[#b89a62]" : "border border-white/20 bg-transparent"
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
+type Person = {
+  id: number; name: string; whatsapp: string; token: string; visits: number; goal: number;
+  unlocked: boolean; welcome: boolean; claimed: boolean;
+};
+type Data = { restaurant: string; goal: number; reward: string; customers: Person[] };
 
 export default function VoltaPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<Data | null>(null);
+  const [query, setQuery] = useState("");
+  const [onlyPrizes, setOnlyPrizes] = useState(false);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [selected, setSelected] = useState<Customer | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!slug) return;
-    setError("");
-    try {
-      const res = await authFetch(`${API}/api/volta/${slug}/customers`);
-      if (!res.ok) throw new Error("Falha ao carregar Volta");
-      setCustomers(await res.json());
-    } catch {
-      setError("Não foi possível carregar os clientes.");
-    } finally {
-      setLoading(false);
-    }
+    const res = await authFetch(`${API}/api/volta/${slug}/customers`);
+    if (!res.ok) return setError("Não tens acesso aos clientes.");
+    setData(await res.json());
   }, [slug]);
 
   useEffect(() => {
-    let active = true;
-    const run = async () => {
-      await Promise.resolve();
-      if (active) await load();
-    };
-    void run();
-    return () => {
-      active = false;
-    };
+    const t = setTimeout(() => load().catch(() => setError("Sem ligação ao servidor.")), 0);
+    return () => clearTimeout(t);
   }, [load]);
 
-  const stats = useMemo(() => {
-    const totalSpent = customers.reduce((acc, c) => acc + Number(c.total_spent || 0), 0);
-    const rewardReady = customers.filter((c) => c.total_visits >= 4).length;
-    return { totalSpent, rewardReady };
-  }, [customers]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return customers.filter((c) => {
-      const matchesSearch =
-        !q || (c.name || "").toLowerCase().includes(q) || c.whatsapp.toLowerCase().includes(q);
-      if (!matchesSearch) return false;
-      if (filter === "recurrent") return c.total_visits >= 2;
-      if (filter === "occasional") return c.total_visits <= 1;
-      return true;
+  const give = async (p: Person, kind: "welcome" | "monthly", what: string) => {
+    if (!confirm(`Entregar "${what}" a ${p.name}?`)) return;
+    setBusy(true);
+    const res = await authFetch(`${API}/api/volta/customers/${p.id}/redeem`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind }),
     });
-  }, [customers, search, filter]);
-
-  const sendWhatsApp = (c: Customer, kind: "reward" | "reactivate" | "stamps") => {
-    const restaurant = titleFromSlug(slug);
-    const phone = c.whatsapp.replace(/\s+/g, "").replace(/^\+/, "");
-    const name = c.name || "";
-    let msg = "";
-    if (kind === "reward") {
-      msg = `Olá ${name}! Parabéns — atingiste 4 visitas no ${restaurant}. A tua recompensa está pronta. Passa hoje para levantar. ☕`;
-    } else if (kind === "reactivate") {
-      msg = `Olá ${name}! Sentimos a tua falta no ${restaurant}. Passa esta semana e o teu café é por nossa conta. ☕`;
-    } else {
-      const remaining = Math.max(0, 4 - c.total_visits);
-      msg = `Olá ${name}! Obrigado pela preferência no ${restaurant}. Tens ${c.total_visits} selo(s) — faltam ${remaining} para a recompensa.`;
-    }
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
+    if (!res.ok) alert("Este prémio já foi entregue ou ainda não está disponível.");
+    await load();
+    setBusy(false);
   };
 
-  const restaurantName = slug ? titleFromSlug(slug) : "Restaurante";
+  if (!data) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f7f6f2] px-6 text-[#101b30]">
+        <p className="text-sm">{error || "A carregar..."}</p>
+        {error && <Link href="/entrar" className="text-sm font-semibold">Voltar</Link>}
+      </main>
+    );
+  }
+
+  const q = query.trim().toLowerCase();
+  const list = data.customers.filter(
+    (p) => (!onlyPrizes || p.unlocked || p.welcome) && (!q || `${p.name} ${p.whatsapp} ${p.token.slice(0, 8)}`.toLowerCase().includes(q))
+  );
+  const prizes = data.customers.filter((p) => p.unlocked || p.welcome).length;
 
   return (
-    <main className="min-h-screen bg-[#050912] px-4 py-10 text-[#f3f1eb] sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/entrar"
-          className="inline-flex items-center gap-1.5 text-xs text-[#858b94] transition-colors hover:text-[#f3f1eb]"
-        >
-          <ArrowLeft size={14} /> Voltar
-        </Link>
-
-        <header className="mb-8 mt-6">
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Volta</h1>
-          <p className="mt-1.5 text-sm text-[#858b94]">Recorrência medida, não esperada.</p>
+    <main className="min-h-screen bg-[#f7f6f2] px-4 pt-5 pb-16 text-[#101b30]">
+      <div className="mx-auto max-w-lg">
+        <header className="flex items-center gap-3">
+          <Link href="/entrar" aria-label="Voltar" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#101b30]/10 bg-white">
+            <ArrowLeft size={18} />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-semibold tracking-tight">Clientes</h1>
+            <p className="truncate text-xs text-[#101b30]/45">{data.goal} visitas no mês: {data.reward}</p>
+          </div>
         </header>
 
-        <div className="mb-6 flex items-center gap-3 rounded-2xl border border-[#b89a62]/25 bg-[#b89a62]/[0.07] px-4 py-3 text-xs text-[#f3f1eb]/85">
-          <Gift size={15} className="shrink-0 text-[#b89a62]" />
-          <span>
-            Regra ativa: <strong>4 visitas no mês</strong> desbloqueiam recompensa. O cliente recebe o lembrete por WhatsApp.
-          </span>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, número ou código do cartão" aria-label="Procurar cliente" className="mt-5 h-12 w-full rounded-full border border-[#101b30]/10 bg-white px-5 text-base" />
+        <div className="mt-3 flex gap-2">
+          {[false, true].map((v) => (
+            <button key={String(v)} onClick={() => setOnlyPrizes(v)} aria-pressed={onlyPrizes === v} className={`h-10 rounded-full px-4 text-sm font-semibold ${onlyPrizes === v ? "bg-[#101b30] text-white" : "bg-[#101b30]/[0.05]"}`}>
+              {v ? `Com prémio · ${prizes}` : `Todos · ${data.customers.length}`}
+            </button>
+          ))}
         </div>
 
-        <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-          <Kpi label="Clientes" value={String(customers.length)} icon={<Users size={15} />} />
-          <Kpi label="LTV acumulado" value={fmt(stats.totalSpent)} icon={<Wallet size={15} />} />
-          <Kpi label="Recompensas prontas" value={String(stats.rewardReady)} icon={<Gift size={15} />} gold />
-        </section>
-
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:w-72">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#858b94]" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Procurar por nome ou WhatsApp..."
-              className="h-10 rounded-xl border-white/[0.1] bg-[#0a1120] pl-9 text-sm text-[#f3f1eb] placeholder:text-[#858b94]/60"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                ["all", "Todos"],
-                ["recurrent", "Recorrentes"],
-                ["occasional", "Ocasionais"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setFilter(key)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  filter === key
-                    ? "border-[#b89a62] bg-[#b89a62] text-[#101b30]"
-                    : "border-white/[0.1] bg-transparent text-[#858b94] hover:text-[#f3f1eb]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#0a1120] p-6">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-xl bg-white/[0.04]" />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0a1120] p-10 text-center">
-            <p className="text-sm text-[#858b94]">{error}</p>
-            <Button onClick={() => void load()} className="rounded-full bg-[#b89a62] text-[#101b30] hover:bg-[#c8aa72]">
-              Tentar novamente
-            </Button>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/[0.12] p-12 text-center text-sm text-[#858b94]">
-            Sem clientes para mostrar.
-          </div>
-        ) : (
-          <>
-            <div className="hidden overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a1120] md:block">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-white/[0.06] hover:bg-transparent">
-                    {["Cliente", "WhatsApp", "Selos", "Gasto total", "Ação"].map((h, i) => (
-                      <TableHead
-                        key={h}
-                        className={`font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#858b94] ${
-                          i === 4 ? "text-right" : ""
-                        }`}
-                      >
-                        {h}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((c) => {
-                    const rewardReady = c.total_visits >= 4;
-                    return (
-                      <TableRow key={c.id} className="border-white/[0.05] hover:bg-white/[0.02]">
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b89a62]/15 font-display text-xs font-semibold text-[#b89a62]">
-                              {c.name ? c.name.charAt(0).toUpperCase() : "C"}
-                            </div>
-                            <div>
-                              <p className="text-sm font-medium text-[#f3f1eb]">{c.name || "Cliente"}</p>
-                              {rewardReady && (
-                                <p className="font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#b89a62]">
-                                  Recompensa pronta
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-[#858b94]">{c.whatsapp}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <StampDots visits={c.total_visits} />
-                            <span className="font-mono-tech text-xs text-[#f3f1eb]/80">
-                              {Math.min(4, c.total_visits)}/4
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm font-medium tabular-nums text-[#f3f1eb]">
-                          {fmt(Number(c.total_spent || 0))}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setSelected(c)}
-                              className="h-8 rounded-lg px-3 text-xs text-[#f3f1eb]/80 hover:bg-white/[0.05] hover:text-[#f3f1eb]"
-                            >
-                              Cartão
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() =>
-                                sendWhatsApp(c, rewardReady ? "reward" : c.total_visits <= 1 ? "reactivate" : "stamps")
-                              }
-                              className="h-8 rounded-lg bg-[#25D366]/15 px-3 text-xs text-[#25D366] hover:bg-[#25D366] hover:text-[#101b30]"
-                            >
-                              <MessageCircle size={13} className="mr-1.5" />
-                              WhatsApp
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-
-            <div className="space-y-3 md:hidden">
-              {filtered.map((c) => {
-                const rewardReady = c.total_visits >= 4;
-                return (
-                  <div key={c.id} className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#0a1120] p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#b89a62]/15 font-display text-sm font-semibold text-[#b89a62]">
-                          {c.name ? c.name.charAt(0).toUpperCase() : "C"}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">{c.name || "Cliente"}</p>
-                          <p className="text-xs text-[#858b94]">{c.whatsapp}</p>
-                        </div>
-                      </div>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 font-mono-tech text-[9px] uppercase tracking-[0.12em] ${
-                          rewardReady ? "border-[#b89a62]/40 text-[#b89a62]" : "border-white/[0.12] text-[#858b94]"
-                        }`}
-                      >
-                        {rewardReady ? "Recompensa" : `${Math.min(4, c.total_visits)}/4`}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <StampDots visits={c.total_visits} size="md" />
-                      <span className="text-sm font-medium tabular-nums">
-                        {fmt(Number(c.total_spent || 0))}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <Button
-                        variant="outline"
-                        onClick={() => setSelected(c)}
-                        className="h-9 rounded-xl border-white/[0.12] bg-transparent text-xs text-[#f3f1eb]"
-                      >
-                        Ver cartão
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          sendWhatsApp(c, rewardReady ? "reward" : c.total_visits <= 1 ? "reactivate" : "stamps")
-                        }
-                        className="h-9 rounded-xl bg-[#25D366]/15 text-xs text-[#25D366] hover:bg-[#25D366] hover:text-[#101b30]"
-                      >
-                        WhatsApp
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
-
-      <Dialog open={Boolean(selected)} onOpenChange={(v) => !v && setSelected(null)}>
-        <DialogContent className="max-w-sm overflow-hidden rounded-3xl border-white/[0.12] bg-[#0a1120] p-0 text-[#f3f1eb]">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Cartão de fidelização</DialogTitle>
-          </DialogHeader>
-          {selected && (
-            <div className="space-y-5 p-5">
-              <div className="rounded-2xl bg-[#f3f1eb] p-5 text-[#101b30] shadow-xl">
-                <div className="mb-5 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Image
-                      src="/logo.jpg"
-                      alt="Growy"
-                      width={24}
-                      height={24}
-                      unoptimized
-                      className="h-6 w-6 rounded object-contain"
-                    />
-                    <span className="font-display text-sm font-semibold">{restaurantName}</span>
-                  </div>
-                  <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#101b30]/60">
-                    {Math.min(4, selected.total_visits)}/4 selos
+        <ul className="mt-4 space-y-2">
+          {list.map((p) => {
+            const card = typeof window !== "undefined" ? `${window.location.origin}/volta/card/${p.token}` : "";
+            const text = `Olá ${p.name}! Este é o teu cartão do ${data.restaurant}: ${card}`;
+            return (
+              <li key={p.id} className="rounded-3xl border border-[#101b30]/[0.08] bg-white p-4">
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className="block text-sm text-[#101b30]/45">{p.whatsapp}</span>
                   </span>
+                  <a href={`https://wa.me/${p.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" aria-label={`Enviar cartão a ${p.name}`} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101b30]/[0.05]">
+                    <MessageCircle size={17} />
+                  </a>
                 </div>
-
-                <div className="mb-5 grid grid-cols-4 gap-2.5">
-                  {[0, 1, 2, 3].map((i) => {
-                    const filled = i < Math.min(4, selected.total_visits);
-                    return (
-                      <div
-                        key={i}
-                        className={`flex aspect-square items-center justify-center rounded-full border ${
-                          filled ? "border-[#101b30] bg-[#101b30]" : "border-[#101b30]/20 bg-transparent"
-                        }`}
-                      >
-                        {filled ? (
-                          <span className="font-display text-sm font-bold text-[#f3f1eb]">G</span>
-                        ) : (
-                          <span className="text-xs text-[#101b30]/30">•</span>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div role="img" aria-label={`${p.visits} de ${p.goal} visitas`} className="mt-3 flex gap-1.5">
+                  {Array.from({ length: p.goal }, (_, i) => (
+                    <span key={i} className={`h-2 flex-1 rounded-full ${i < p.visits ? "bg-[#b89a62]" : "bg-[#101b30]/[0.08]"}`} />
+                  ))}
                 </div>
-
-                <div className="space-y-1 border-t border-[#101b30]/10 pt-3">
-                  <p className="font-mono-tech text-[9px] uppercase tracking-[0.16em] text-[#101b30]/50">
-                    Recompensa
-                  </p>
-                  <p className="text-sm font-medium text-[#101b30]">
-                    {selected.total_visits >= 4
-                      ? "Recompensa desbloqueada: café ou brinde na próxima visita."
-                      : `Faltam ${Math.max(0, 4 - selected.total_visits)} selos para a recompensa.`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between px-1 text-xs text-[#858b94]">
-                <span>{selected.name || "Cliente"}</span>
-                <span>{selected.whatsapp}</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setSelected(null)}
-                  className="h-10 rounded-xl border-white/[0.12] bg-transparent text-xs text-[#f3f1eb]"
-                >
-                  Fechar
-                </Button>
-                <Button
-                  onClick={() =>
-                    sendWhatsApp(
-                      selected,
-                      selected.total_visits >= 4 ? "reward" : selected.total_visits <= 1 ? "reactivate" : "stamps"
-                    )
-                  }
-                  className="h-10 rounded-xl bg-[#b89a62] text-xs font-semibold text-[#101b30] hover:bg-[#c8aa72]"
-                >
-                  Enviar WhatsApp
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </main>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  icon,
-  gold,
-}: {
-  label: string;
-  value: string;
-  icon: React.ReactNode;
-  gold?: boolean;
-}) {
-  return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#0a1120] p-5">
-      <div className="mb-3 flex items-center gap-2 text-[#858b94]">
-        <span className="text-[#b89a62]">{icon}</span>
-        <span className="font-mono-tech text-[10px] uppercase tracking-[0.16em]">{label}</span>
+                {p.welcome && (
+                  <button disabled={busy} onClick={() => give(p, "welcome", "Café")} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#b89a62] text-sm font-semibold">
+                    <Coffee size={16} /> Entregar café
+                  </button>
+                )}
+                {p.unlocked && (
+                  <button disabled={busy} onClick={() => give(p, "monthly", data.reward)} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#101b30] text-sm font-semibold text-white">
+                    <Gift size={16} /> Entregar prémio do mês
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {!list.length && <p className="py-10 text-center text-sm text-[#101b30]/45">{data.customers.length ? "Ninguém nesta lista." : "Os clientes aparecem quando pedem com o número de WhatsApp."}</p>}
       </div>
-      <p className={`font-display text-2xl font-semibold tabular-nums sm:text-3xl ${gold ? "text-[#b89a62]" : "text-[#f3f1eb]"}`}>
-        {value}
-      </p>
-    </div>
+    </main>
   );
 }

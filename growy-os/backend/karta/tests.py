@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import Client, TestCase
+from django.utils import timezone
 from PIL import Image
 
 from .models import Category, Customer, Membership, Order, Product, Restaurant
@@ -37,7 +38,7 @@ class SecurityTests(TestCase):
         return self.send(Client(), "post", "/api/karta/a/order", {"table_number": "04", "items": [{"product_id": self.p.id, "quantity": qty}], **extra})
 
     def test_anonimo_nao_entra(self):
-        for url in ["/api/admin/a/products", "/api/admin/a/dashboard", "/api/kds/a/orders", "/api/konta/a/profit"]:
+        for url in ["/api/admin/a/products", "/api/admin/a/dashboard", "/api/kds/a/orders", "/api/konta/a/summary", "/api/volta/a/customers"]:
             self.assertEqual(Client().get(url).status_code, 401, url)
         self.assertEqual(self.send(Client(), "delete", f"/api/admin/products/{self.p.id}").status_code, 401)
 
@@ -52,7 +53,7 @@ class SecurityTests(TestCase):
     def test_cozinha_limitada(self):
         c = self.login("coz_a")
         self.assertEqual(c.get("/api/kds/a/orders").status_code, 200)
-        self.assertEqual(c.get("/api/konta/a/profit").status_code, 403)
+        self.assertEqual(c.get("/api/konta/a/summary").status_code, 403)
         self.order()
         self.assertEqual(self.send(c, "patch", f"/api/kds/orders/{Order.objects.get().id}/refund").status_code, 403)
 
@@ -75,7 +76,7 @@ class SecurityTests(TestCase):
             self.send(c, "patch", url + "/payment", {"payment_status": "paid"})
         self.assertEqual(Customer.objects.get().total_visits, 1)
         self.assertEqual(self.send(c, "delete", f"/api/admin/products/{self.p.id}").status_code, 200)
-        self.assertEqual(c.get("/api/konta/a/profit").json()["revenue"], 2000.0)
+        self.assertEqual(c.get("/api/konta/a/summary").json()["today"]["revenue"], 2000.0)
         self.assertEqual(c.get("/api/admin/a/dashboard").json()["revenue_today"], 2000.0)
         self.assertEqual(self.send(c, "patch", url + "/refund").status_code, 200)
         self.send(c, "patch", url + "/payment", {"payment_status": "paid"})
@@ -110,3 +111,129 @@ class SecurityTests(TestCase):
         r = self.send(c, "post", "/api/auth/demo")
         self.assertEqual([x["slug"] for x in r.json()["restaurants"]], ["demo-growy"])
         self.assertEqual(c.get("/api/admin/a/products").status_code, 404)
+
+
+class VoltaKontaTests(SecurityTests):
+    """Herda o cenário; corre também os testes de segurança."""
+
+    def paid_order(self, staff):
+        r = self.order(whatsapp="+244900000111", consent=True, customer_name="Ana Silva")
+        o = Order.objects.get(order_code=r.json()["order_code"])
+        self.send(staff, "patch", f"/api/kds/orders/{o.id}/payment", {"payment_status": "paid"})
+        return r.json()["card"], o
+
+    def test_cartao_so_para_cliente_novo_e_sem_numero(self):
+        c = self.login("dono_a")
+        token, _ = self.paid_order(c)
+        self.assertTrue(token)
+        self.assertIsNone(self.paid_order(c)[0])  # repetir o número não revela o cartão
+        card = Client().get(f"/api/volta/card/{token}").json()
+        self.assertEqual((card["visits"], card["name"]), (1, "Ana"))  # 2 pedidos no dia = 1 visita
+        self.assertNotIn("900000111", json.dumps(card))
+
+    def test_premio_so_uma_vez_e_so_quando_ha_visitas(self):
+        c = self.login("dono_a")
+        self.paid_order(c)
+        cust = Customer.objects.get()
+        url = f"/api/volta/customers/{cust.id}/redeem"
+        self.assertEqual(self.send(c, "post", url, {"kind": "monthly"}).status_code, 409)
+        self.a.loyalty_goal = 1
+        self.a.save()
+        self.assertEqual(self.send(c, "post", url, {"kind": "monthly"}).status_code, 200)
+        self.assertEqual(self.send(c, "post", url, {"kind": "monthly"}).status_code, 409)
+        self.assertEqual(self.send(self.login("dono_b"), "post", url, {"kind": "monthly"}).status_code, 404)
+        self.assertEqual(self.login("coz_a").get("/api/volta/a/customers").status_code, 403)
+
+    def test_konta_faz_as_contas(self):
+        c = self.login("dono_a")
+        self.paid_order(c)
+        today = timezone.localdate().isoformat()
+        r = self.send(c, "post", "/api/konta/a/expenses", {"description": "Gás", "amount": 200, "date": today})
+        self.assertEqual(r.status_code, 200, r.content)
+        s = c.get("/api/konta/a/summary").json()
+        for p in (s["today"], s["month"]):
+            self.assertEqual((p["revenue"], p["cmv"], p["expenses"], p["profit"]), (2000, 800, 200, 1000))
+        self.assertEqual(self.send(self.login("dono_b"), "delete", f"/api/konta/expenses/{r.json()['id']}").status_code, 404)
+
+
+class OnboardingTests(SecurityTests):
+    def growy(self):
+        get_user_model().objects.create_superuser("growy", password="uma-senha-bem-longa-9")
+        c = Client(enforce_csrf_checks=True)
+        r = c.post("/api/auth/login", {"username": "growy", "password": "uma-senha-bem-longa-9"}, content_type="application/json")
+        c.token = r.json()["csrf"]
+        return c
+
+    def redeem(self, code, username="dono_novo", password="Kz-segura-2026!"):
+        return self.send(Client(), "post", "/api/auth/activation/redeem",
+                         {"code": code, "username": username, "password": password})
+
+    def test_dono_define_a_palavra_passe_uma_so_vez(self):
+        g = self.growy()
+        r = self.send(g, "post", "/api/ops/restaurants", {"name": "Casa Nova"}).json()
+        self.assertEqual(self.redeem(r["code"], password="123").status_code, 400)
+        self.assertEqual(self.redeem(r["code"], username="DONO_A").status_code, 400)
+        ok = self.redeem(r["code"])
+        self.assertEqual(ok.status_code, 200, ok.content)
+        self.assertEqual(ok.json()["restaurants"][0]["role"], "owner")
+        self.assertEqual(self.redeem(r["code"], username="outro").status_code, 404)
+
+    def test_growy_e_gerente_nao_vem_o_lucro(self):
+        g = self.growy()
+        self.send(g, "post", "/api/ops/restaurants", {"name": "Casa Nova"})
+        self.assertEqual(g.get("/api/konta/casa-nova/summary").status_code, 403)
+        self.assertEqual(g.get("/api/admin/casa-nova/products").status_code, 200)
+        self.assertEqual(self.login("dono_a").get("/api/konta/a/summary").status_code, 200)
+
+    def test_so_a_growy_usa_o_painel(self):
+        c = self.login("dono_a")
+        self.assertEqual(c.get("/api/ops/restaurants").status_code, 404)
+        self.assertEqual(self.send(c, "post", "/api/ops/restaurants", {"name": "X Y"}).status_code, 404)
+        self.assertEqual(Client().get("/api/ops/restaurants").status_code, 401)
+
+    def test_suspender_fecha_o_menu_e_o_painel(self):
+        g = self.growy()
+        self.assertEqual(self.send(g, "patch", f"/api/ops/restaurants/{self.a.id}", {"active": False}).status_code, 200)
+        self.assertEqual(Client().get("/api/karta/a").status_code, 404)
+        self.assertEqual(self.login("dono_a").get("/api/admin/a/products").status_code, 403)
+
+    def test_link_novo_anula_o_anterior(self):
+        g = self.growy()
+        url = f"/api/ops/restaurants/{self.a.id}/link"
+        first = self.send(g, "post", url).json()["code"]
+        second = self.send(g, "post", url).json()["code"]
+        self.assertEqual(self.redeem(first).status_code, 404)
+        self.assertEqual(self.redeem(second).status_code, 200)
+
+
+class RegisterTests(OnboardingTests):
+    def register(self, username="novo_dono"):
+        c = Client(enforce_csrf_checks=True)
+        r = c.post("/api/auth/register", {"restaurant": "Sabor da Ana", "whatsapp": "+244 923 000 000",
+                   "username": username, "password": "Kz-segura-2026!"}, content_type="application/json")
+        c.token = r.json().get("csrf")
+        return c, r
+
+    def test_registo_fica_fechado_ate_a_growy_activar(self):
+        c, r = self.register()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(r.json()["restaurants"][0]["approved"])
+        self.assertEqual(c.get("/api/konta/sabor-da-ana/summary").status_code, 403)
+        self.assertEqual(Client().get("/api/karta/sabor-da-ana").status_code, 404)
+        g = self.growy()
+        rid = Restaurant.objects.get(slug="sabor-da-ana").id
+        self.assertEqual(self.send(c, "post", f"/api/ops/restaurants/{rid}/approve").status_code, 404)
+        self.assertEqual(self.send(g, "post", f"/api/ops/restaurants/{rid}/approve").status_code, 200)
+        self.assertEqual(c.get("/api/konta/sabor-da-ana/summary").status_code, 200)
+        self.assertEqual(Client().get("/api/karta/sabor-da-ana").status_code, 200)
+
+    def test_recusar_apaga_o_registo_mas_nao_um_activo(self):
+        self.register()
+        g = self.growy()
+        rid = Restaurant.objects.get(slug="sabor-da-ana").id
+        self.assertEqual(self.send(g, "delete", f"/api/ops/restaurants/{rid}").status_code, 200)
+        self.assertFalse(get_user_model().objects.filter(username="novo_dono").exists())
+        self.assertEqual(self.send(g, "delete", f"/api/ops/restaurants/{self.a.id}").status_code, 409)
+
+    def test_utilizador_repetido(self):
+        self.assertEqual(self.register("dono_a")[1].status_code, 400)

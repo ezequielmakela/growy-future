@@ -69,7 +69,7 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
         "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+        "OPTIONS": {"charset": "utf8mb4", "init_command": "SET sql_mode='STRICT_TRANS_TABLES'"},
     }
 }
 
@@ -111,6 +111,10 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 60 * 60 * 14  # um turno
 SESSION_COOKIE_DOMAIN = os.getenv("COOKIE_DOMAIN") or None
 CSRF_COOKIE_DOMAIN = SESSION_COOKIE_DOMAIN
+
+# nº de proxies à frente do Django (Nginx = 1). Sem isto, o limite de tentativas
+# pode ser contornado com um cabeçalho X-Forwarded-For falso.
+NINJA_NUM_PROXIES = int(os.getenv("NINJA_NUM_PROXIES", "0"))
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

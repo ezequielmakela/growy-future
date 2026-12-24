@@ -52,3 +52,8 @@ class OrderAdmin(admin.ModelAdmin):
 class ExpenseAdmin(admin.ModelAdmin):
     list_display = ("description", "restaurant", "amount", "date")
     list_filter = ("restaurant",)
+
+
+from .models import Redemption  # noqa: E402
+
+admin.site.register(Redemption)
