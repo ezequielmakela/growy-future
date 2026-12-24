@@ -1,123 +1,208 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft, Coffee, Gift, MessageCircle } from "lucide-react";
+import {
+  Gift,
+  MessageCircle,
+  Search,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { VoltaCard } from "@/components/VoltaCard";
 import { API } from "@/lib/api";
 import { authFetch } from "@/lib/session";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Person = {
-  id: number; name: string; whatsapp: string; token: string; visits: number; goal: number;
-  unlocked: boolean; welcome: boolean; claimed: boolean;
-};
-type Data = { restaurant: string; goal: number; reward: string; customers: Person[] };
+interface Customer {
+  id: number;
+  name?: string | null;
+  whatsapp: string;
+  total_visits: number;
+  total_spent: number;
+  last_visit_at?: string | null;
+  card_token: string;
+  reward_ready: boolean;
+}
+
+const fmt = (v: number) =>
+  new Intl.NumberFormat("pt-AO", {
+    style: "currency",
+    currency: "AOA",
+    maximumFractionDigits: 0,
+  }).format(v || 0);
 
 export default function VoltaPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [data, setData] = useState<Data | null>(null);
-  const [query, setQuery] = useState("");
-  const [onlyPrizes, setOnlyPrizes] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<Customer | null>(null);
+  const [role, setRole] = useState("manager");
+  const [name, setName] = useState("Volta");
 
   const load = useCallback(async () => {
-    const res = await authFetch(`${API}/api/volta/${slug}/customers`);
-    if (!res.ok) return setError("Não tens acesso aos clientes.");
-    setData(await res.json());
+    if (!slug) return;
+    const res = await authFetch(`/api/volta/${slug}/customers`);
+    if (res.ok) setCustomers(await res.json());
+    setLoading(false);
   }, [slug]);
 
   useEffect(() => {
-    const t = setTimeout(() => load().catch(() => setError("Sem ligação ao servidor.")), 0);
-    return () => clearTimeout(t);
+    void load();
   }, [load]);
 
-  const give = async (p: Person, kind: "welcome" | "monthly", what: string) => {
-    if (!confirm(`Entregar "${what}" a ${p.name}?`)) return;
-    setBusy(true);
-    const res = await authFetch(`${API}/api/volta/customers/${p.id}/redeem`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind }),
-    });
-    if (!res.ok) alert("Este prémio já foi entregue ou ainda não está disponível.");
-    await load();
-    setBusy(false);
+  const stats = useMemo(() => {
+    const ltv = customers.reduce((a, c) => a + Number(c.total_spent || 0), 0);
+    const ready = customers.filter((c) => c.reward_ready).length;
+    return { ltv, ready };
+  }, [customers]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return customers.filter(
+      (c) =>
+        !q ||
+        (c.name || "").toLowerCase().includes(q) ||
+        c.whatsapp.toLowerCase().includes(q)
+    );
+  }, [customers, search]);
+
+  const sendWhatsApp = (c: Customer) => {
+    const phone = c.whatsapp.replace(/\s+/g, "").replace(/^\+/, "");
+    const msg = c.reward_ready
+      ? `Olá ${c.name || ""}! Parabéns — a tua recompensa está pronta. Passa hoje para levantar. ☕`
+      : `Olá ${c.name || ""}! Sentimos a tua falta. Passa esta semana pelo restaurante. ☕`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
-  if (!data) {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f7f6f2] px-6 text-[#101b30]">
-        <p className="text-sm">{error || "A carregar..."}</p>
-        {error && <Link href="/entrar" className="text-sm font-semibold">Voltar</Link>}
-      </main>
-    );
-  }
-
-  const q = query.trim().toLowerCase();
-  const list = data.customers.filter(
-    (p) => (!onlyPrizes || p.unlocked || p.welcome) && (!q || `${p.name} ${p.whatsapp} ${p.token.slice(0, 8)}`.toLowerCase().includes(q))
-  );
-  const prizes = data.customers.filter((p) => p.unlocked || p.welcome).length;
+  const redeem = async (c: Customer) => {
+    const res = await authFetch(`/api/volta/${slug}/redemptions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customer_id: c.id }),
+    });
+    if (res.ok) {
+      setSelected(null);
+      await load();
+    }
+  };
 
   return (
-    <main className="min-h-screen bg-[#f7f6f2] px-4 pt-5 pb-16 text-[#101b30]">
-      <div className="mx-auto max-w-lg">
-        <header className="flex items-center gap-3">
-          <Link href="/entrar" aria-label="Voltar" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#101b30]/10 bg-white">
-            <ArrowLeft size={18} />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-semibold tracking-tight">Clientes</h1>
-            <p className="truncate text-xs text-[#101b30]/45">{data.goal} visitas no mês: {data.reward}</p>
-          </div>
+    <AppShell slug={slug} name={name} role={role} active="volta">
+      <div className="space-y-5">
+        <header>
+          <p className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#b89a62]">
+            Clientes e recorrência
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-semibold">Volta</h1>
+          <p className="mt-1 text-sm text-[#858b94]">Recorrência medida, não esperada.</p>
         </header>
 
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, número ou código do cartão" aria-label="Procurar cliente" className="mt-5 h-12 w-full rounded-full border border-[#101b30]/10 bg-white px-5 text-base" />
-        <div className="mt-3 flex gap-2">
-          {[false, true].map((v) => (
-            <button key={String(v)} onClick={() => setOnlyPrizes(v)} aria-pressed={onlyPrizes === v} className={`h-10 rounded-full px-4 text-sm font-semibold ${onlyPrizes === v ? "bg-[#101b30] text-white" : "bg-[#101b30]/[0.05]"}`}>
-              {v ? `Com prémio · ${prizes}` : `Todos · ${data.customers.length}`}
-            </button>
-          ))}
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0a1120] p-5">
+            <div className="flex items-center gap-2 text-[#858b94] text-xs"><Users size={15} className="text-[#b89a62]" /> Clientes</div>
+            <p className="mt-2 font-display text-3xl font-semibold tabular-nums">{customers.length}</p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0a1120] p-5">
+            <div className="flex items-center gap-2 text-[#858b94] text-xs"><Wallet size={15} className="text-[#b89a62]" /> LTV acumulado</div>
+            <p className="mt-2 font-display text-3xl font-semibold tabular-nums">{fmt(stats.ltv)}</p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0a1120] p-5">
+            <div className="flex items-center gap-2 text-[#858b94] text-xs"><Gift size={15} className="text-[#b89a62]" /> Recompensas prontas</div>
+            <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-[#b89a62]">{stats.ready}</p>
+          </div>
+        </section>
+
+        <div className="relative w-full sm:w-72">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#858b94]" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Procurar por nome ou WhatsApp..."
+            className="h-10 w-full rounded-xl border border-white/[0.1] bg-[#0a1120] pl-9 pr-3 text-sm text-[#f3f1eb] outline-none placeholder:text-[#858b94]/60"
+          />
         </div>
 
-        <ul className="mt-4 space-y-2">
-          {list.map((p) => {
-            const card = typeof window !== "undefined" ? `${window.location.origin}/volta/card/${p.token}` : "";
-            const text = `Olá ${p.name}! Este é o teu cartão do ${data.restaurant}: ${card}`;
-            return (
-              <li key={p.id} className="rounded-3xl border border-[#101b30]/[0.08] bg-white p-4">
-                <div className="flex items-center gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{p.name}</span>
-                    <span className="block text-sm text-[#101b30]/45">{p.whatsapp}</span>
-                  </span>
-                  <a href={`https://wa.me/${p.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" aria-label={`Enviar cartão a ${p.name}`} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#101b30]/[0.05]">
-                    <MessageCircle size={17} />
-                  </a>
-                </div>
-                <div role="img" aria-label={`${p.visits} de ${p.goal} visitas`} className="mt-3 flex gap-1.5">
-                  {Array.from({ length: p.goal }, (_, i) => (
-                    <span key={i} className={`h-2 flex-1 rounded-full ${i < p.visits ? "bg-[#b89a62]" : "bg-[#101b30]/[0.08]"}`} />
-                  ))}
-                </div>
-                {p.welcome && (
-                  <button disabled={busy} onClick={() => give(p, "welcome", "Café")} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#b89a62] text-sm font-semibold">
-                    <Coffee size={16} /> Entregar café
-                  </button>
-                )}
-                {p.unlocked && (
-                  <button disabled={busy} onClick={() => give(p, "monthly", data.reward)} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#101b30] text-sm font-semibold text-white">
-                    <Gift size={16} /> Entregar prémio do mês
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {!list.length && <p className="py-10 text-center text-sm text-[#101b30]/45">{data.customers.length ? "Ninguém nesta lista." : "Os clientes aparecem quando pedem com o número de WhatsApp."}</p>}
+        {loading ? (
+          <p className="text-sm text-[#858b94]">A carregar...</p>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-white/[0.12] p-10 text-center text-sm text-[#858b94]">
+            Sem clientes ainda. Cada pedido pago no KDS cria um cliente aqui.
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a1120]">
+            <ul className="divide-y divide-white/[0.06]">
+              {filtered.map((c) => (
+                <li key={c.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#b89a62]/15 font-display text-xs font-semibold text-[#b89a62]">
+                      {c.name ? c.name.charAt(0).toUpperCase() : "C"}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">{c.name || "Cliente"}</p>
+                      <p className="text-xs text-[#858b94]">
+                        {c.whatsapp} · {fmt(c.total_spent)} · {c.total_visits} visitas
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setSelected(c)}
+                      className="rounded-full border border-white/[0.12] px-3 py-1.5 text-xs text-[#f3f1eb]"
+                    >
+                      Cartão
+                    </button>
+                    <button
+                      onClick={() => sendWhatsApp(c)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366]/15 px-3 py-1.5 text-xs text-[#25D366]"
+                    >
+                      <MessageCircle size={13} /> WhatsApp
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-    </main>
+
+      <Dialog open={Boolean(selected)} onOpenChange={(v) => !v && setSelected(null)}>
+        <DialogContent className="max-w-sm bg-[#0a1120] border-white/[0.12] p-0 text-[#f3f1eb]">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Cartão Volta</DialogTitle>
+          </DialogHeader>
+          {selected && (
+            <div className="p-5 space-y-4">
+              <VoltaCard
+                restaurant={name}
+                customer={selected.name || "Cliente"}
+                visits={selected.total_visits}
+                goal={4}
+                reward="Café ou brinde na próxima visita"
+                code={selected.card_token || `VOLTA-${selected.id}`}
+                validUntil="fim do mês"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setSelected(null)}
+                  className="h-10 rounded-xl border border-white/[0.12] text-xs text-[#f3f1eb]"
+                >
+                  Fechar
+                </button>
+                <button
+                  disabled={!selected.reward_ready}
+                  onClick={() => redeem(selected)}
+                  className="h-10 rounded-xl bg-[#b89a62] text-xs font-semibold text-[#101b30] disabled:opacity-40"
+                >
+                  Resgatar prémio
+                </button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </AppShell>
   );
 }

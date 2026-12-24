@@ -1,152 +1,161 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Copy, MessageCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Plus, Send } from "lucide-react";
 import { API } from "@/lib/api";
 import { authFetch } from "@/lib/session";
 
-type Row = { id: number; name: string; slug: string; contact: string; state: "activo" | "pendente" | "suspenso" | "por activar" };
-type Invite = { name: string; code: string };
-
-const STATE = {
-  "por activar": "bg-[#101b30] text-white",
-  activo: "bg-[#17794a]/10 text-[#17794a]",
-  pendente: "bg-[#b89a62]/15 text-[#7d6436]",
-  suspenso: "bg-[#c2412d]/10 text-[#c2412d]",
-};
+interface Row {
+  slug: string;
+  name: string;
+  is_active: boolean;
+  is_demo: boolean;
+  paid_at: string | null;
+}
 
 export default function OpsPage() {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [name, setName] = useState("");
-  const [invite, setInvite] = useState<Invite | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
+  const [form, setForm] = useState({ name: "", slug: "", whatsapp: "" });
+  const [created, setCreated] = useState<{ slug: string; code: string } | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await authFetch(`${API}/api/ops/restaurants`);
-    if (!res.ok) return setError("Só a equipa Growy entra aqui.");
-    setRows(await res.json());
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(() => load().catch(() => setError("Sem ligação ao servidor.")), 0);
-    return () => clearTimeout(t);
-  }, [load]);
-
-  const send = async (path: string, method: string, body?: object) => {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await authFetch(`${API}/api/ops/${path}`, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      if (data.code) {
-        setInvite(data);
-        setCopied(false);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-      await load();
-      return true;
-    } catch {
-      setError("Não foi possível. Tenta de novo.");
-      return false;
-    } finally {
-      setBusy(false);
+  const load = async () => {
+    const res = await authFetch("/api/ops/restaurants");
+    if (res.status === 403 || res.status === 401) {
+      setDenied(true);
+      setLoading(false);
+      return;
     }
+    if (res.ok) setRows(await res.json());
+    setLoading(false);
   };
 
-  const link = invite && typeof window !== "undefined" ? `${window.location.origin}/ativar#${invite.code}` : "";
-  const message = invite
-    ? `Olá! O ${invite.name} já está no Growy OS. Abre este link e escolhe a tua palavra-passe (só tu a sabes):\n${link}\nO link é válido por 7 dias.`
-    : "";
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // quem não é da Growy não vê nada do painel
-  if (!rows) {
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await authFetch("/api/ops/restaurants", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    if (!res.ok) return;
+    const r = await res.json();
+    const act = await authFetch(`/api/ops/restaurants/${r.slug}/activation`, { method: "POST" });
+    const { code } = await act.json();
+    setCreated({ slug: r.slug, code });
+    setForm({ name: "", slug: "", whatsapp: "" });
+    await load();
+  };
+
+  const toggle = async (slug: string, is_active: boolean) => {
+    await authFetch(`/api/ops/restaurants/${slug}/active`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active }),
+    });
+    await load();
+  };
+
+  const newLink = async (slug: string) => {
+    const act = await authFetch(`/api/ops/restaurants/${slug}/activation`, { method: "POST" });
+    if (!act.ok) return;
+    const { code } = await act.json();
+    setCreated({ slug, code });
+  };
+
+  const wa = (slug: string, code: string) => {
+    const url = `${window.location.origin}/ativar#${code}`;
+    const text = `Olá! O teu restaurante já está no Growy OS. Abre este link e escolhe a tua palavra-passe (só tu a sabes): ${url}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  };
+
+  if (denied) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f7f6f2] px-6 text-center text-[#101b30]">
-        <p className="text-sm">{error || "A carregar..."}</p>
-        {error && <Link href="/entrar" className="text-sm font-semibold">Voltar</Link>}
+      <main className="flex min-h-screen items-center justify-center bg-[#050912] px-4 text-[#f3f1eb]">
+        <div className="text-center">
+          <h1 className="font-display text-2xl font-semibold">Só a equipa Growy entra aqui.</h1>
+          <Link href="/entrar" className="mt-4 inline-flex text-sm text-[#b89a62] underline">
+            Voltar ao entrar
+          </Link>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f6f2] px-4 pt-5 pb-16 text-[#101b30]">
-      <div className="mx-auto max-w-lg">
-        <header className="flex items-center gap-3">
-          <Link href="/entrar" aria-label="Voltar" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#101b30]/10 bg-white">
-            <ArrowLeft size={18} />
-          </Link>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Restaurantes</h1>
-        </header>
+    <main className="min-h-screen bg-[#050912] px-4 py-10 text-[#f3f1eb] sm:px-6">
+      <div className="mx-auto max-w-4xl">
+        <Link href="/entrar" className="inline-flex items-center gap-1.5 text-xs text-[#858b94] hover:text-[#f3f1eb]">
+          <ArrowLeft size={14} /> Voltar
+        </Link>
 
-        <p role="alert" className="min-h-6 py-2 text-sm text-[#c2412d]">{error}</p>
+        <h1 className="mt-6 font-display text-3xl font-semibold">Growy Ops</h1>
+        <p className="mt-1 text-sm text-[#858b94]">Painel interno · confirmar pagamento e ativar contas.</p>
 
-        {invite && (
-          <section className="mb-4 rounded-3xl bg-[#101b30] p-5 text-[#f3f1eb]">
-            <h2 className="font-semibold">Link de {invite.name}</h2>
-            <p className="mt-2 break-all text-xs text-white/50">{link}</p>
-            <div className="mt-4 flex gap-2">
-              <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#f3f1eb] text-sm font-semibold !text-[#101b30]">
-                <MessageCircle size={16} /> Enviar no WhatsApp
-              </a>
-              <button onClick={() => navigator.clipboard.writeText(message).then(() => setCopied(true)).catch(() => setError("Copia o link à mão."))} aria-label="Copiar mensagem" className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
-                {copied ? <Check size={18} /> : <Copy size={18} />}
-              </button>
-            </div>
-          </section>
-        )}
-
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await send("restaurants", "POST", { name: name.trim() })) setName("");
-          }}
-          className="flex gap-2"
-        >
-          <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do restaurante" aria-label="Nome do restaurante" className="h-12 min-w-0 flex-1 rounded-full border border-[#101b30]/10 bg-white px-5 text-base" />
-          <button disabled={busy} className="h-12 rounded-full bg-[#101b30] px-6 text-sm font-semibold text-white disabled:opacity-50">Criar</button>
+        <form onSubmit={create} className="mt-8 grid gap-3 rounded-2xl border border-white/[0.08] bg-[#0a1120] p-5 sm:grid-cols-[1fr_1fr_auto]">
+          <input required placeholder="Nome do restaurante" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-11 rounded-xl border border-white/[0.12] bg-[#050912] px-4 text-sm outline-none focus:border-[#b89a62]" />
+          <input required placeholder="slug-do-restaurante" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className="h-11 rounded-xl border border-white/[0.12] bg-[#050912] px-4 text-sm outline-none focus:border-[#b89a62]" />
+          <button type="submit" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#b89a62] px-5 text-sm font-semibold text-[#101b30]">
+            <Plus size={15} /> Criar
+          </button>
         </form>
 
-        <ul className="mt-6 space-y-2">
-          {rows?.map((r) => (
-            <li key={r.id} className="rounded-3xl border border-[#101b30]/[0.08] bg-white p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 truncate font-semibold">{r.name}</p>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${STATE[r.state]}`}>{r.state}</span>
-              </div>
-              {r.state === "por activar" ? (
-                <div className="mt-3 flex items-center gap-4 text-sm font-semibold">
-                  <button disabled={busy} onClick={() => confirm(`O pagamento do ${r.name} já entrou na conta?`) && send(`restaurants/${r.id}/approve`, "POST")} className="h-11 rounded-full bg-[#101b30] px-5 text-white">Activar</button>
-                  {r.contact && <a href={`https://wa.me/${r.contact.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="py-2">WhatsApp</a>}
-                  <button disabled={busy} onClick={() => confirm(`Apagar o registo de ${r.name}?`) && send(`restaurants/${r.id}`, "DELETE")} className="ml-auto py-2 text-[#c2412d]">Recusar</button>
-                </div>
-              ) : (
-              <div className="mt-3 flex gap-4 text-sm font-semibold">
-                {r.state !== "suspenso" && (
-                  <button disabled={busy} onClick={() => (r.state === "pendente" || confirm("Enviar link para mudar a palavra-passe do dono?")) && send(`restaurants/${r.id}/link`, "POST")} className="py-2">
-                    {r.state === "pendente" ? "Novo link" : "Nova palavra-passe"}
-                  </button>
-                )}
-                <button
-                  disabled={busy}
-                  onClick={() => confirm(r.state === "suspenso" ? `Reactivar ${r.name}?` : `Suspender ${r.name}? O menu deixa de funcionar.`) && send(`restaurants/${r.id}`, "PATCH", { active: r.state === "suspenso" })}
-                  className="py-2 text-[#101b30]/45"
-                >
-                  {r.state === "suspenso" ? "Reactivar" : "Suspender"}
-                </button>
-              </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {rows?.length === 0 && <p className="py-10 text-center text-sm text-[#101b30]/45">Cria o primeiro restaurante.</p>}
+        {created && (
+          <div className="mt-4 rounded-2xl border border-[#b89a62]/30 bg-[#b89a62]/10 p-4 text-sm">
+            <p className="font-semibold">Link de ativação · {created.slug}</p>
+            <p className="mt-1 break-all font-mono-tech text-xs text-[#f3f1eb]/80">
+              {`${typeof window !== "undefined" ? window.location.origin : ""}/ativar#${created.code}`}
+            </p>
+            <a href={wa(created.slug, created.code)} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#b89a62] px-4 py-2 text-xs font-semibold text-[#101b30]">
+              <Send size={13} /> Enviar no WhatsApp
+            </a>
+          </div>
+        )}
+
+        <div className="mt-8">
+          {loading ? (
+            <p className="text-sm text-[#858b94]">A carregar...</p>
+          ) : (
+            <ul className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-[#0a1120]">
+              {rows.map((r) => (
+                <li key={r.slug} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{r.name}</p>
+                    <p className="font-mono-tech text-[11px] text-[#858b94]">
+                      {r.slug} · {r.is_demo ? "demo" : r.is_active ? "ativo" : "pendente"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!r.is_demo && (
+                      <button
+                        onClick={() => toggle(r.slug, !r.is_active)}
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                          r.is_active ? "bg-white/[0.06] text-[#f3f1eb]" : "bg-[#5a9e77] text-[#06130c]"
+                        }`}
+                      >
+                        {r.is_active ? "Suspender" : "Ativar"}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => newLink(r.slug)}
+                      className="rounded-full border border-white/[0.12] px-3 py-1.5 text-xs text-[#f3f1eb]"
+                    >
+                      Novo link
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </main>
   );

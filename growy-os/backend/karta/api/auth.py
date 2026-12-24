@@ -1,13 +1,14 @@
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.db import transaction
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.throttling import AnonRateThrottle
 
-from ..models import Membership
-from ..onboarding import find_code, redeem, register
-from ..schemas import CodeIn, LoginIn, RedeemCodeIn, RegisterIn
+from ..models import ActivationCode, Membership, Restaurant
+from ..schemas import LoginIn, RedeemIn, RegisterIn
 
 router = Router()
 
@@ -16,10 +17,15 @@ def session_payload(request, user):
     memberships = Membership.objects.filter(user=user).select_related("restaurant")
     return {
         "csrf": get_token(request),
-        "is_ops": user.is_superuser,
+        "is_staff": bool(user.is_staff),
         "restaurants": [
-            {"slug": m.restaurant.slug, "name": m.restaurant.name, "role": m.role, "is_demo": m.restaurant.is_demo,
-             "approved": m.restaurant.approved, "active": m.restaurant.is_active}
+            {
+                "slug": m.restaurant.slug,
+                "name": m.restaurant.name,
+                "role": m.role,
+                "is_active": m.restaurant.is_active,
+                "is_demo": m.restaurant.is_demo,
+            }
             for m in memberships
         ],
     }
@@ -30,20 +36,79 @@ def csrf(request):
     return {"csrf": get_token(request)}
 
 
-@router.post("/login", throttle=[AnonRateThrottle("5/m")])
+@router.post("/login", throttle=[AnonRateThrottle("10/m")])
 def sign_in(request, payload: LoginIn):
-    user = authenticate(request, username=payload.username, password=payload.password)
+    user = authenticate(request, username=payload.username.strip(), password=payload.password)
     if user is None:
         raise HttpError(401, "Utilizador ou palavra-passe errados.")
     login(request, user)
     return session_payload(request, user)
 
 
-@router.post("/demo", throttle=[AnonRateThrottle("10/m")])
+@router.post("/register", throttle=[AnonRateThrottle("5/m")])
+def register(request, payload: RegisterIn):
+    User = get_user_model()
+    slug = payload.slug.strip().lower()
+    username = payload.username.strip()
+
+    if not slug or " " in slug:
+        raise HttpError(400, "Slug inválido.")
+    if Restaurant.objects.filter(slug=slug).exists():
+        raise HttpError(400, "Já existe um restaurante com esse código.")
+    if User.objects.filter(username=username).exists():
+        raise HttpError(400, "Utilizador já existe.")
+
+    with transaction.atomic():
+        user = User.objects.create_user(username=username, password=payload.password)
+        restaurant = Restaurant.objects.create(
+            name=payload.restaurant.strip(),
+            slug=slug,
+            whatsapp=payload.whatsapp.strip(),
+            is_active=False,
+        )
+        Membership.objects.create(user=user, restaurant=restaurant, role=Membership.Role.OWNER)
+
+    login(request, user)
+    return {**session_payload(request, user), "pending": True}
+
+
+@router.post("/redeem", throttle=[AnonRateThrottle("10/m")])
+def redeem(request, payload: RedeemIn):
+    code = ActivationCode.objects.filter(code=payload.code.strip(), used_at__isnull=True).select_related("restaurant").first()
+    if not code or code.expires_at < timezone.now():
+        raise HttpError(400, "Código inválido ou expirado.")
+
+    User = get_user_model()
+    username = payload.username.strip()
+    with transaction.atomic():
+        user, created = User.objects.get_or_create(username=username)
+        if not created and user.has_usable_password():
+            raise HttpError(400, "Utilizador já existe. Escolhe outro.")
+        user.set_password(payload.password)
+        user.save()
+
+        Membership.objects.get_or_create(
+            user=user,
+            restaurant=code.restaurant,
+            defaults={"role": code.role},
+        )
+        code.used_at = timezone.now()
+        code.save()
+
+        if not code.restaurant.is_active and not code.restaurant.is_demo:
+            code.restaurant.is_active = True
+            code.restaurant.paid_at = code.restaurant.paid_at or timezone.now()
+            code.restaurant.save()
+
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return session_payload(request, user)
+
+
+@router.post("/demo", throttle=[AnonRateThrottle("15/m")])
 def demo(request):
-    """Entra no restaurante fictício sem palavra-passe no frontend."""
-    user = get_user_model().objects.filter(username="demo", is_staff=False).first()
-    if user is None or user.memberships.exclude(restaurant__is_demo=True).exists():
+    User = get_user_model()
+    user = User.objects.filter(username="demo").first()
+    if not user or not user.memberships.filter(restaurant__is_demo=True).exists():
         raise HttpError(404, "Demo indisponível.")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return session_payload(request, user)
@@ -58,23 +123,3 @@ def me(request):
 def sign_out(request):
     logout(request)
     return {"success": True}
-
-
-@router.post("/activation/check", throttle=[AnonRateThrottle("10/m")])
-def check_code(request, payload: CodeIn):
-    code = find_code(payload.code)
-    return {"restaurant": code.restaurant.name, "username": code.user.username if code.user else None}
-
-
-@router.post("/activation/redeem", throttle=[AnonRateThrottle("10/m")])
-def redeem_code(request, payload: RedeemCodeIn):
-    user = redeem(payload.code, payload.username, payload.password)
-    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return session_payload(request, user)
-
-
-@router.post("/register", throttle=[AnonRateThrottle("5/h")])
-def sign_up(request, payload: RegisterIn):
-    user = register(payload.restaurant, payload.whatsapp, payload.username, payload.password)
-    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return session_payload(request, user)

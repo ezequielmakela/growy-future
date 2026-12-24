@@ -1,20 +1,20 @@
-"""As únicas rotas abertas: ver o menu e fazer um pedido."""
-
 from django.shortcuts import get_object_or_404
 from ninja import Router
+from ninja.errors import HttpError
 from ninja.throttling import AnonRateThrottle
 
-from ..loyalty import ensure_token
 from ..models import Category, Product, Restaurant
-from ..schemas import OrderIn, RestaurantOut
+from ..schemas import OrderIn
 from ..services import merge_branding, place_order, suggest_pair
 
 router = Router()
 
 
-@router.get("/{slug}", response=RestaurantOut)
+@router.get("/{slug}")
 def get_karta(request, slug: str):
-    restaurant = get_object_or_404(Restaurant, slug=slug, is_active=True, approved=True)
+    restaurant = Restaurant.objects.filter(slug=slug, is_active=True).first()
+    if not restaurant:
+        raise HttpError(404, "Menu indisponível.")
     products = list(
         Product.objects.filter(
             restaurant=restaurant, is_active=True, category__is_active=True
@@ -22,7 +22,6 @@ def get_karta(request, slug: str):
     )
 
     def public(p):
-        # o custo (CMV) nunca sai daqui
         return {"id": p.id, "name": p.name, "price": float(p.price), "image_url": p.image_url}
 
     categories = []
@@ -50,11 +49,10 @@ def get_karta(request, slug: str):
     }
 
 
-# o Wi-Fi do restaurante partilha um IP, por isso o limite é folgado
-@router.post("/{slug}/order", throttle=[AnonRateThrottle("30/m")])
+@router.post("/{slug}/order", throttle=[AnonRateThrottle("60/m")])
 def create_order(request, slug: str, payload: OrderIn):
-    restaurant = get_object_or_404(Restaurant, slug=slug, is_active=True, approved=True)
+    restaurant = Restaurant.objects.filter(slug=slug, is_active=True).first()
+    if not restaurant:
+        raise HttpError(404, "Restaurante indisponível.")
     order = place_order(restaurant, payload)
-    # só um cliente novo recebe o cartão: saber o número de alguém não dá acesso ao dele
-    card = ensure_token(order.new_customer) if order.new_customer else None
-    return {"order_code": order.order_code, "card": card}
+    return {"order_code": order.order_code}
