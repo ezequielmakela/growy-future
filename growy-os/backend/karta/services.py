@@ -5,7 +5,11 @@ from django.db import transaction
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from .models import Customer, Order, OrderItem, Product
+from .models import ControlAudit, Customer, Order, OrderItem, Payment, Product
+
+GRACE_HOURS = 5
+WARN_DAYS = 7
+CONTRACT_DAYS = 90
 
 
 def day_start():
@@ -30,6 +34,85 @@ def merge_branding(restaurant):
     return base
 
 
+def contract_status(r):
+    if r.is_demo:
+        return "active"
+    if not r.is_active or r.access_status == "suspended":
+        return "suspended"
+    if r.access_status != "active" or not r.contract_ends_at:
+        return "pending"
+    now = timezone.now()
+    delta = r.contract_ends_at - now
+    if delta.total_seconds() <= 0:
+        if now <= r.contract_ends_at + timedelta(hours=GRACE_HOURS):
+            return "grace"
+        return "expired"
+    if delta.days <= WARN_DAYS:
+        return "expiring"
+    return "active"
+
+
+def contract_grace_until(r):
+    if not r.contract_ends_at:
+        return None
+    return r.contract_ends_at + timedelta(hours=GRACE_HOURS)
+
+
+@transaction.atomic
+def record_payment(restaurant, *, amount, method, received_at=None, reference="", extends_days=CONTRACT_DAYS, actor=None, notes=""):
+    received_at = received_at or timezone.now()
+    if restaurant.contract_ends_at and restaurant.contract_ends_at > received_at:
+        new_end = restaurant.contract_ends_at + timedelta(days=extends_days)
+    else:
+        new_end = received_at + timedelta(days=extends_days)
+
+    p = Payment.objects.create(
+        restaurant=restaurant,
+        amount=amount,
+        method=method,
+        reference=reference,
+        received_at=received_at,
+        extends_days=extends_days,
+        confirmed_by=actor if getattr(actor, "is_authenticated", False) else None,
+        notes=notes,
+    )
+    restaurant.contract_started_at = restaurant.contract_started_at or received_at
+    restaurant.contract_ends_at = new_end
+    restaurant.access_status = "active"
+    restaurant.is_active = True
+    restaurant.save(update_fields=["contract_started_at", "contract_ends_at", "access_status", "is_active"])
+    ControlAudit.objects.create(actor=actor if getattr(actor, "is_authenticated", False) else None, action="payment_created", restaurant=restaurant, amount=amount, notes=f"{method} · {reference}".strip(" ·"))
+    return p
+
+
+@transaction.atomic
+def activate_contract(restaurant, *, extends_days=CONTRACT_DAYS, actor=None):
+    now = timezone.now()
+    restaurant.contract_started_at = restaurant.contract_started_at or now
+    restaurant.contract_ends_at = now + timedelta(days=extends_days)
+    restaurant.access_status = "active"
+    restaurant.is_active = True
+    restaurant.save(update_fields=["contract_started_at", "contract_ends_at", "access_status", "is_active"])
+    ControlAudit.objects.create(actor=actor, action="activated", restaurant=restaurant)
+    return restaurant
+
+
+@transaction.atomic
+def suspend_contract(restaurant, *, actor=None, notes=""):
+    restaurant.access_status = "suspended"
+    restaurant.save(update_fields=["access_status"])
+    ControlAudit.objects.create(actor=actor, action="suspended", restaurant=restaurant, notes=notes)
+    return restaurant
+
+
+@transaction.atomic
+def reactivate_contract(restaurant, *, actor=None):
+    restaurant.access_status = "active"
+    restaurant.save(update_fields=["access_status"])
+    ControlAudit.objects.create(actor=actor, action="reactivated", restaurant=restaurant)
+    return restaurant
+
+
 PAIR_RULES = [
     (("pizza", "pizzas"), ["bebida", "bebidas", "sumo", "refrigerante"]),
     (("hambur", "hambúrguer", "burger"), ["bebida", "bebidas", "refrigerante", "batata"]),
@@ -52,9 +135,8 @@ def suggest_pair(product, all_products):
 
 @transaction.atomic
 def place_order(restaurant, payload):
-    if not restaurant.is_active and not restaurant.is_demo:
-        raise HttpError(403, "Restaurante inativo.")
-
+    if contract_status(restaurant) in ("expired", "suspended", "pending"):
+        raise HttpError(403, "Restaurante sem contrato ativo.")
     if not payload.items:
         raise HttpError(400, "Pedido vazio.")
 
@@ -76,13 +158,7 @@ def place_order(restaurant, payload):
             customer.last_visit_at = timezone.now()
             customer.save()
 
-    order = Order.objects.create(
-        restaurant=restaurant,
-        customer=customer,
-        table_number=str(payload.table_number).strip(),
-        status="received",
-    )
-
+    order = Order.objects.create(restaurant=restaurant, customer=customer, table_number=str(payload.table_number).strip(), status="received")
     total = 0
     for item in payload.items:
         if item.quantity <= 0 or item.quantity > 50:
@@ -91,15 +167,7 @@ def place_order(restaurant, payload):
         if not product:
             raise HttpError(400, "Produto indisponível.")
         total += product.price * item.quantity
-        OrderItem.objects.create(
-            order=order,
-            product=product,
-            quantity=item.quantity,
-            unit_price=product.price,
-            unit_cost=product.cost_price,
-            notes=(item.notes or "")[:200] or None,
-        )
-
+        OrderItem.objects.create(order=order, product=product, quantity=item.quantity, unit_price=product.price, unit_cost=product.cost_price, notes=(item.notes or "")[:200] or None)
     order.total_amount = total
     order.save()
     return order

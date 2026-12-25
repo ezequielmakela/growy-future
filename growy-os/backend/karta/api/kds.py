@@ -1,4 +1,5 @@
 from datetime import timedelta
+
 from django.db.models import Q
 from django.utils import timezone
 from ninja import Router
@@ -37,12 +38,7 @@ def list_orders(request, slug: str):
             "total_amount": float(o.total_amount),
             "created_at": o.created_at.isoformat(),
             "items": [
-                {
-                    "id": i.id,
-                    "product_name": i.product.name,
-                    "quantity": i.quantity,
-                    "notes": i.notes,
-                }
+                {"id": i.id, "product_name": i.product.name, "quantity": i.quantity, "notes": i.notes}
                 for i in o.items.all()
             ],
         }
@@ -53,7 +49,7 @@ def list_orders(request, slug: str):
 @router.patch("/orders/{order_id}/status")
 def set_status(request, order_id: int, payload: StatusIn):
     order = owned(request, Order, order_id, ANY_STAFF)
-    if order.status != "cancelled" and payload.status in ("received", "preparing", "delivered"):
+    if order.status != "cancelled":
         order.status = payload.status
         order.save(update_fields=["status"])
     return {"success": True, "status": order.status}
@@ -68,6 +64,6 @@ def set_paid(request, order_id: int, payload: PaymentIn):
 
 @router.patch("/orders/{order_id}/refund")
 def refund_order(request, order_id: int):
-    owned(request, Order, order_id, MANAGE)
+    owned(request, Order, order_id, MANAGE)  # a cozinha não reembolsa
     services.refund(order_id)
     return {"success": True}

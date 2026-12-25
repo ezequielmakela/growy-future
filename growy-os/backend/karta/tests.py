@@ -237,3 +237,76 @@ class RegisterTests(OnboardingTests):
 
     def test_utilizador_repetido(self):
         self.assertEqual(self.register("dono_a")[1].status_code, 400)
+
+
+class TeamTests(TestCase):
+    PASSWORD = "Segredo-muito-longo-1"
+
+    def setUp(self):
+        cache.clear()
+        User = get_user_model()
+        self.a = Restaurant.objects.create(name="A", slug="a")
+        self.b = Restaurant.objects.create(name="B", slug="b")
+        self.growy = User.objects.create_superuser("growy", "g@x.ao", self.PASSWORD)
+        Membership.objects.create(user=self.growy, restaurant=self.a, role="manager")
+        for name, rest in [("dono_a", self.a), ("dono_b", self.b)]:
+            u = User.objects.create_user(name, password=self.PASSWORD)
+            Membership.objects.create(user=u, restaurant=rest, role="owner")
+
+    def client_for(self, name, password=None):
+        c = Client()
+        r = c.post("/api/auth/login", json.dumps({"username": name, "password": password or self.PASSWORD}), content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        return c
+
+    def post(self, c, url, body):
+        return c.post(url, json.dumps(body), content_type="application/json")
+
+    def add(self, c, name="gerente", role="manager"):
+        return self.post(c, "/api/team/a", {"username": name, "password": self.PASSWORD, "role": role})
+
+    def test_gerente_ve_tudo_menos_o_lucro_e_a_equipa(self):
+        self.assertEqual(self.add(self.client_for("dono_a")).status_code, 200)
+        g = self.client_for("gerente")
+        for url in ["/api/admin/a/products", "/api/admin/a/setup", "/api/kds/a/orders", "/api/volta/a/customers"]:
+            self.assertEqual(g.get(url).status_code, 200, url)
+        self.assertEqual(g.get("/api/konta/a/summary").status_code, 403)
+        self.assertEqual(g.get("/api/team/a").status_code, 403)
+        self.assertEqual(self.add(g, "outro").status_code, 403)
+
+    def test_so_o_dono_do_restaurante(self):
+        self.add(self.client_for("dono_a"))
+        m = Membership.objects.get(user__username="gerente")
+        b = self.client_for("dono_b")
+        self.assertEqual(b.get("/api/team/a").status_code, 404)
+        self.assertEqual(b.delete(f"/api/team/member/{m.id}").status_code, 404)
+        self.assertEqual(self.post(b, f"/api/team/member/{m.id}/password", {"password": self.PASSWORD}).status_code, 404)
+
+    def test_nao_cria_dono_nem_toma_contas(self):
+        a = self.client_for("dono_a")
+        self.assertEqual(self.add(a, role="owner").status_code, 422)
+        self.assertEqual(self.add(a, "dono_b").status_code, 400)
+        own = Membership.objects.get(user__username="dono_a")
+        staff = Membership.objects.get(user=self.growy)
+        for m in (own, staff):
+            self.assertEqual(a.delete(f"/api/team/member/{m.id}").status_code, 404)
+        self.assertEqual(a.get("/api/team/a").json()["members"], [])
+
+    def test_nova_palavra_passe_e_remover(self):
+        a = self.client_for("dono_a")
+        self.add(a, "cozinha", "kitchen")
+        k = self.client_for("cozinha")
+        m = Membership.objects.get(user__username="cozinha")
+        self.assertEqual(self.post(a, f"/api/team/member/{m.id}/password", {"password": "Outra-chave-bem-longa-9"}).status_code, 200)
+        self.assertEqual(k.get("/api/kds/a/orders").status_code, 401)
+        k = self.client_for("cozinha", "Outra-chave-bem-longa-9")
+        self.assertEqual(a.delete(f"/api/team/member/{m.id}").status_code, 200)
+        self.assertEqual(k.get("/api/kds/a/orders").status_code, 401)
+        self.assertFalse(get_user_model().objects.filter(username="cozinha").exists())
+
+    def test_setup_e_comparacao(self):
+        a = self.client_for("dono_a")
+        self.assertEqual(a.get("/api/admin/a/setup").json()["dishes"], 0)
+        s = a.get("/api/konta/a/summary").json()
+        self.assertIn("previous", s)
+        self.assertIn("yesterday", s)

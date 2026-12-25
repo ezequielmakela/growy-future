@@ -28,7 +28,7 @@ class Command(BaseCommand):
             raise CommandError("demo-growy existe e não está marcado como demo. Não apago nada.")
         if existing:
             existing.delete()
-        r = Restaurant.objects.create(name="Demo", slug="demo-growy", prefix="DEMO", is_demo=True)
+        r = Restaurant.objects.create(name="Demo Bistrô", slug="demo-growy", prefix="DEMO", is_demo=True)
         for order, (name, products) in enumerate(MENU.items(), start=1):
             cat = Category.objects.create(restaurant=r, name=name, sort_order=order)
             for pname, price, cost, star in products:

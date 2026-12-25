@@ -8,10 +8,8 @@ class LoginIn(Schema):
 
 
 class RegisterIn(Schema):
-    name: str
-    whatsapp: str
     restaurant: str
-    slug: str
+    whatsapp: str
     username: str
     password: str
 
@@ -75,5 +73,20 @@ class PaymentIn(Schema):
     payment_status: str
 
 
-class ActiveIn(Schema):
-    is_active: bool
+class TopProduct(Schema):
+    name: str
+    count: int
+
+
+class DashboardStatsOut(Schema):
+    total_orders_today: int
+    revenue_today: float
+    top_products: List[TopProduct]
+    chart_data: List[dict]
+
+
+class ExpenseIn(Schema):
+    description: str
+    amount: float
+    date: str
+    category: str = ""
