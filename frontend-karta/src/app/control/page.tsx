@@ -121,6 +121,7 @@ export default function ControlPage() {
 
     const check = async () => {
       setTheme(window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light");
+
       if (loggedOut()) {
         setAuth("login");
         return;
@@ -202,6 +203,7 @@ export default function ControlPage() {
         method: "POST",
         cache: "no-store",
       });
+
       if (!response.ok && response.status !== 401) {
         setWarning("O painel fechou, mas o servidor não confirmou a saída.");
       }
@@ -266,7 +268,6 @@ export default function ControlPage() {
       <Sidebar
         tab={tab}
         onTab={setTab}
-        onSearch={openSearch}
         onLogout={logout}
         name={profile.username}
         photo={profile.photo_url ? mediaUrl(profile.photo_url) : ""}
