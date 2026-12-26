@@ -1,0 +1,37 @@
+/* Growy Control: claro (layout Wink) e escuro (preto AbacatePay). Só o branco e o cinza da marca. */
+[data-gc="light"] {
+  color-scheme: light;
+  --bg: #f3f1eb;
+  --shell: #fafaf8;
+  --card: #ffffff;
+  --soft: #f4f4f2;
+  --line: #e8e7e3;
+  --ink: #1b1b1d;
+  --muted: #66696f;
+  --strong: #1b1b1d;
+  --on-strong: #f3f1eb;
+  --nav-on: #ffffff;
+  --nav-on-ink: #1b1b1d;
+  --shadow: 0 1px 2px rgb(20 20 22 / 0.05), 0 8px 24px -16px rgb(20 20 22 / 0.18);
+}
+[data-gc="dark"] {
+  color-scheme: dark;
+  --bg: #0d0e10;
+  --shell: #141518;
+  --card: #1b1c20;
+  --soft: #23252a;
+  --line: #2b2d33;
+  --ink: #f3f1eb;
+  --muted: #9298a1;
+  --strong: #f3f1eb;
+  --on-strong: #141518;
+  --nav-on: #f3f1eb;
+  --nav-on-ink: #141518;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 16px 32px -24px rgb(0 0 0 / 0.8);
+}
+html:has([data-gc="light"].gc-root) { background: #f3f1eb; }
+html:has([data-gc="dark"].gc-root) { background: #0d0e10; }
+.gc-root ::selection { background: var(--strong); color: var(--on-strong); }
+.gc-root :where(button, a, input, select):focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+.gc-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+.gc-root, .gc-font, [data-gc] { font-family: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif; }
