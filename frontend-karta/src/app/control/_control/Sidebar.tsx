@@ -189,6 +189,7 @@ function SubItem({
           active ? "bg-(--ink)" : "bg-(--muted)/50",
         )}
       />
+
       {label}
     </button>
   );
@@ -253,10 +254,7 @@ function Content({
 }) {
   const [expanded, setExpanded] = useState<GroupId | null>("overview");
 
-  const navigate = (
-    target: Tab,
-    section?: string,
-  ) => {
+  const navigate = (target: Tab, section?: string) => {
     onTab(target);
 
     if (closeAfterNavigate) {
@@ -274,7 +272,7 @@ function Content({
   };
 
   const toggleGroup = (id: GroupId) => {
-    setExpanded((current) => current === id ? null : id);
+    setExpanded((current) => (current === id ? null : id));
 
     /*
       O grupo navega para a sua página,
@@ -481,7 +479,7 @@ export function Sidebar({
     <>
       {/* DESKTOP — EXPANSÃO APENAS POR HOVER */}
 
-      <div className="sticky top-3 z-30 hidden h-[calc(100dvh-24px)] w-[68px] shrink-0 md:block">
+      <div className="sticky top-3 z-40 hidden h-[calc(100dvh-24px)] w-[68px] shrink-0 md:block">
         <aside
           className={cn(
             "group/side absolute inset-y-0 left-0 z-40",

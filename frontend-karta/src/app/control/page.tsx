@@ -42,7 +42,10 @@ export default function ControlPage() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [notStaff, setNotStaff] = useState("");
   const [warning, setWarning] = useState("");
-  const [profile, setProfile] = useState<Profile>({ username: "", photo_url: "" });
+  const [profile, setProfile] = useState<Profile>({
+    username: "",
+    photo_url: "",
+  });
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -54,7 +57,9 @@ export default function ControlPage() {
 
   const [tab, setTab] = useState<Tab>("overview");
   const [menu, setMenu] = useState(false);
-  const [paying, setPaying] = useState<{ client: Client | null } | null>(null);
+  const [paying, setPaying] = useState<{ client: Client | null } | null>(
+    null,
+  );
   const [contract, setContract] = useState<{
     client: Client;
     action: ContractAction;
@@ -77,12 +82,13 @@ export default function ControlPage() {
     setError("");
 
     try {
-      const [nextOverview, nextClients, nextPayments, nextAudit] = await Promise.all([
-        call<OverviewData>("overview"),
-        call<Client[]>("clients"),
-        call<PaymentEntry[]>("payments?limit=500"),
-        call<AuditEvent[]>("audit?limit=200"),
-      ]);
+      const [nextOverview, nextClients, nextPayments, nextAudit] =
+        await Promise.all([
+          call<OverviewData>("overview"),
+          call<Client[]>("clients"),
+          call<PaymentEntry[]>("payments?limit=500"),
+          call<AuditEvent[]>("audit?limit=200"),
+        ]);
 
       setOverview(nextOverview);
       setClients(nextClients);
@@ -92,7 +98,11 @@ export default function ControlPage() {
       if (cause instanceof ApiError && cause.status === 401) {
         clear();
       } else {
-        setError(cause instanceof Error ? cause.message : "Não foi possível actualizar o painel.");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Não foi possível actualizar o painel.",
+        );
       }
     } finally {
       setRefreshing(false);
@@ -109,7 +119,9 @@ export default function ControlPage() {
       void load();
 
       /* A fotografia é complementar: uma falha não deve bloquear a entrada no painel. */
-      call<Profile>("me").then(setProfile).catch(() => undefined);
+      call<Profile>("me")
+        .then(setProfile)
+        .catch(() => undefined);
     },
     [load],
   );
@@ -117,10 +129,15 @@ export default function ControlPage() {
   useEffect(() => {
     let active = true;
 
-    const loggedOut = () => window.sessionStorage.getItem(LOGOUT_KEY) === "1";
+    const loggedOut = () =>
+      window.sessionStorage.getItem(LOGOUT_KEY) === "1";
 
     const check = async () => {
-      setTheme(window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light");
+      setTheme(
+        window.localStorage.getItem(THEME_KEY) === "dark"
+          ? "dark"
+          : "light",
+      );
 
       if (loggedOut()) {
         setAuth("login");
@@ -132,6 +149,7 @@ export default function ControlPage() {
           credentials: "include",
           cache: "no-store",
         });
+
         const data = response.ok ? await response.json() : null;
 
         if (!active) return;
@@ -173,24 +191,31 @@ export default function ControlPage() {
     if (auth !== "ready") return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
         event.preventDefault();
         openSearch();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
+
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [auth, openSearch]);
 
   useEffect(() => {
     if (!notice) return;
+
     const timeout = window.setTimeout(() => setNotice(""), 5000);
+
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
+
     setTheme(next);
     window.localStorage.setItem(THEME_KEY, next);
   };
@@ -208,7 +233,9 @@ export default function ControlPage() {
         setWarning("O painel fechou, mas o servidor não confirmou a saída.");
       }
     } catch {
-      setWarning("O painel fechou, mas sem ligação não foi possível terminar a sessão no servidor.");
+      setWarning(
+        "O painel fechou, mas sem ligação não foi possível terminar a sessão no servidor.",
+      );
     }
 
     setTab("overview");
@@ -223,7 +250,9 @@ export default function ControlPage() {
     void load();
   };
 
-  const pay = (client?: Client) => setPaying({ client: client ?? null });
+  const pay = (client?: Client) => {
+    setPaying({ client: client ?? null });
+  };
 
   const openNotifications = () => {
     setTab("activity");
@@ -248,7 +277,11 @@ export default function ControlPage() {
   if (auth === "login") {
     return (
       <div data-gc={theme} className="gc-root gc-login-root min-h-dvh">
-        <Login notStaff={notStaff} warning={warning} onReady={enter} />
+        <Login
+          notStaff={notStaff}
+          warning={warning}
+          onReady={enter}
+        />
       </div>
     );
   }
@@ -268,6 +301,7 @@ export default function ControlPage() {
       <Sidebar
         tab={tab}
         onTab={setTab}
+        onPay={() => pay()}
         onLogout={logout}
         name={profile.username}
         photo={profile.photo_url ? mediaUrl(profile.photo_url) : ""}
@@ -291,6 +325,7 @@ export default function ControlPage() {
             <p className="mb-0.5 hidden text-[10px] font-medium tracking-[.02em] text-(--muted) sm:block">
               Growy <span className="mx-1.5 opacity-50">/</span> Control
             </p>
+
             <h1 className="truncate text-[20px] font-semibold tracking-[-0.035em] sm:text-[22px]">
               {title}
             </h1>
@@ -308,7 +343,11 @@ export default function ControlPage() {
               )}
             >
               <Search size={16} strokeWidth={1.7} />
-              <span className="hidden text-[12px] font-medium sm:inline">Pesquisar</span>
+
+              <span className="hidden text-[12px] font-medium sm:inline">
+                Pesquisar
+              </span>
+
               <kbd className="hidden rounded-md border border-(--line) px-1.5 py-0.5 text-[9px] font-medium text-(--muted) lg:inline-block">
                 Ctrl K
               </kbd>
@@ -330,7 +369,11 @@ export default function ControlPage() {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "light" ? "Modo escuro" : "Modo claro"}
-              title={theme === "light" ? "Activar modo escuro" : "Activar modo claro"}
+              title={
+                theme === "light"
+                  ? "Activar modo escuro"
+                  : "Activar modo claro"
+              }
               className={iconButton}
             >
               {theme === "light" ? (
@@ -362,7 +405,11 @@ export default function ControlPage() {
               className={primary}
             >
               <Plus size={15} />
-              <span className="hidden sm:inline">Registar pagamento</span>
+
+              <span className="hidden sm:inline">
+                Registar pagamento
+              </span>
+
               <span className="sm:hidden">Pagamento</span>
             </button>
           </div>
@@ -375,6 +422,7 @@ export default function ControlPage() {
               className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-(--line) bg-(--card) px-4 py-3 text-[13px]"
             >
               <span>{error}</span>
+
               <button
                 type="button"
                 onClick={() => void load()}
@@ -401,18 +449,29 @@ export default function ControlPage() {
               clients={clients}
               searchRef={searchRef}
               onPay={pay}
-              onContract={(client, action) => setContract({ client, action })}
+              onContract={(client, action) =>
+                setContract({ client, action })
+              }
             />
           ) : null}
 
-          {tab === "payments" ? <Payments payments={payments} /> : null}
+          {tab === "payments" ? (
+            <Payments payments={payments} />
+          ) : null}
 
-          {tab === "activity" ? <ActivityList audit={audit} clients={clients} /> : null}
+          {tab === "activity" ? (
+            <ActivityList audit={audit} clients={clients} />
+          ) : null}
 
           {tab === "settings" ? (
             <Settings
               profile={profile}
-              onPhoto={(photo_url) => setProfile((current) => ({ ...current, photo_url }))}
+              onPhoto={(photo_url) =>
+                setProfile((current) => ({
+                  ...current,
+                  photo_url,
+                }))
+              }
               onDone={setNotice}
             />
           ) : null}
@@ -425,6 +484,7 @@ export default function ControlPage() {
           className="fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-sm items-center justify-between gap-3 rounded-full bg-(--strong) py-2 pl-5 pr-2 text-[13px] font-medium text-(--on-strong) shadow-[0_14px_38px_rgba(0,0,0,.18)]"
         >
           <span>{notice}</span>
+
           <button
             type="button"
             onClick={() => setNotice("")}
