@@ -21,7 +21,9 @@ def get_karta(request, slug: str):
             raise HttpError(404, "Menu indisponível.")
 
     products = list(
-        Product.objects.filter(restaurant=restaurant, is_active=True, category__is_active=True).select_related("category")
+        Product.objects.filter(
+            restaurant=restaurant, is_active=True, category__is_active=True
+        ).select_related("category")
     )
 
     def public(p):
@@ -34,7 +36,12 @@ def get_karta(request, slug: str):
             if p.category_id != cat.id:
                 continue
             pair = suggest_pair(p, products)
-            items.append({**public(p), "description": p.description, "is_star": p.is_star, "suggested_pair": public(pair) if pair else None})
+            items.append({
+                **public(p),
+                "description": p.description,
+                "is_star": p.is_star,
+                "suggested_pair": public(pair) if pair else None,
+            })
         categories.append({"id": cat.id, "name": cat.name, "products": items})
 
     return {

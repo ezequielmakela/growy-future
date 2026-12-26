@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db.models import Q
 from django.utils import timezone
 from ninja import Router
+from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from .. import services
@@ -11,6 +12,13 @@ from ..schemas import PaymentIn, StatusIn
 from ..security import ANY_STAFF, MANAGE, owned, restaurant_for
 
 router = Router(auth=django_auth)
+
+VALID_TRANSITIONS = {
+    "received": {"preparing", "delivered", "cancelled"},
+    "preparing": {"delivered", "cancelled"},
+    "delivered": {"cancelled"},
+    "cancelled": set(),
+}
 
 
 @router.get("/{slug}/orders")
@@ -49,9 +57,10 @@ def list_orders(request, slug: str):
 @router.patch("/orders/{order_id}/status")
 def set_status(request, order_id: int, payload: StatusIn):
     order = owned(request, Order, order_id, ANY_STAFF)
-    if order.status != "cancelled":
-        order.status = payload.status
-        order.save(update_fields=["status"])
+    if payload.status not in VALID_TRANSITIONS.get(order.status, set()):
+        raise HttpError(400, "Transição de estado inválida.")
+    order.status = payload.status
+    order.save(update_fields=["status"])
     return {"success": True, "status": order.status}
 
 
@@ -64,6 +73,6 @@ def set_paid(request, order_id: int, payload: PaymentIn):
 
 @router.patch("/orders/{order_id}/refund")
 def refund_order(request, order_id: int):
-    owned(request, Order, order_id, MANAGE)  # a cozinha não reembolsa
+    owned(request, Order, order_id, MANAGE)
     services.refund(order_id)
     return {"success": True}

@@ -36,7 +36,6 @@ def get_restaurant(request, slug: str):
 
 @router.get("/{slug}/setup")
 def setup_progress(request, slug: str):
-    """O que falta para o restaurante começar a vender."""
     r = restaurant_for(request, slug)
     return {
         "name": r.name,
@@ -107,7 +106,7 @@ def category_of(restaurant, category_id):
 def create_product(request, slug: str, payload: ProductIn):
     restaurant = restaurant_for(request, slug)
     check_image_url(payload.image_url)
-    data = payload.dict()
+    data = payload.model_dump()
     category = category_of(restaurant, data.pop("category_id"))
     product = Product.objects.create(restaurant=restaurant, category=category, **data)
     return {"success": True, "id": product.id}
@@ -116,7 +115,7 @@ def create_product(request, slug: str, payload: ProductIn):
 @router.patch("/products/{product_id}")
 def update_product(request, product_id: int, payload: ProductPatch):
     product = owned(request, Product, product_id)
-    data = payload.dict(exclude_unset=True)
+    data = payload.model_dump(exclude_unset=True)
     check_image_url(data.get("image_url"))
     if data.get("category_id"):
         product.category = category_of(product.restaurant, data["category_id"])
@@ -131,7 +130,7 @@ def update_product(request, product_id: int, payload: ProductPatch):
 @router.delete("/products/{product_id}")
 def delete_product(request, product_id: int):
     product = owned(request, Product, product_id)
-    product.is_active = False  # as vendas antigas continuam no Konta
+    product.is_active = False
     product.save(update_fields=["is_active"])
     return {"success": True}
 
@@ -148,7 +147,7 @@ def list_categories(request, slug: str):
 @router.post("/{slug}/categories")
 def create_category(request, slug: str, payload: CategoryIn):
     restaurant = restaurant_for(request, slug)
-    c = Category.objects.create(restaurant=restaurant, **payload.dict())
+    c = Category.objects.create(restaurant=restaurant, **payload.model_dump())
     return {"success": True, "id": c.id}
 
 
@@ -172,8 +171,12 @@ def delete_category(request, cat_id: int):
 @router.patch("/{slug}/branding")
 def update_branding(request, slug: str, payload: BrandingIn):
     restaurant = restaurant_for(request, slug)
-    check_image_url(payload.logo_url)
-    restaurant.branding = {**merge_branding(restaurant), **{k: v for k, v in payload.dict().items() if v}}
+    data = payload.model_dump(exclude_unset=True)
+    logo = data.get("logo_url")
+    if logo:
+        check_image_url(logo)
+    merged = {**merge_branding(restaurant), **{k: v for k, v in data.items() if v is not None}}
+    restaurant.branding = merged
     restaurant.save(update_fields=["branding"])
     return {"success": True, "branding": restaurant.branding}
 
@@ -185,14 +188,12 @@ def upload_image(request, slug: str, file: UploadedFile = File(...)):
         raise HttpError(403, "A demo não aceita ficheiros.")
     if file.size > MAX_IMAGE:
         raise HttpError(413, "Imagem acima de 4 MB.")
-    # confirma o conteúdo real; o nome e o content-type podem mentir
     try:
         image = Image.open(file)
         image.verify()
         ext = FORMATS[image.format]
     except Exception:
         raise HttpError(400, "Só JPG, PNG ou WebP.")
-
     name = f"{restaurant.id}-{uuid.uuid4().hex}{ext}"
     path = os.path.join(settings.MEDIA_ROOT, "products", name)
     os.makedirs(os.path.dirname(path), exist_ok=True)

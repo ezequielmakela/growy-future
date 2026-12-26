@@ -3,7 +3,6 @@ from datetime import datetime, time, timedelta
 
 from django.db import transaction
 from django.utils import timezone
-from django.utils.text import slugify
 from ninja.errors import HttpError
 
 from .models import ControlAudit, Customer, Membership, Order, OrderItem, Payment, Product, Restaurant
@@ -34,10 +33,12 @@ def merge_branding(restaurant):
 def contract_status(r: Restaurant) -> str:
     if r.is_demo:
         return "active"
-    if not r.is_active or r.access_status == "suspended":
+    if r.access_status == "suspended":
         return "suspended"
-    if r.access_status != "active" or not r.contract_ends_at:
+    if r.access_status != "active":
         return "pending"
+    if not r.contract_ends_at or not r.is_active:
+        return "suspended"
     now = timezone.now()
     delta = r.contract_ends_at - now
     if delta.total_seconds() <= 0:
@@ -51,20 +52,6 @@ def contract_status(r: Restaurant) -> str:
 
 def contract_grace_until(r: Restaurant):
     return r.contract_ends_at + timedelta(hours=GRACE_HOURS) if r.contract_ends_at else None
-
-
-def sync_owner(r: Restaurant):
-    """Garante que owner_user e Membership(owner) apontam para o mesmo user."""
-    owner_m = r.memberships.filter(role=Membership.Role.OWNER).select_related("user").first()
-    if owner_m and r.owner_user_id != owner_m.user_id:
-        r.owner_user_id = owner_m.user_id
-        r.save(update_fields=["owner_user"])
-    elif r.owner_user_id and not owner_m:
-        Membership.objects.get_or_create(
-            user_id=r.owner_user_id,
-            restaurant=r,
-            defaults={"role": Membership.Role.OWNER},
-        )
 
 
 @transaction.atomic
@@ -97,7 +84,6 @@ def record_payment(restaurant, *, amount, method, received_at=None, reference=""
         amount=amount,
         notes=f"{method} · {reference}".strip(" ·"),
     )
-    sync_owner(restaurant)
     return p
 
 
@@ -110,7 +96,6 @@ def activate_contract(restaurant, *, extends_days=CONTRACT_DAYS, actor=None):
     restaurant.is_active = True
     restaurant.save(update_fields=["contract_started_at", "contract_ends_at", "access_status", "is_active"])
     ControlAudit.objects.create(actor=actor, action="activated", restaurant=restaurant)
-    sync_owner(restaurant)
     return restaurant
 
 
@@ -128,32 +113,6 @@ def reactivate_contract(restaurant, *, actor=None):
     restaurant.save(update_fields=["access_status"])
     ControlAudit.objects.create(actor=actor, action="reactivated", restaurant=restaurant)
     return restaurant
-
-
-@transaction.atomic
-def create_restaurant_for_user(user, *, name, whatsapp="", actor=None, extend_days=CONTRACT_DAYS):
-    """Growy cria o restaurante e ativa logo — usado no /control."""
-    base = slugify(name.strip())[:40] or "restaurante"
-    slug = base
-    i = 1
-    while Restaurant.objects.filter(slug=slug).exists():
-        i += 1
-        slug = f"{base}-{i}"
-
-    now = timezone.now()
-    r = Restaurant.objects.create(
-        name=name.strip(),
-        slug=slug,
-        whatsapp=whatsapp.strip(),
-        owner_user=user,
-        contract_started_at=now,
-        contract_ends_at=now + timedelta(days=extend_days),
-        access_status="active",
-        is_active=True,
-    )
-    Membership.objects.get_or_create(user=user, restaurant=r, defaults={"role": Membership.Role.OWNER})
-    ControlAudit.objects.create(actor=actor, action="restaurant_created", restaurant=r, notes=f"{user.username} · {slug}")
-    return r
 
 
 PAIR_RULES = [
@@ -178,7 +137,7 @@ def suggest_pair(product, all_products):
 
 @transaction.atomic
 def place_order(restaurant, payload):
-    if contract_status(restaurant) in ("expired", "suspended", "pending"):
+    if contract_status(restaurant) not in ("active", "expiring", "grace"):
         raise HttpError(403, "Restaurante sem contrato ativo.")
     if not payload.items:
         raise HttpError(400, "Pedido vazio.")

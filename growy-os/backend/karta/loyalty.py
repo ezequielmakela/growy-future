@@ -1,27 +1,34 @@
-"""Volta: visitas e prémios. Tudo calculado no servidor, a partir de pedidos pagos."""
+"""Volta: visitas e prémios calculados no servidor, a partir de pedidos pagos."""
 
 import uuid
 
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from ninja.errors import HttpError
 
 from .models import Order, Redemption
-from .services import day_start
+from .services import day_range
 
-WELCOME = "Um café por nossa conta"
+
+def _code(kind: str, period: str) -> str:
+    return f"{kind}:{period}"
 
 
 def ensure_token(customer):
     if not customer.card_token:
-        customer.card_token = uuid.uuid4()
+        customer.card_token = str(uuid.uuid4())
         customer.save(update_fields=["card_token"])
     return str(customer.card_token)
 
 
-def paid_between(start, end=None):
-    """Pedidos pagos num intervalo (os antigos sem paid_at contam pela criação)."""
+def _month_start():
+    today = timezone.localdate()
+    start, _ = day_range(today.replace(day=1))
+    return start
+
+
+def _paid_q(start, end=None):
     new = Q(paid_at__gte=start)
     old = Q(paid_at__isnull=True, created_at__gte=start)
     if end:
@@ -31,44 +38,59 @@ def paid_between(start, end=None):
 
 
 def visit_days(restaurant, customers):
-    """{cliente: dias distintos com pedido pago este mês}. Dois pedidos no mesmo dia = 1 visita."""
-    month = day_start(timezone.localdate().replace(day=1))
+    """{cliente_id: set(dias)} no mês corrente. Dois pedidos no mesmo dia = 1 visita."""
+    start = _month_start()
     days = {c.id: set() for c in customers}
-    for o in Order.objects.filter(paid_between(month), restaurant=restaurant, customer_id__in=days):
+    for o in Order.objects.filter(_paid_q(start), restaurant=restaurant, customer_id__in=days):
         days[o.customer_id].add(timezone.localtime(o.paid_at or o.created_at).date())
     return days
 
 
-def status(customer, days, redeemed):
-    """redeemed: {(kind, period)} já entregues a este cliente."""
+def status(customer, days, redeemed_codes):
     goal = customer.restaurant.loyalty_goal
     month = timezone.localdate().strftime("%Y-%m")
     visits = len(days)
-    claimed = ("monthly", month) in redeemed
-    # o café de boas-vindas vale a partir do dia seguinte à primeira visita paga
-    came_before = customer.total_visits > 1 or (customer.total_visits == 1 and timezone.localdate() not in days)
+    monthly_code = _code("monthly", month)
+    welcome_code = _code("welcome", "once")
+    claimed = monthly_code in redeemed_codes
+    came_before = customer.total_visits > 1 or (
+        customer.total_visits == 1 and timezone.localdate() not in days
+    )
     return {
         "visits": visits,
         "goal": goal,
         "unlocked": visits >= goal and not claimed,
         "claimed": claimed,
-        "welcome": came_before and ("welcome", "once") not in redeemed,
+        "welcome": came_before and welcome_code not in redeemed_codes,
     }
 
 
 def status_of(customer):
     days = visit_days(customer.restaurant, [customer])[customer.id]
-    redeemed = set(customer.redemptions.values_list("kind", "period"))
-    return status(customer, days, redeemed)
+    codes = set(customer.redemptions.values_list("reward", flat=True))
+    return status(customer, days, codes)
 
 
 @transaction.atomic
-def redeem(customer, kind, user):
+def redeem(customer, kind: str, user=None):
+    if kind not in ("welcome", "monthly"):
+        raise HttpError(400, "Tipo de prémio inválido.")
     current = status_of(customer)
-    if not (current["welcome"] if kind == "welcome" else current["unlocked"]):
-        raise HttpError(409, "Prémio ainda não disponível ou já entregue.")
-    period = "once" if kind == "welcome" else timezone.localdate().strftime("%Y-%m")
-    try:
-        Redemption.objects.create(customer=customer, kind=kind, period=period, redeemed_by=user)
-    except IntegrityError:
+    if kind == "welcome":
+        if not current["welcome"]:
+            raise HttpError(409, "Prémio ainda não disponível ou já entregue.")
+        period = "once"
+    else:
+        if not current["unlocked"]:
+            raise HttpError(409, "Prémio ainda não disponível ou já entregue.")
+        period = timezone.localdate().strftime("%Y-%m")
+
+    code = _code(kind, period)
+    if Redemption.objects.filter(customer=customer, reward=code).exists():
         raise HttpError(409, "Já foi entregue.")
+    return Redemption.objects.create(
+        restaurant=customer.restaurant,
+        customer=customer,
+        reward=code,
+        redeemed_at=timezone.now(),
+    )

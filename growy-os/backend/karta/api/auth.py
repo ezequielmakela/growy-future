@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -13,6 +15,8 @@ from ..models import ActivationCode, Membership, Restaurant
 from ..schemas import LoginIn, RedeemIn, RegisterIn
 
 router = Router()
+
+RESERVED = {"demo", "admin", "root", "growy", "staff", "support"}
 
 
 def session_payload(request, user):
@@ -47,8 +51,6 @@ def sign_in(request, payload: LoginIn):
     if user is None:
         raise HttpError(401, "Utilizador ou palavra-passe errados.")
 
-    # Equipa Growy (is_staff) entra sempre, mesmo sem restaurante.
-    # Cliente só entra se tiver pelo menos um restaurante com contrato ativo.
     if not user.is_staff:
         has_access = False
         for m in Membership.objects.filter(user=user).select_related("restaurant"):
@@ -66,10 +68,16 @@ def sign_in(request, payload: LoginIn):
 def register(request, payload: RegisterIn):
     User = get_user_model()
     username = payload.username.strip()
-    if username.lower() in ("demo", "admin", "root", "growy"):
+    if len(username) < 3 or " " in username:
+        raise HttpError(400, "Utilizador inválido.")
+    if username.lower() in RESERVED:
         raise HttpError(400, "Utilizador reservado.")
     if User.objects.filter(username=username).exists():
         raise HttpError(400, "Utilizador já existe.")
+    try:
+        validate_password(payload.password)
+    except ValidationError as e:
+        raise HttpError(400, " ".join(e.messages))
 
     base_slug = slugify(payload.restaurant.strip())[:40] or "restaurante"
     slug = base_slug
@@ -101,6 +109,11 @@ def redeem(request, payload: RedeemIn):
 
     User = get_user_model()
     username = payload.username.strip()
+    try:
+        validate_password(payload.password)
+    except ValidationError as e:
+        raise HttpError(400, " ".join(e.messages))
+
     with transaction.atomic():
         user, created = User.objects.get_or_create(username=username)
         if not created and user.has_usable_password():
