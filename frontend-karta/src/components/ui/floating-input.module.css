@@ -1,0 +1,103 @@
+/*
+ * From Uiverse.io by Maximinodotpy - https://uiverse.io/Maximinodotpy/thin-sheep-13
+ * MIT License, Copyright (c) Maximinodotpy (Maxim Maeder)
+ */
+.inputGroup {
+  position: relative;
+  width: 100%;
+  text-align: left;
+}
+
+.inputGroup input,
+.inputGroup select {
+  display: block;
+  width: 100%;
+  font-family: inherit;
+  /* 16px: abaixo disto o iPhone aproxima o ecrã */
+  font-size: 16px;
+  line-height: 1.25;
+  padding: 0.8em;
+  color: inherit;
+  outline: none;
+  border: 2px solid var(--fi-border, rgb(200, 200, 200));
+  background-color: transparent;
+  border-radius: 20px;
+  transition: border-color 0.3s ease;
+}
+
+.inputGroup select {
+  appearance: none;
+  padding-right: 2.6em;
+}
+
+.inputGroup select option {
+  background-color: var(--fi-surface, #e8e8e8);
+}
+
+.inputGroup label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: calc(100% - 2em);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  line-height: 1.25;
+  padding: 0.8em;
+  margin-left: 0.5em;
+  border: 0 solid transparent;
+  border-top-width: 2px;
+  border-radius: 999px;
+  pointer-events: none;
+  color: var(--fi-label, rgb(100, 100, 100));
+  transition: all 0.3s ease;
+}
+
+.inputGroup input:focus ~ label,
+.inputGroup input:not(:placeholder-shown) ~ label,
+.inputGroup select ~ label {
+  transform: translateY(-50%) scale(0.9);
+  margin: 0;
+  margin-left: 1.3em;
+  padding: 0 0.4em;
+  border-top-width: 0;
+  background-color: var(--fi-surface, #e8e8e8);
+}
+
+.inputGroup input:-webkit-autofill ~ label {
+  transform: translateY(-50%) scale(0.9);
+  margin: 0;
+  margin-left: 1.3em;
+  padding: 0 0.4em;
+  border-top-width: 0;
+  background-color: var(--fi-surface, #e8e8e8);
+}
+
+.inputGroup input:-webkit-autofill {
+  -webkit-text-fill-color: currentColor;
+  box-shadow: 0 0 0 40px var(--fi-surface, #e8e8e8) inset;
+}
+
+.inputGroup input:focus,
+.inputGroup input:not(:placeholder-shown),
+.inputGroup select:focus {
+  border-color: var(--fi-focus, rgb(150, 150, 200));
+}
+
+.compact input {
+  padding: 0.55em 0.8em;
+}
+
+.compact label {
+  padding: 0.55em 0.8em;
+}
+
+.trailing {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 6px;
+  display: flex;
+  align-items: center;
+}

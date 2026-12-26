@@ -1,547 +1,203 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import Image from "next/image";
-
-import {
-  ChevronDown,
-  History,
-  House,
-  LogOut,
-  Settings,
-  Store,
-  Wallet,
-  X,
-} from "lucide-react";
-
-import type { LucideIcon } from "lucide-react";
-
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Settings, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Avatar } from "./ui";
+import { Logo } from "./Logo";
+import { NAV } from "./nav";
+import { Avatar, EASE } from "./ui";
 import type { Tab } from "./types";
-
-/* -------------------------------------------------------
-   NAVEGAÇÃO
-------------------------------------------------------- */
-
-export const NAV = [
-  { id: "overview", label: "Dashboard", icon: House },
-  { id: "clients", label: "Clientes", icon: Store },
-  { id: "payments", label: "Pagamentos", icon: Wallet },
-  { id: "activity", label: "Actividade", icon: History },
-] as const;
-
-type GroupId = "overview" | "clients" | "payments" | "activity";
 
 interface Props {
   tab: Tab;
-  onTab: (tab: Tab) => void;
-  onPay: () => void;
+  sub: string;
+  onNavigate: (tab: Tab, sub?: string) => void;
   onLogout: () => void;
   name: string;
   photo: string;
   clients: number;
 }
 
-const reveal = [
-  "whitespace-nowrap",
-  "md:opacity-0",
-  "md:transition-opacity",
-  "md:duration-200",
-  "md:group-hover/side:opacity-100",
-].join(" ");
+const PIN_KEY = "growy-control:menu-fixo";
+const SMOOTH = "duration-[420ms] ease-[cubic-bezier(.32,.72,0,1)]";
+const reveal = (open: boolean) => cn("whitespace-nowrap transition-[opacity,transform]", SMOOTH, open ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0");
 
-const ITEM = [
-  "flex h-10 w-full items-center gap-3",
-  "rounded-xl border px-[11px]",
-  "text-[12px] font-medium",
-  "transition-colors duration-200",
-  "focus-visible:outline-none",
-  "focus-visible:ring-2 focus-visible:ring-(--muted)",
-].join(" ");
-
-const SUB_ITEM = [
-  "relative flex min-h-9 w-full items-center",
-  "rounded-lg px-3 pl-[25px]",
-  "text-left text-[11px]",
-  "text-(--muted)",
-  "transition-colors duration-200",
-  "hover:bg-(--soft) hover:text-(--ink)",
-].join(" ");
-
-/* -------------------------------------------------------
-   ITEM DE NAVEGAÇÃO
-------------------------------------------------------- */
-
-function MenuGroup({
-  label,
-  icon: Icon,
-  active,
-  expanded,
-  count,
-  onClick,
-  children,
-}: {
-  label: string;
-  icon: LucideIcon;
-  active: boolean;
-  expanded: boolean;
-  count?: number;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+function Item({ open, active, icon: Icon, label, count, chevron, onClick }: { open: boolean; active?: boolean; icon: LucideIcon; label: string; count?: number; chevron?: boolean; onClick: () => void }) {
   return (
-    <div className="min-w-0">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-expanded={expanded}
-        aria-current={active ? "page" : undefined}
-        title={label}
-        className={cn(
-          ITEM,
-          active
-            ? "border-(--line) bg-(--nav-on) text-(--nav-on-ink) shadow-(--shadow)"
-            : "border-transparent text-(--muted) hover:bg-(--soft) hover:text-(--ink)",
-        )}
-      >
-        <Icon
-          size={18}
-          strokeWidth={1.65}
-          className="shrink-0"
-        />
-
-        <span className={cn("min-w-0 flex-1 truncate", reveal)}>
-          {label}
-        </span>
-
-        {count !== undefined && (
-          <span
-            className={cn(
-              "text-[10px] tabular-nums text-(--muted)",
-              reveal,
-            )}
-          >
-            {count}
-          </span>
-        )}
-
-        <ChevronDown
-          size={14}
-          strokeWidth={1.7}
-          className={cn(
-            "shrink-0 text-(--muted)",
-            "transition-transform duration-200",
-            reveal,
-            expanded && "rotate-180",
-          )}
-        />
-      </button>
-
-      <div
-        aria-hidden={!expanded}
-        className={cn(
-          "grid overflow-hidden",
-          "transition-[grid-template-rows,opacity]",
-          "duration-200 ease-out",
-          expanded
-            ? "grid-rows-[1fr] opacity-100"
-            : "pointer-events-none grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div className="ml-[20px] mt-1 space-y-0.5 border-l border-(--line) py-1 pl-1">
-            {children}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------
-   SUBITEM
-------------------------------------------------------- */
-
-function SubItem({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        SUB_ITEM,
-        reveal,
-        active && "bg-(--soft) font-semibold text-(--ink)",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute left-[12px] h-1 w-1 rounded-full",
-          active ? "bg-(--ink)" : "bg-(--muted)/50",
-        )}
-      />
-
-      {label}
+    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} aria-expanded={chevron} title={open ? undefined : label} className={cn("flex h-10 w-full items-center gap-3 rounded-xl border px-[12px] text-[13px] font-medium transition-[background-color,color,border-color,box-shadow] duration-300", active ? "border-(--nav-on) bg-(--nav-on) text-(--nav-on-ink) shadow-(--shadow)" : "border-transparent text-(--muted) hover:bg-(--soft) hover:text-(--ink)")}>
+      <Icon size={18} strokeWidth={1.6} className="shrink-0" />
+      <span className={reveal(open)}>{label}</span>
+      <span className={cn("ml-auto flex items-center gap-2", reveal(open))}>
+        {count !== undefined && <span className="text-[12px] tabular-nums opacity-60">{count}</span>}
+        {chevron !== undefined && <ChevronDown size={14} className={cn("opacity-60 transition-transform", SMOOTH, chevron && "rotate-180")} />}
+      </span>
     </button>
   );
 }
 
-/* -------------------------------------------------------
-   ITEM DO RODAPÉ
-------------------------------------------------------- */
-
-function FooterItem({
-  icon: Icon,
-  label,
-  active,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        ITEM,
-        active
-          ? "border-(--line) bg-(--nav-on) text-(--nav-on-ink)"
-          : "border-transparent text-(--muted) hover:bg-(--soft) hover:text-(--ink)",
-      )}
-    >
-      <Icon
-        size={18}
-        strokeWidth={1.6}
-        className="shrink-0"
-      />
-
-      <span className={reveal}>{label}</span>
-    </button>
-  );
-}
-
-/* -------------------------------------------------------
-   CONTEÚDO
-------------------------------------------------------- */
-
-function Content({
-  tab,
-  onTab,
-  onPay,
-  onLogout,
-  name,
-  photo,
-  clients,
-  closeAfterNavigate = false,
-  onClose,
-}: Props & {
-  closeAfterNavigate?: boolean;
-  onClose?: () => void;
-}) {
-  const [expanded, setExpanded] = useState<GroupId | null>("overview");
-
-  const navigate = (target: Tab, section?: string) => {
-    onTab(target);
-
-    if (closeAfterNavigate) {
-      onClose?.();
-    }
-
-    if (section) {
-      window.setTimeout(() => {
-        document.getElementById(section)?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 120);
-    }
-  };
-
-  const toggleGroup = (id: GroupId) => {
-    setExpanded((current) => (current === id ? null : id));
-
-    /*
-      O grupo navega para a sua página,
-      mas não fecha a sidebar.
-    */
-    onTab(id);
-  };
-
-  const registerPayment = () => {
-    onPay();
-
-    if (closeAfterNavigate) {
-      onClose?.();
-    }
-  };
+function Content({ open, tab, sub, onNavigate, onLogout, name, photo, clients, pinned, onPin }: Props & { open: boolean; pinned?: boolean; onPin?: () => void }) {
+  const [expanded, setExpanded] = useState<string>(tab);
+  useEffect(() => setExpanded(tab), [tab]);
 
   return (
     <>
-      {/* LOGÓTIPO ORIGINAL — SEM TEXTO, CÍRCULO OU FUNDO */}
-
-      <div className="flex h-[54px] shrink-0 items-center px-[4px]">
-        <Image
-          src="/logo.jpg"
-          alt="Growy"
-          width={40}
-          height={40}
-          priority
-          className="h-10 w-10 shrink-0 object-contain"
-        />
+      <div className="flex h-14 shrink-0 items-center pl-[7px] text-(--ink)">
+        <Logo height={28} maxWidth={open ? 140 : 30} />
+        {onPin && (
+          <button type="button" onClick={onPin} inert={!open} aria-pressed={pinned} aria-label={pinned ? "Recolher menu" : "Fixar menu aberto"} title={pinned ? "Recolher menu" : "Fixar menu aberto"} className={cn("ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--muted) hover:bg-(--soft) hover:text-(--ink)", reveal(open))}>
+            {pinned ? <PanelLeftClose size={16} strokeWidth={1.6} /> : <PanelLeftOpen size={16} strokeWidth={1.6} />}
+          </button>
+        )}
       </div>
 
-      <div className="mt-5" />
-
-      {/* DASHBOARD */}
-
-      <nav
-        aria-label="Navegação principal"
-        className="space-y-1"
-      >
-        <MenuGroup
-          label="Dashboard"
-          icon={House}
-          active={tab === "overview"}
-          expanded={expanded === "overview"}
-          onClick={() => toggleGroup("overview")}
-        >
-          <SubItem
-            label="Visão geral"
-            active={tab === "overview"}
-            onClick={() => navigate("overview")}
-          />
-
-          <SubItem
-            label="Desempenho"
-            onClick={() =>
-              navigate("overview", "gc-overview-performance")
-            }
-          />
-
-          <SubItem
-            label="Indicadores"
-            onClick={() =>
-              navigate("overview", "gc-overview-stats")
-            }
-          />
-
-          <SubItem
-            label="Contratos"
-            onClick={() =>
-              navigate("overview", "gc-overview-contracts")
-            }
-          />
-
-          <SubItem
-            label="Actividade recente"
-            onClick={() =>
-              navigate("overview", "gc-overview-activity")
-            }
-          />
-        </MenuGroup>
-
-        {/* CLIENTES */}
-
-        <MenuGroup
-          label="Clientes"
-          icon={Store}
-          active={tab === "clients"}
-          expanded={expanded === "clients"}
-          count={clients}
-          onClick={() => toggleGroup("clients")}
-        >
-          <SubItem
-            label="Todos os clientes"
-            active={tab === "clients"}
-            onClick={() => navigate("clients")}
-          />
-        </MenuGroup>
-
-        {/* PAGAMENTOS */}
-
-        <MenuGroup
-          label="Pagamentos"
-          icon={Wallet}
-          active={tab === "payments"}
-          expanded={expanded === "payments"}
-          onClick={() => toggleGroup("payments")}
-        >
-          <SubItem
-            label="Histórico"
-            active={tab === "payments"}
-            onClick={() => navigate("payments")}
-          />
-
-          <SubItem
-            label="Registar pagamento"
-            onClick={registerPayment}
-          />
-        </MenuGroup>
-
-        {/* ACTIVIDADE */}
-
-        <MenuGroup
-          label="Actividade"
-          icon={History}
-          active={tab === "activity"}
-          expanded={expanded === "activity"}
-          onClick={() => toggleGroup("activity")}
-        >
-          <SubItem
-            label="Registos recentes"
-            active={tab === "activity"}
-            onClick={() => navigate("activity")}
-          />
-        </MenuGroup>
+      <nav aria-label="Principal" data-lenis-prevent className="gc-scroll mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden">
+        {NAV.map((item) => {
+          const active = tab === item.id;
+          const show = open && expanded === item.id && item.children.length > 0;
+          return (
+            <div key={item.id}>
+              <Item
+                open={open}
+                icon={item.icon}
+                label={item.label}
+                active={active}
+                count={item.id === "clients" ? clients : undefined}
+                chevron={item.children.length ? expanded === item.id : undefined}
+                onClick={() => {
+                  if (active) setExpanded((v) => (v === item.id ? "" : item.id));
+                  else onNavigate(item.id);
+                }}
+              />
+              {item.children.length > 0 && (
+                <div className={cn("grid transition-[grid-template-rows,opacity]", SMOOTH, show ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")} inert={!show}>
+                  <ul className="min-h-0 overflow-hidden">
+                    <div className="ml-[21px] mt-1 border-l border-(--line) pb-1 pl-2">
+                      {item.children.map((c) => {
+                        const on = active && sub === c.id;
+                        return (
+                          <li key={c.id}>
+                            <button type="button" onClick={() => onNavigate(item.id, c.id)} className={cn("flex h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] transition-colors duration-300", on ? "bg-(--soft) font-medium text-(--ink)" : "text-(--muted) hover:bg-(--soft) hover:text-(--ink)")}>
+                              <c.icon size={15} strokeWidth={1.6} className="shrink-0" />
+                              {c.label}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </div>
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
-      {/* RODAPÉ */}
-
-      <div className="mt-auto space-y-1 border-t border-(--line) pt-3">
-        <div className="flex h-12 items-center gap-3 px-[5px]">
-          <Avatar
-            name={name}
-            src={photo}
-            size={34}
-          />
-
-          <div className={cn("min-w-0", reveal)}>
-            <p className="block truncate text-[12px] font-semibold">
-              {name || "Equipa Growy"}
-            </p>
-
-            <p className="mt-0.5 block text-[10px] text-(--muted)">
-              Equipa Growy
-            </p>
-          </div>
+      <div className="space-y-1 border-t border-(--line) pt-3">
+        <div className="flex h-12 items-center gap-3 pl-[6px]">
+          <Avatar name={name} src={photo} />
+          <span className={cn("min-w-0", reveal(open))}>
+            <span className="block truncate text-[13px] font-semibold">{name || "Equipa Growy"}</span>
+            <span className="block text-[12px] text-(--muted)">Equipa Growy</span>
+          </span>
         </div>
-
-        <FooterItem
-          icon={Settings}
-          label="Definições"
-          active={tab === "settings"}
-          onClick={() => navigate("settings")}
-        />
-
-        <FooterItem
-          icon={LogOut}
-          label="Terminar sessão"
-          onClick={onLogout}
-        />
+        <Item open={open} icon={Settings} label="Definições" active={tab === "settings"} onClick={() => onNavigate("settings")} />
+        <Item open={open} icon={LogOut} label="Terminar sessão" onClick={onLogout} />
       </div>
     </>
   );
 }
 
-/* -------------------------------------------------------
-   SIDEBAR
-------------------------------------------------------- */
+/* abre quando o rato entra e fecha quando sai, mesmo depois de um clique */
+function Rail(props: Props) {
+  const [hover, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const open = hover || pinned;
+  useEffect(() => setPinned(localStorage.getItem(PIN_KEY) === "1"), []);
+  const pin = () => {
+    localStorage.setItem(PIN_KEY, pinned ? "0" : "1");
+    setPinned(!pinned);
+    if (pinned) {
+      clearTimeout(timer.current);
+      setOpen(false);
+    }
+  };
+  const ref = useRef<HTMLElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const touched = useRef(false);
 
-export function Sidebar({
-  open,
-  onClose,
-  ...props
-}: Props & {
-  open: boolean;
-  onClose: () => void;
-}) {
+  const set = (value: boolean, delay = 0) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(value), delay);
+  };
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  /* em tablets: tocar fora fecha */
   useEffect(() => {
     if (!open) return;
+    const outside = (e: globalThis.PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onClose]);
+  const enter = (e: PointerEvent) => e.pointerType !== "touch" && set(true, 60);
+  const leave = (e: PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    set(false, 140);
+    if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  };
+  const focus = (e: FocusEvent) => (e.target as HTMLElement).matches(":focus-visible") && set(true);
+  const blur = (e: FocusEvent) => !e.currentTarget.contains(e.relatedTarget) && set(false, 140);
 
   return (
+    <div className={cn("relative z-30 hidden shrink-0 transition-[width] md:block", SMOOTH, pinned ? "w-[248px]" : "w-[70px]")}>
+      <aside
+        ref={ref}
+        onPointerEnter={enter}
+        onPointerLeave={leave}
+        onFocus={focus}
+        onBlur={blur}
+        onPointerDown={(e) => (touched.current = e.pointerType === "touch" && !open)}
+        onClickCapture={(e) => {
+          if (!touched.current) return;
+          touched.current = false;
+          e.stopPropagation();
+          set(true);
+        }}
+        className={cn("absolute inset-y-0 left-0 flex flex-col overflow-hidden rounded-[20px] border border-(--line) bg-(--shell) p-3 transition-[width,box-shadow]", SMOOTH, open ? "w-[248px]" : "w-[70px]", hover && !pinned && "shadow-(--shadow-up)")}
+      >
+        <Content {...props} open={open} pinned={pinned} onPin={pin} />
+      </aside>
+    </div>
+  );
+}
+
+export function Sidebar({ menu, onClose, ...props }: Props & { menu: boolean; onClose: () => void }) {
+  return (
     <>
-      {/* DESKTOP — EXPANSÃO APENAS POR HOVER */}
-
-      <div className="sticky top-3 z-40 hidden h-[calc(100dvh-24px)] w-[68px] shrink-0 md:block">
-        <aside
-          className={cn(
-            "group/side absolute inset-y-0 left-0 z-40",
-            "flex w-[68px] flex-col overflow-hidden",
-            "rounded-2xl border border-(--line)",
-            "bg-(--shell) p-[11px]",
-            "transition-[width,box-shadow]",
-            "duration-300 ease-[cubic-bezier(.22,.8,.24,1)]",
-            "hover:z-50 hover:w-[248px]",
-            "hover:shadow-[0_24px_60px_-24px_rgba(0,0,0,0.25)]",
-          )}
-        >
-          <Content {...props} />
-        </aside>
-      </div>
-
-      {/* MOBILE DRAWER */}
-
-      {open && (
-        <div className="fixed inset-0 z-[80] md:hidden">
-          <button
-            type="button"
-            aria-label="Fechar menu"
-            onClick={onClose}
-            className="absolute inset-0 animate-in fade-in bg-black/45 backdrop-blur-[2px] duration-200"
-          />
-
-          <aside
-            className={cn(
-              "absolute inset-y-0 left-0",
-              "flex w-[min(290px,86vw)] flex-col",
-              "border-r border-(--line)",
-              "bg-(--shell) p-3",
-              "shadow-[20px_0_70px_-30px_rgba(0,0,0,0.4)]",
-              "animate-in slide-in-from-left duration-200",
-            )}
-          >
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fechar menu"
-              className={cn(
-                "absolute right-3 top-4 z-10",
-                "flex h-9 w-9 items-center justify-center",
-                "rounded-xl border border-(--line)",
-                "bg-(--card) text-(--muted)",
-                "transition-colors hover:text-(--ink)",
-              )}
-            >
-              <X size={17} strokeWidth={1.7} />
-            </button>
-
-            <div className="flex min-h-0 flex-1 flex-col">
+      <Rail {...props} />
+      <AnimatePresence>
+        {menu && (
+          <div className="fixed inset-0 z-50 md:hidden">
+            <motion.button type="button" aria-label="Fechar menu" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="absolute inset-0 bg-black/50" />
+            <motion.aside initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ duration: 0.42, ease: EASE }} className="absolute inset-y-2 left-2 flex w-[min(280px,82vw)] flex-col rounded-[20px] border border-(--line) bg-(--shell) p-3">
+              <button type="button" aria-label="Fechar menu" onClick={onClose} className="absolute right-3 top-4 p-2 text-(--muted)">
+                <X size={18} />
+              </button>
               <Content
                 {...props}
-                closeAfterNavigate
-                onClose={onClose}
+                open
+                onNavigate={(t, s) => {
+                  props.onNavigate(t, s);
+                  /* ao escolher só a secção, o menu fica aberto para ver o que há dentro */
+                  if (s || t === "activity" || t === "settings") onClose();
+                }}
               />
-            </div>
-          </aside>
-        </div>
-      )}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

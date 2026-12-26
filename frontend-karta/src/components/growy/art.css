@@ -1,0 +1,13 @@
+[data-gc="light"] {
+  --art-a-top: #fbfaf7; --art-a-left: #cfccc1; --art-a-right: #b3b0a5; --art-a-edge: #8f8c82;
+  --art-b-top: #d8d5cb; --art-b-left: #bab7ac; --art-b-right: #9f9c92; --art-b-edge: #8f8c82;
+  --art-ink: #1b1b1d; --art-glow: rgb(27 27 29 / 0.07);
+}
+[data-gc="dark"] {
+  --art-a-top: #f3f1eb; --art-a-left: #a9a8a5; --art-a-right: #7c7d80; --art-a-edge: #f3f1eb;
+  --art-b-top: #3a3c43; --art-b-left: #2b2d33; --art-b-right: #222429; --art-b-edge: #4a4d55;
+  --art-ink: #2a2c32; --art-glow: rgb(243 241 235 / 0.16);
+}
+.gc-float { animation: gc-float 6s ease-in-out infinite; }
+@keyframes gc-float { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .gc-float { animation: none; } }
