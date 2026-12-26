@@ -8,6 +8,7 @@ export interface Overview {
   pendentes: number;
   em_tolerancia?: number;
 }
+
 export interface Client {
   slug: string;
   name: string;
@@ -18,6 +19,7 @@ export interface Client {
   last_payment_at: string | null;
   last_payment_amount: number | null;
 }
+
 export interface PaymentEntry {
   id: number | string;
   restaurant_slug: string;
@@ -28,6 +30,7 @@ export interface PaymentEntry {
   received_at: string | null;
   notes: string;
 }
+
 export interface AuditEvent {
   who: string;
   action: string;
@@ -36,9 +39,20 @@ export interface AuditEvent {
   when: string;
   notes: string;
 }
+
 export interface Profile {
   username: string;
   photo_url: string;
 }
-export type Tab = "overview" | "clients" | "payments" | "activity" | "settings";
-export type ContractAction = "activate" | "suspend" | "reactivate";
+
+export type Tab =
+  | "overview"
+  | "clients"
+  | "payments"
+  | "activity"
+  | "settings";
+
+export type ContractAction =
+  | "activate"
+  | "suspend"
+  | "reactivate";

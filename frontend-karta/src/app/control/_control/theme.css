@@ -1,37 +1,353 @@
-/* Growy Control: claro (layout Wink) e escuro (preto AbacatePay). Só o branco e o cinza da marca. */
-[data-gc="light"] {
+/* --------------------------------------------------------------------------
+   Growy Control — isolated visual system
+   This stylesheet is loaded only by app/control/layout.tsx.
+   It deliberately does not modify html, body, or the public Growy website.
+---------------------------------------------------------------------------- */
+
+.gc-control-route {
+  --gc-font-body: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif;
+  --gc-font-display: var(--font-display, var(--font-inter, Inter)), ui-sans-serif, sans-serif;
+  min-height: 100dvh;
+  color: var(--gc-ink, #1d2024);
+  font-family: var(--gc-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  isolation: isolate;
+}
+
+.gc-control-route *,
+.gc-control-route *::before,
+.gc-control-route *::after {
+  box-sizing: border-box;
+}
+
+/* Fallback values while the page is restoring the saved theme. */
+.gc-control-route {
+  --gc-ink: #1d2024;
+  --gc-muted: #6f7781;
+  --gc-line: #e5e2da;
+  --gc-surface: #fcfbf8;
+  --gc-card: #ffffff;
+  --gc-soft: #f5f3ee;
+  --gc-accent: #b89a62;
+  --gc-accent-soft: #f4efe4;
+}
+
+/* LIGHT */
+.gc-control-route .gc-root[data-gc="light"] {
   color-scheme: light;
-  --bg: #f3f1eb;
-  --shell: #fafaf8;
+  --bg: #f1efe9;
+  --shell: #fbfaf7;
   --card: #ffffff;
-  --soft: #f4f4f2;
-  --line: #e8e7e3;
-  --ink: #1b1b1d;
-  --muted: #66696f;
-  --strong: #1b1b1d;
-  --on-strong: #f3f1eb;
-  --nav-on: #ffffff;
-  --nav-on-ink: #1b1b1d;
-  --shadow: 0 1px 2px rgb(20 20 22 / 0.05), 0 8px 24px -16px rgb(20 20 22 / 0.18);
+  --soft: #f5f3ee;
+  --line: #e5e2da;
+  --ink: #1d2024;
+  --muted: #6f7781;
+  --strong: #20252b;
+  --on-strong: #f6f4ee;
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --border: var(--line);
+  --input: var(--line);
+  --muted-foreground: var(--muted);
+  --primary: var(--strong);
+  --primary-foreground: var(--on-strong);
+  --popover: var(--card);
+  --ring: var(--accent);
+  --accent: #a88b56;
+  --accent-soft: #f4efe4;
+  --gc-ink: #1d2024;
+  --gc-muted: #6f7781;
+  --gc-line: #e5e2da;
+  --gc-surface: #fbfaf7;
+  --gc-card: #ffffff;
+  --gc-soft: #f5f3ee;
+  --gc-accent: #a88b56;
+  --gc-accent-soft: #f4efe4;
+  --gc-card-shadow: 0 1px 2px rgb(24 28 32 / 3%), 0 8px 24px rgb(24 28 32 / 3%);
+  background: var(--bg);
+  color: var(--ink);
 }
-[data-gc="dark"] {
+
+/* DARK */
+.gc-control-route .gc-root[data-gc="dark"] {
   color-scheme: dark;
-  --bg: #0d0e10;
-  --shell: #141518;
-  --card: #1b1c20;
-  --soft: #23252a;
-  --line: #2b2d33;
-  --ink: #f3f1eb;
-  --muted: #9298a1;
-  --strong: #f3f1eb;
-  --on-strong: #141518;
-  --nav-on: #f3f1eb;
-  --nav-on-ink: #141518;
-  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 16px 32px -24px rgb(0 0 0 / 0.8);
+  --bg: #0d1117;
+  --shell: #131922;
+  --card: #19222d;
+  --soft: #202a35;
+  --line: #2a3440;
+  --ink: #edf0f3;
+  --muted: #9ca7b3;
+  --strong: #edf0f3;
+  --on-strong: #151b22;
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --border: var(--line);
+  --input: var(--line);
+  --muted-foreground: var(--muted);
+  --primary: var(--strong);
+  --primary-foreground: var(--on-strong);
+  --popover: var(--card);
+  --ring: var(--accent);
+  --accent: #c4aa76;
+  --accent-soft: #2d2a23;
+  --gc-ink: #edf0f3;
+  --gc-muted: #9ca7b3;
+  --gc-line: #2a3440;
+  --gc-surface: #131922;
+  --gc-card: #19222d;
+  --gc-soft: #202a35;
+  --gc-accent: #c4aa76;
+  --gc-accent-soft: #2d2a23;
+  --gc-card-shadow: 0 1px 0 rgb(255 255 255 / 2%), 0 12px 28px rgb(0 0 0 / 12%);
+  background: var(--bg);
+  color: var(--ink);
 }
-html:has([data-gc="light"].gc-root) { background: #f3f1eb; }
-html:has([data-gc="dark"].gc-root) { background: #0d0e10; }
-.gc-root ::selection { background: var(--strong); color: var(--on-strong); }
-.gc-root :where(button, a, input, select):focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
-.gc-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
-.gc-root, .gc-font, [data-gc] { font-family: var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif; }
+
+.gc-control-route .gc-root {
+  min-height: 100dvh;
+  width: 100%;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--gc-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+}
+
+.gc-control-route .gc-root :where(h1, h2, h3, h4) {
+  font-family: var(--gc-font-display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.gc-control-route .gc-root :where(p, li, td, th, label, button, input, select, textarea) {
+  font-family: var(--gc-font-body);
+}
+
+/* The app shell remains inset from the viewport and does not touch the edges. */
+.gc-control-route .gc-root > main {
+  border-color: var(--line);
+  background: var(--shell);
+  box-shadow: var(--gc-card-shadow);
+}
+
+.gc-control-route .gc-root > main > header {
+  min-height: 68px;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--shell) 94%, transparent);
+}
+
+/* More breathing room after the topbar, without wasting dashboard height. */
+.gc-control-route .gc-root > main > div:last-child {
+  width: 100%;
+  padding-top: clamp(28px, 3vw, 40px) !important;
+  padding-bottom: clamp(28px, 3vw, 40px);
+}
+
+/* Shared surfaces. Components can opt in with these semantic class names. */
+.gc-control-route .gc-root :where(.gc-card, .gc-panel, [data-gc-card]) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--gc-card-shadow);
+}
+
+.gc-control-route .gc-root :where(.gc-card-header, .gc-panel-header) {
+  border-bottom: 1px solid var(--line);
+}
+
+.gc-control-route .gc-root :where(.gc-card-title, .gc-panel-title) {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.gc-control-route .gc-root :where(.gc-eyebrow, .gc-overline) {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* KPI / metric cards: restrained hierarchy, numbers get the emphasis. */
+.gc-control-route .gc-root :where(.gc-metric-card, .gc-kpi-card, [data-gc-metric]) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--gc-card-shadow);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.gc-control-route .gc-root :where(.gc-metric-value, .gc-kpi-value) {
+  color: var(--ink);
+  font-size: clamp(26px, 2.2vw, 34px);
+  font-weight: 650;
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gc-control-route .gc-root :where(.gc-metric-label, .gc-kpi-label) {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Buttons and controls: clear focus, quiet hover, no decorative animation. */
+.gc-control-route .gc-root button {
+  -webkit-tap-highlight-color: transparent;
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+
+.gc-control-route .gc-root button:focus-visible,
+.gc-control-route .gc-root a:focus-visible,
+.gc-control-route .gc-root input:focus-visible,
+.gc-control-route .gc-root select:focus-visible,
+.gc-control-route .gc-root textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+  outline-offset: 2px;
+}
+
+.gc-control-route .gc-root :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  color: var(--ink);
+  border-color: var(--line);
+  background-color: var(--card);
+}
+
+.gc-control-route .gc-root :where(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+/* Tables: lighter separators, strong readability and restrained row hover. */
+.gc-control-route .gc-root table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gc-control-route .gc-root thead th {
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.gc-control-route .gc-root tbody td {
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.gc-control-route .gc-root tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.gc-control-route .gc-root tbody tr:hover td {
+  background: color-mix(in srgb, var(--soft) 70%, transparent);
+}
+
+/* Recharts: quiet grid, consistent labels, surface-matched tooltip. */
+.gc-control-route .gc-root .recharts-cartesian-grid line {
+  stroke: var(--line);
+  stroke-opacity: 0.9;
+}
+
+.gc-control-route .gc-root .recharts-text {
+  fill: var(--muted);
+  font-family: var(--gc-font-body);
+  font-size: 11px;
+}
+
+.gc-control-route .gc-root .recharts-tooltip-wrapper .recharts-default-tooltip {
+  border: 1px solid var(--line) !important;
+  border-radius: 12px !important;
+  background: var(--card) !important;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 10%) !important;
+  color: var(--ink) !important;
+}
+
+.gc-control-route .gc-root .recharts-tooltip-item,
+.gc-control-route .gc-root .recharts-tooltip-label {
+  color: var(--ink) !important;
+  font-family: var(--gc-font-body);
+  font-size: 12px;
+}
+
+/* Scrollbars are visible enough to communicate overflow without visual noise. */
+.gc-control-route .gc-root * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 30%, transparent) transparent;
+}
+
+.gc-control-route .gc-root *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.gc-control-route .gc-root *::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  background-clip: padding-box;
+}
+
+.gc-control-route .gc-root *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gc-control-route .gc-login-root {
+  display: block;
+  background: var(--bg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gc-control-route .gc-root :where(.gc-metric-card, .gc-kpi-card, [data-gc-metric]):hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+    box-shadow: 0 8px 24px rgb(0 0 0 / 5%);
+  }
+}
+
+@media (max-width: 767px) {
+  .gc-control-route .gc-root {
+    font-size: 13px;
+  }
+
+  .gc-control-route .gc-root > main {
+    border-radius: 17px;
+  }
+
+  .gc-control-route .gc-root > main > header {
+    min-height: 62px;
+  }
+
+  .gc-control-route .gc-root > main > div:last-child {
+    padding-top: 24px !important;
+    padding-bottom: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-control-route .gc-root *,
+  .gc-control-route .gc-root *::before,
+  .gc-control-route .gc-root *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

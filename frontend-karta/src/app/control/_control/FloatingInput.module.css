@@ -1,0 +1,130 @@
+/*
+ * From Uiverse.io by Maximinodotpy
+ * https://uiverse.io/Maximinodotpy/thin-sheep-13
+ * MIT License, Copyright (c) Maximinodotpy (Maxim Maeder)
+ * Adapted for the Growy Control visual system.
+ */
+
+.inputGroup {
+  --fi-border: #e1ded6;
+  --fi-accent: #a88b56;
+  --fi-label: #69717b;
+  --fi-label-surface: #ffffff;
+  --fi-text: #1d2024;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.inputGroup[data-theme="dark"] {
+  --fi-border: #35404c;
+  --fi-accent: #c4aa76;
+  --fi-label: #aab3bd;
+  --fi-label-surface: #19222d;
+  --fi-text: #edf0f3;
+}
+
+.controlWrap {
+  position: relative;
+  width: 100%;
+}
+
+.control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.9rem 0.9rem 0.55rem;
+  border: 1px solid var(--fi-border);
+  border-radius: 12px;
+  outline: none;
+  background: var(--fi-label-surface);
+  color: var(--fi-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 1px 1px rgb(16 24 32 / 2%);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.control::placeholder {
+  color: transparent;
+}
+
+.control:focus {
+  border-color: var(--fi-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fi-accent) 14%, transparent);
+}
+
+.label {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
+  max-width: calc(100% - 24px);
+  padding: 0 0.25rem;
+  margin-left: 0.65rem;
+  overflow: hidden;
+  color: var(--fi-label);
+  font-size: 13px;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transform-origin: left center;
+  transition: transform 180ms ease, margin 180ms ease, padding 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.control:focus + .label,
+.control:not(:placeholder-shown) + .label,
+.control:autofill + .label,
+.control:-webkit-autofill + .label {
+  padding: 0 0.28rem;
+  margin-left: 0.55rem;
+  background: var(--fi-label-surface);
+  color: var(--fi-label);
+  transform: translateY(-27px) scale(0.88);
+}
+
+.control:focus + .label {
+  color: var(--fi-accent);
+}
+
+.hasAdornment {
+  padding-right: 3.1rem;
+}
+
+.adornment {
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+}
+
+.inputGroup[data-invalid="true"] .control {
+  border-color: #b66b61;
+}
+
+.error {
+  margin: 0.4rem 0.2rem 0;
+  color: #b66b61;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.control:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control,
+  .label {
+    transition-duration: 0.01ms;
+  }
+}

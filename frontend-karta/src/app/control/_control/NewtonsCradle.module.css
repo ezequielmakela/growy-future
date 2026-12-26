@@ -1,0 +1,81 @@
+/*
+ * From Uiverse.io by dovatgabriel - https://uiverse.io/dovatgabriel/jolly-kangaroo-36
+ * MIT License, Copyright (c) dovatgabriel (Gabriel)
+ */
+
+.cradle {
+  --gc-cradle-size: 50px;
+  --gc-cradle-speed: 1.2s;
+  --gc-cradle-color: #474554;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--gc-cradle-size);
+  height: var(--gc-cradle-size);
+  flex: 0 0 auto;
+}
+
+.dot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 25%;
+  height: 100%;
+  transform-origin: center top;
+}
+
+.dot::after {
+  display: block;
+  width: 100%;
+  height: 25%;
+  border-radius: 50%;
+  background: var(--gc-cradle-color);
+  content: "";
+}
+
+.dot:first-of-type {
+  animation: growy-cradle-swing var(--gc-cradle-speed) linear infinite;
+}
+
+.dot:last-of-type {
+  animation: growy-cradle-swing-reverse var(--gc-cradle-speed) linear infinite;
+}
+
+@keyframes growy-cradle-swing {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+  25% {
+    transform: rotate(70deg);
+    animation-timing-function: ease-in;
+  }
+  50% {
+    transform: rotate(0deg);
+    animation-timing-function: linear;
+  }
+}
+
+@keyframes growy-cradle-swing-reverse {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: linear;
+  }
+  50% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+  75% {
+    transform: rotate(-70deg);
+    animation-timing-function: ease-in;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot:first-of-type,
+  .dot:last-of-type {
+    animation-duration: 2.4s;
+  }
+}
