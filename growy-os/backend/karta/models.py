@@ -1,6 +1,8 @@
 import uuid
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Restaurant(models.Model):
@@ -11,19 +13,16 @@ class Restaurant(models.Model):
     whatsapp = models.CharField(max_length=30, blank=True)
     city = models.CharField(max_length=80, blank=True)
 
-    is_demo = models.BooleanField(default=False)
+    is_demo = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True)
 
     contract_started_at = models.DateTimeField(null=True, blank=True)
-    contract_ends_at = models.DateTimeField(null=True, blank=True)
+    contract_ends_at = models.DateTimeField(null=True, blank=True, db_index=True)
     access_status = models.CharField(
         max_length=20,
         default="pending",
-        choices=[
-            ("pending", "Pendente"),
-            ("active", "Ativo"),
-            ("suspended", "Suspenso"),
-        ],
+        choices=[("pending", "Pendente"), ("active", "Ativo"), ("suspended", "Suspenso")],
+        db_index=True,
     )
     owner_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -36,6 +35,9 @@ class Restaurant(models.Model):
     loyalty_goal = models.PositiveIntegerField(default=4)
     loyalty_reward = models.CharField(max_length=160, default="Café ou brinde na próxima visita")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
 
     def __str__(self):
         return self.name
@@ -52,7 +54,10 @@ class Membership(models.Model):
     role = models.CharField(max_length=10, choices=Role.choices)
 
     class Meta:
-        unique_together = ("user", "restaurant")
+        constraints = [models.UniqueConstraint(fields=["user", "restaurant"], name="uniq_user_restaurant")]
+
+    def __str__(self):
+        return f"{self.user} · {self.restaurant.slug} · {self.role}"
 
 
 class ActivationCode(models.Model):
@@ -75,7 +80,7 @@ class Payment(models.Model):
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     method = models.CharField(max_length=20, choices=METHOD_CHOICES)
     reference = models.CharField(max_length=120, blank=True)
-    received_at = models.DateTimeField()
+    received_at = models.DateTimeField(db_index=True)
     extends_days = models.PositiveIntegerField(default=90)
     confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     notes = models.TextField(blank=True)
@@ -87,10 +92,10 @@ class Payment(models.Model):
 
 class ControlAudit(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
-    action = models.CharField(max_length=40)
+    action = models.CharField(max_length=40, db_index=True)
     restaurant = models.ForeignKey(Restaurant, on_delete=models.SET_NULL, null=True, related_name="audit_events")
     amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
-    when = models.DateTimeField(auto_now_add=True)
+    when = models.DateTimeField(auto_now_add=True, db_index=True)
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -133,7 +138,7 @@ class Customer(models.Model):
     last_visit_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        unique_together = ("restaurant", "whatsapp")
+        constraints = [models.UniqueConstraint(fields=["restaurant", "whatsapp"], name="uniq_restaurant_whatsapp")]
 
 
 class Order(models.Model):
@@ -153,7 +158,7 @@ class Order(models.Model):
     order_code = models.CharField(max_length=50, unique=True, blank=True)
     table_number = models.CharField(max_length=10)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="received")
-    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default="pending")
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default="pending", db_index=True)
     total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)

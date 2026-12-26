@@ -10,6 +10,5 @@ urlpatterns = [
     path("api/", api.urls),
 ]
 
-# em produção os ficheiros de media são servidos pelo Nginx
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

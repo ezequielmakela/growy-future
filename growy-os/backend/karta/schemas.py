@@ -1,4 +1,6 @@
+from datetime import datetime
 from typing import List, Optional
+
 from ninja import Schema
 
 
@@ -90,3 +92,19 @@ class ExpenseIn(Schema):
     amount: float
     date: str
     category: str = ""
+
+
+# ----- Growy Control -----
+
+class ControlPaymentIn(Schema):
+    restaurant_slug: str
+    amount: float
+    method: str
+    reference: str = ""
+    received_at: Optional[datetime] = None
+    extends_days: int = 90
+    notes: str = ""
+
+
+class ControlActivateIn(Schema):
+    extends_days: int = 90

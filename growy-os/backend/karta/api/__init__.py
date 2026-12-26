@@ -1,4 +1,5 @@
 from ninja import NinjaAPI
+
 from . import auth, backoffice, control, kds, public
 
 api = NinjaAPI(title="Growy OS API", version="1.0")
