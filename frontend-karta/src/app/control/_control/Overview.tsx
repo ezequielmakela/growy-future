@@ -178,8 +178,8 @@ export function Overview({
     { icon: Receipt, label: "Pagamentos", value: current.length, change: diff(current.length, before.length) },
     { icon: ArrowDownToLine, label: "Novos", value: news(current), change: diff(news(current), news(before)) },
     { icon: RefreshCw, label: "Renovações", value: current.length - news(current), change: diff(current.length - news(current), before.length - news(before)) },
-    { icon: Banknote, label: "Valor médio", value: Math.round(average(current)), format: kz, change: diff(average(current), average(before)) },
-    { icon: LogOut, label: "Sem renovar", value: Math.round(share(lost)), format: (v) => `${num(v)}%`, change: null },
+    { icon: Banknote, label: "Ticket Médio", value: Math.round(average(current)), format: kz, change: diff(average(current), average(before)) },
+    { icon: LogOut, label: "Churn", value: Math.round(share(lost)), format: (v) => `${num(v)}%`, change: null },
   ];
 
   return (
@@ -193,9 +193,9 @@ export function Overview({
       </div>
 
       <div className="grid gap-x-8 lg:grid-cols-2 lg:divide-x lg:divide-(--line)">
-        <Headline label="Recebido" value={data ? sum(current) : null} change={diff(sum(current), sum(before))} art="cash" />
+        <Headline label="Receita" value={data ? sum(current) : null} change={diff(sum(current), sum(before))} art="cash" />
         <div className="border-t border-(--line) pt-2 lg:border-t-0 lg:pl-8 lg:pt-0">
-          <Headline label="Receita recorrente por mês" hint="Último pagamento de cada cliente com acesso, dividido pelos 3 meses do contrato." value={data ? Math.round(recurring) : null} change={null} art="calendar" />
+          <Headline label="MRR" hint="Último pagamento de cada cliente com acesso, dividido pelos 3 meses do contrato." value={data ? Math.round(recurring) : null} change={null} art="calendar" />
         </div>
       </div>
 
@@ -212,7 +212,7 @@ export function Overview({
       </Card>
 
       <Card className="p-5">
-        <Title icon={TrendingUp}>Recebido por dia</Title>
+        <Title icon={TrendingUp}>Receita por dia</Title>
         <Bars data={daily} series={[{ key: "total", name: "Recebido", color: "var(--strong)" }]} format={kz} height="h-64" />
       </Card>
 
