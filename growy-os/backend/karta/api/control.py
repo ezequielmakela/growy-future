@@ -1,6 +1,8 @@
+"""Growy Control: a API interna da equipa Growy. Tudo aqui exige uma conta is_staff."""
+
 import secrets
-from collections import Counter
-from datetime import datetime, timedelta
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -9,8 +11,9 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Max, Q, Sum
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from ninja import File, Router, Schema
@@ -20,43 +23,21 @@ from ninja.security import django_auth
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .. import services
-from ..models import ControlAudit, Payment, Restaurant
+from ..models import ControlAudit, Membership, Order, Payment, Product, Restaurant
 
 router = Router(auth=django_auth)
 
-PAYMENT_METHODS = frozenset({"wipay", "kursinha", "transfer", "cash"})
-MAX_PAYMENT_LIST_LIMIT = 500
-MAX_AUDIT_LIMIT = 200
+PAYMENT_METHODS = frozenset(dict(Payment.METHOD_CHOICES))
+PERIODS = frozenset({"today", "month", "30d", "year", "all"})
+WITH_ACCESS = frozenset({"active", "expiring", "grace"})
+STATUSES = ("active", "expiring", "grace", "expired", "suspended", "pending")
+PAGE_SIZE = 25
 MAX_AMOUNT = Decimal("100000000")
 MAX_EXTENDS_DAYS = 366
 MAX_PHOTO_BYTES = 3 * 1024 * 1024
 MAX_PHOTO_PIXELS = 24_000_000
 PASSWORD_ATTEMPTS = 5
-
-
-def _require_staff(request):
-    user = request.auth
-    if not (user and getattr(user, "is_authenticated", False) and getattr(user, "is_staff", False)):
-        raise HttpError(403, "Só a equipa Growy entra aqui.")
-
-
-def _restaurant_for_update(slug: str):
-    restaurant = Restaurant.objects.select_for_update().filter(slug=slug, is_demo=False).first()
-    if restaurant is None:
-        raise HttpError(404, "Restaurante não encontrado.")
-    return restaurant
-
-
-def _validate_extends_days(value: int) -> int:
-    if value < 1:
-        raise HttpError(400, "A extensão do contrato tem de ser superior a zero dias.")
-    if value > MAX_EXTENDS_DAYS:
-        raise HttpError(400, f"A extensão máxima é de {MAX_EXTENDS_DAYS} dias.")
-    return value
-
-
-def _iso(dt):
-    return dt.isoformat() if dt else None
+DOUBLE_CLICK_SECONDS = 60
 
 
 class PaymentIn(Schema):
@@ -73,70 +54,456 @@ class ActivateIn(Schema):
     extends_days: int = 90
 
 
+class NoteIn(Schema):
+    text: str
+
+
+class PasswordIn(Schema):
+    current_password: str
+    new_password: str
+
+
+# ---------------------------------------------------------------- utilitários
+
+
+def _require_staff(request):
+    user = request.auth
+    if not (user and user.is_authenticated and user.is_staff):
+        raise HttpError(403, "Só a equipa Growy entra aqui.")
+
+
+def _real_restaurants():
+    return Restaurant.objects.filter(is_demo=False)
+
+
+def _real_payments():
+    return Payment.objects.filter(restaurant__is_demo=False)
+
+
+def _restaurant(slug: str, lock: bool = False):
+    query = _real_restaurants()
+    if lock:
+        query = query.select_for_update()
+    restaurant = query.filter(slug=slug).first()
+    if restaurant is None:
+        raise HttpError(404, "Restaurante não encontrado.")
+    return restaurant
+
+
+def _status(restaurant) -> str:
+    status = services.contract_status(restaurant)
+    return status if status in STATUSES else "pending"
+
+
+def _extends_days(value: int) -> int:
+    if not 1 <= value <= MAX_EXTENDS_DAYS:
+        raise HttpError(400, f"A extensão tem de estar entre 1 e {MAX_EXTENDS_DAYS} dias.")
+    return value
+
+
+def _iso(value):
+    return value.isoformat() if value else None
+
+
+def _local_day(value) -> date:
+    return timezone.localtime(value).date()
+
+
+def _change(now, before):
+    return round((float(now) - float(before)) / float(before) * 100, 1) if before else None
+
+
+def _monthly_value(payment) -> float:
+    """Quanto um pagamento vale por mês: 90 dias de contrato são 3 meses."""
+    return float(payment["amount"]) / max(payment["extends_days"] / 30, 1)
+
+
+def _latest_payments():
+    """O último pagamento de cada restaurante, numa só consulta."""
+    latest = {}
+    for row in _real_payments().order_by("received_at", "pk").values("restaurant_id", "amount", "extends_days", "received_at"):
+        latest[row["restaurant_id"]] = row
+    return latest
+
+
+def _payment_row(payment):
+    return {
+        "id": payment.pk,
+        "restaurant_slug": payment.restaurant.slug,
+        "restaurant_name": payment.restaurant.name,
+        "amount": float(payment.amount),
+        "method": payment.method,
+        "reference": payment.reference,
+        "received_at": _iso(payment.received_at),
+        "extends_days": payment.extends_days,
+        "notes": payment.notes,
+        "by": payment.confirmed_by.get_username() if payment.confirmed_by else "",
+    }
+
+
+def _audit_row(event):
+    return {
+        "id": event.pk,
+        "who": event.actor.get_username() if event.actor else "",
+        "action": event.action,
+        "restaurant_slug": event.restaurant.slug if event.restaurant else "",
+        "restaurant_name": event.restaurant.name if event.restaurant else "",
+        "amount": float(event.amount) if event.amount is not None else None,
+        "when": _iso(event.when),
+        "notes": event.notes or "",
+    }
+
+
+def _client_rows(restaurants):
+    ids = [r.pk for r in restaurants]
+    since = timezone.now() - timedelta(days=30)
+    totals = {
+        row["restaurant_id"]: row
+        for row in Payment.objects.filter(restaurant_id__in=ids)
+        .values("restaurant_id")
+        .annotate(total=Sum("amount"), count=Count("id"))
+        .order_by()
+    }
+    orders = {
+        row["restaurant_id"]: row
+        for row in Order.objects.filter(restaurant_id__in=ids)
+        .values("restaurant_id")
+        .annotate(recent=Count("id", filter=Q(created_at__gte=since)), last=Max("created_at"))
+        .order_by()
+    }
+    latest = _latest_payments()
+
+    rows = []
+    for r in restaurants:
+        payment = latest.get(r.pk)
+        total = totals.get(r.pk, {})
+        use = orders.get(r.pk, {})
+        rows.append(
+            {
+                "slug": r.slug,
+                "name": r.name,
+                "owner": r.owner_user.get_username() if r.owner_user else "",
+                "whatsapp": r.whatsapp,
+                "city": r.city,
+                "created_at": _iso(r.created_at),
+                "contract_status": _status(r),
+                "contract_ends_at": _iso(r.contract_ends_at),
+                "access_status": r.access_status,
+                "last_payment_at": _iso(payment["received_at"]) if payment else None,
+                "last_payment_amount": float(payment["amount"]) if payment else None,
+                "total_paid": float(total.get("total") or 0),
+                "payments_count": total.get("count", 0),
+                "orders_30d": use.get("recent", 0),
+                "last_order_at": _iso(use.get("last")),
+            }
+        )
+    return rows
+
+
+# ---------------------------------------------------------------- períodos
+
+
+def _ranges(period: str, today: date, first: date):
+    """(início, fim do eixo, início anterior, fim anterior comparável). Datas inclusivas."""
+    if period == "today":
+        return today, today, today - timedelta(days=1), today - timedelta(days=1)
+    if period == "month":
+        start = today.replace(day=1)
+        end = (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        previous_end = start - timedelta(days=1)
+        previous = previous_end.replace(day=1)
+        same_day = min(previous + timedelta(days=today.day - 1), previous_end)
+        return start, end, previous, same_day
+    if period == "30d":
+        start = today - timedelta(days=29)
+        return start, today, start - timedelta(days=30), start - timedelta(days=1)
+    if period == "year":
+        start = today.replace(month=1, day=1)
+        previous = start.replace(year=start.year - 1)
+        day = 28 if (today.month, today.day) == (2, 29) else today.day
+        return start, today.replace(month=12, day=31), previous, today.replace(year=today.year - 1, day=day)
+    return first, today, None, None
+
+
+def _next_month(day: date) -> date:
+    return (day.replace(day=1) + timedelta(days=32)).replace(day=1)
+
+
+def _buckets(start: date, end: date, monthly: bool):
+    day = start.replace(day=1) if monthly else start
+    while day <= end:
+        yield day
+        day = _next_month(day) if monthly else day + timedelta(days=1)
+
+
+def _all_payments():
+    """Pagamentos em data local, com a marca de "primeiro pagamento deste restaurante"."""
+    seen = set()
+    rows = []
+    query = _real_payments().order_by("received_at", "pk").values(
+        "restaurant_id", "restaurant__name", "amount", "received_at", "method"
+    )
+    for row in query:
+        row["day"] = _local_day(row["received_at"])
+        row["is_new"] = row["restaurant_id"] not in seen
+        seen.add(row["restaurant_id"])
+        rows.append(row)
+    return rows
+
+
+@router.get("/metrics")
+def metrics(request, period: str = "month"):
+    _require_staff(request)
+    if period not in PERIODS:
+        raise HttpError(400, "Período inválido.")
+
+    today = timezone.localdate()
+    payments = _all_payments()
+    first = min((p["day"] for p in payments), default=today)
+    start, end, previous_start, previous_end = _ranges(period, today, first)
+
+    current = [p for p in payments if start <= p["day"] <= today]
+    before = [p for p in payments if previous_start and previous_start <= p["day"] <= previous_end]
+
+    def total(rows):
+        return float(sum((p["amount"] for p in rows), Decimal("0")))
+
+    def fresh(rows):
+        return sum(1 for p in rows if p["is_new"])
+
+    def card(now, then):
+        return {"value": now, "change": _change(now, then) if previous_start else None}
+
+    # "Hoje" mostra os últimos 14 dias, para o dia ter contexto
+    chart_start = today - timedelta(days=13) if period == "today" else start
+    monthly = (end - chart_start).days > 92
+
+    def key(day):
+        return day.replace(day=1) if monthly else day
+
+    grouped = defaultdict(list)
+    for p in payments:
+        if chart_start <= p["day"] <= today:
+            grouped[key(p["day"])].append(p)
+
+    # a mesma posição no período anterior, para a comparação lado a lado
+    earlier = defaultdict(float)
+    previous_axis = []
+    if previous_start and period != "today":
+        last = previous_start.replace(month=12, day=31) if period == "year" else start - timedelta(days=1)
+        previous_axis = list(_buckets(previous_start, last, monthly))
+        for p in payments:
+            if previous_start <= p["day"] <= last:
+                earlier[key(p["day"])] += float(p["amount"])
+
+    series = []
+    for index, bucket in enumerate(_buckets(chart_start, end, monthly)):
+        rows = grouped.get(bucket, [])
+        previous = None
+        if period == "today":
+            day_before = bucket - timedelta(days=1)
+            previous = total([p for p in payments if p["day"] == day_before])
+        elif index < len(previous_axis):
+            previous = earlier.get(previous_axis[index], 0.0)
+        series.append(
+            {
+                "date": bucket.isoformat(),
+                "value": total(rows),
+                "previous": previous,
+                "count": len(rows),
+                "names": list(dict.fromkeys(p["restaurant__name"] for p in rows))[:3],
+                "future": bucket > today,
+            }
+        )
+
+    restaurants = list(_real_restaurants().only("id", "is_demo", "is_active", "access_status", "contract_ends_at"))
+    latest = _latest_payments()
+    states = {r.pk: _status(r) for r in restaurants}
+    mrr = sum(_monthly_value(latest[r.pk]) for r in restaurants if states[r.pk] in WITH_ACCESS and r.pk in latest)
+    had_contract = [r for r in restaurants if r.contract_ends_at]
+    lost = sum(1 for r in had_contract if states[r.pk] in ("expired", "suspended"))
+
+    return {
+        "period": period,
+        "granularity": "month" if monthly else "day",
+        "revenue": card(total(current), total(before)),
+        "payments": card(len(current), len(before)),
+        "new": card(fresh(current), fresh(before)),
+        "renewals": card(len(current) - fresh(current), len(before) - fresh(before)),
+        "mrr": round(mrr),
+        "churn": round(lost / len(had_contract) * 100) if had_contract else 0,
+        "series": series,
+    }
+
+
+@router.get("/reports")
+def reports(request):
+    _require_staff(request)
+    today = timezone.localdate()
+    payments = _all_payments()
+
+    start = today.replace(day=1)
+    for _ in range(11):
+        start = (start - timedelta(days=1)).replace(day=1)
+
+    months = {
+        m: {"date": m.isoformat(), "value": 0.0, "count": 0, "new": 0, "renewals": 0}
+        for m in _buckets(start, today, True)
+    }
+    methods = defaultdict(lambda: {"value": 0.0, "count": 0})
+    for p in payments:
+        methods[p["method"]]["value"] += float(p["amount"])
+        methods[p["method"]]["count"] += 1
+        month = months.get(p["day"].replace(day=1))
+        if month:
+            month["value"] += float(p["amount"])
+            month["count"] += 1
+            month["new" if p["is_new"] else "renewals"] += 1
+
+    restaurants = list(_real_restaurants().only("id", "is_demo", "is_active", "access_status", "contract_ends_at"))
+    states = Counter(_status(r) for r in restaurants)
+    total = sum(float(p["amount"]) for p in payments)
+
+    return {
+        "months": list(months.values()),
+        "methods": sorted(
+            ({"method": k, **v} for k, v in methods.items()), key=lambda row: row["value"], reverse=True
+        ),
+        "statuses": {s: states[s] for s in STATUSES},
+        "funnel": {
+            "registered": len(restaurants),
+            "paid": len({p["restaurant_id"] for p in payments}),
+            "access": sum(states[s] for s in WITH_ACCESS),
+        },
+        "total": total,
+        "ticket": round(total / len(payments)) if payments else 0,
+    }
+
+
 @router.get("/overview")
 def overview(request):
     _require_staff(request)
-    now = timezone.localtime(timezone.now())
-    real_payments = Payment.objects.filter(restaurant__is_demo=False)
-
-    total = real_payments.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    month = real_payments.filter(received_at__year=now.year, received_at__month=now.month).aggregate(t=Sum("amount"))["t"] or Decimal("0")
-
-    counts = Counter()
-    for restaurant in Restaurant.objects.filter(is_demo=False).only("id", "is_active", "is_demo", "access_status", "contract_ends_at"):
-        st = services.contract_status(restaurant)
-        if st not in {"active", "expiring", "grace", "expired", "suspended"}:
-            st = "pending"
-        counts[st] += 1
-
+    now = timezone.localtime()
+    real = _real_payments()
+    month_start = services.day_start() - timedelta(days=now.day - 1)
+    states = Counter(_status(r) for r in _real_restaurants())
     return {
-        "arrecadado_total": float(total),
-        "arrecadado_mes": float(month),
-        "ativos": counts["active"],
-        "a_expirar": counts["expiring"],
-        "expirados": counts["expired"],
-        "suspensos": counts["suspended"],
-        "pendentes": counts["pending"],
+        "arrecadado_total": float(real.aggregate(t=Sum("amount"))["t"] or 0),
+        "arrecadado_mes": float(real.filter(received_at__gte=month_start).aggregate(t=Sum("amount"))["t"] or 0),
+        "ativos": states["active"],
+        "a_expirar": states["expiring"],
+        "em_tolerancia": states["grace"],
+        "expirados": states["expired"],
+        "suspensos": states["suspended"],
+        "pendentes": states["pending"],
     }
+
+
+# ---------------------------------------------------------------- clientes
 
 
 @router.get("/clients")
 def clients(request):
     _require_staff(request)
-    result = []
-    for r in Restaurant.objects.filter(is_demo=False).select_related("owner_user").order_by("-created_at", "-pk"):
-        latest = r.payments.order_by("-received_at", "-pk").first()
-        result.append({
-            "slug": r.slug,
-            "name": r.name,
-            "owner": r.owner_user.username if r.owner_user else "",
-            "whatsapp": r.whatsapp or "",
-            "contract_status": services.contract_status(r),
-            "contract_ends_at": _iso(r.contract_ends_at),
-            "last_payment_at": _iso(latest.received_at) if latest else None,
-            "last_payment_amount": float(latest.amount) if latest else None,
-        })
-    return result
+    return _client_rows(list(_real_restaurants().select_related("owner_user").order_by("-created_at", "-pk")))
+
+
+@router.get("/restaurants/{slug}")
+def restaurant_detail(request, slug: str):
+    _require_staff(request)
+    restaurant = _restaurant(slug)
+    payments = (
+        Payment.objects.filter(restaurant=restaurant)
+        .select_related("restaurant", "confirmed_by")
+        .order_by("-received_at", "-pk")[:50]
+    )
+    history = (
+        ControlAudit.objects.filter(restaurant=restaurant)
+        .select_related("actor", "restaurant")
+        .order_by("-when", "-pk")[:50]
+    )
+    team = Membership.objects.filter(restaurant=restaurant).select_related("user").order_by("pk")
+    return {
+        **_client_rows([restaurant])[0],
+        "grace_until": _iso(services.contract_grace_until(restaurant)),
+        "products": Product.objects.filter(restaurant=restaurant, is_active=True).count(),
+        "payments": [_payment_row(p) for p in payments],
+        "history": [_audit_row(e) for e in history],
+        "team": [
+            {"username": m.user.get_username(), "role": m.role, "last_login": _iso(m.user.last_login)}
+            for m in team
+        ],
+    }
+
+
+@router.post("/restaurants/{slug}/notes")
+def add_note(request, slug: str, payload: NoteIn):
+    _require_staff(request)
+    text = payload.text.strip()[:500]
+    if not text:
+        raise HttpError(400, "Escreve a nota.")
+    ControlAudit.objects.create(actor=request.auth, action="note", restaurant=_restaurant(slug), notes=text)
+    return {"success": True}
+
+
+@router.post("/restaurants/{slug}/activate")
+def activate(request, slug: str, payload: ActivateIn):
+    _require_staff(request)
+    days = _extends_days(payload.extends_days)
+    with transaction.atomic():
+        restaurant = _restaurant(slug, lock=True)
+        if _status(restaurant) in ("active", "expiring", "suspended"):
+            raise HttpError(409, "Este contrato não pode ser activado neste estado.")
+        services.activate_contract(restaurant, extends_days=days, actor=request.auth)
+    return {"success": True, "contract_ends_at": _iso(restaurant.contract_ends_at)}
+
+
+@router.post("/restaurants/{slug}/suspend")
+def suspend(request, slug: str):
+    _require_staff(request)
+    with transaction.atomic():
+        restaurant = _restaurant(slug, lock=True)
+        if restaurant.access_status != "active":
+            raise HttpError(409, "Este restaurante não tem acesso para suspender.")
+        services.suspend_contract(restaurant, actor=request.auth)
+    return {"success": True}
+
+
+@router.post("/restaurants/{slug}/reactivate")
+def reactivate(request, slug: str):
+    _require_staff(request)
+    with transaction.atomic():
+        restaurant = _restaurant(slug, lock=True)
+        if restaurant.access_status != "suspended":
+            raise HttpError(409, "Este restaurante não está suspenso.")
+        if not restaurant.contract_ends_at:
+            raise HttpError(409, "Nunca teve contrato. Activa ou regista um pagamento.")
+        services.reactivate_contract(restaurant, actor=request.auth)
+    return {"success": True}
+
+
+# ---------------------------------------------------------------- pagamentos e actividade
 
 
 @router.get("/payments")
-def payments(request, limit: int = 100):
+def payments(request, page: int = 1, q: str = "", method: str = ""):
     _require_staff(request)
-    bounded = max(1, min(limit, MAX_PAYMENT_LIST_LIMIT))
-    qs = Payment.objects.filter(restaurant__is_demo=False).select_related("restaurant").order_by("-received_at", "-pk")[:bounded]
-    return [
-        {
-            "id": p.pk,
-            "restaurant_slug": p.restaurant.slug if p.restaurant else "",
-            "restaurant_name": p.restaurant.name if p.restaurant else "",
-            "amount": float(p.amount),
-            "method": p.method,
-            "reference": p.reference,
-            "received_at": _iso(p.received_at),
-            "notes": p.notes,
-        }
-        for p in qs
-    ]
+    query = _real_payments().select_related("restaurant", "confirmed_by").order_by("-received_at", "-pk")
+    needle = q.strip()[:80]
+    if needle:
+        query = query.filter(Q(restaurant__name__icontains=needle) | Q(reference__icontains=needle))
+    if method in PAYMENT_METHODS:
+        query = query.filter(method=method)
+    total = query.aggregate(t=Sum("amount"))["t"] or 0
+    paginator = Paginator(query, PAGE_SIZE)
+    current = paginator.get_page(page)
+    return {
+        "items": [_payment_row(p) for p in current],
+        "count": paginator.count,
+        "amount": float(total),
+        "page": current.number,
+        "pages": paginator.num_pages,
+    }
 
 
 @router.post("/payments")
@@ -155,93 +522,60 @@ def create_payment(request, payload: PaymentIn):
     if method not in PAYMENT_METHODS:
         raise HttpError(400, "Método não suportado.")
 
-    extends_days = _validate_extends_days(payload.extends_days)
+    days = _extends_days(payload.extends_days)
     slug = payload.restaurant_slug.strip()
     if not slug:
         raise HttpError(400, "Selecciona um restaurante.")
-
     reference = payload.reference.strip()[:80]
-    notes = payload.notes.strip()[:500]
 
     received_at = payload.received_at
     if received_at is not None and timezone.is_naive(received_at):
-        received_at = timezone.make_aware(received_at, timezone.get_current_timezone())
+        received_at = timezone.make_aware(received_at)
     if received_at and received_at > timezone.now() + timedelta(minutes=5):
         raise HttpError(400, "Data de pagamento no futuro.")
 
     with transaction.atomic():
-        restaurant = _restaurant_for_update(slug)
+        restaurant = _restaurant(slug, lock=True)
         if reference and Payment.objects.filter(method=method, reference__iexact=reference).exists():
             raise HttpError(409, "Já existe um pagamento com esta referência.")
+        recent = timezone.now() - timedelta(seconds=DOUBLE_CLICK_SECONDS)
+        if Payment.objects.filter(
+            restaurant=restaurant, amount=amount, method=method, reference=reference, created_at__gte=recent
+        ).exists():
+            raise HttpError(409, "Este pagamento acabou de ser registado.")
         payment = services.record_payment(
             restaurant,
             amount=amount,
             method=method,
             received_at=received_at,
             reference=reference,
-            extends_days=extends_days,
+            extends_days=days,
             actor=request.auth,
-            notes=notes,
+            notes=payload.notes.strip()[:500],
         )
-        restaurant.refresh_from_db(fields=["contract_ends_at"])
 
     return {"success": True, "id": payment.pk, "contract_ends_at": _iso(restaurant.contract_ends_at)}
 
 
-@router.post("/restaurants/{slug}/activate")
-def activate(request, slug: str, payload: ActivateIn):
-    _require_staff(request)
-    extends_days = _validate_extends_days(payload.extends_days)
-    with transaction.atomic():
-        restaurant = _restaurant_for_update(slug)
-        services.activate_contract(restaurant, extends_days=extends_days, actor=request.auth)
-        restaurant.refresh_from_db(fields=["contract_ends_at"])
-    return {"success": True, "contract_ends_at": _iso(restaurant.contract_ends_at)}
-
-
-@router.post("/restaurants/{slug}/suspend")
-def suspend(request, slug: str):
-    _require_staff(request)
-    with transaction.atomic():
-        restaurant = _restaurant_for_update(slug)
-        services.suspend_contract(restaurant, actor=request.auth)
-    return {"success": True}
-
-
-@router.post("/restaurants/{slug}/reactivate")
-def reactivate(request, slug: str):
-    _require_staff(request)
-    with transaction.atomic():
-        restaurant = _restaurant_for_update(slug)
-        services.reactivate_contract(restaurant, actor=request.auth)
-    return {"success": True}
-
-
 @router.get("/audit")
-def audit(request, limit: int = 50):
+def audit(request, page: int = 1):
     _require_staff(request)
-    bounded = max(1, min(limit, MAX_AUDIT_LIMIT))
-    qs = (
+    query = (
         ControlAudit.objects.select_related("actor", "restaurant")
         .filter(Q(restaurant__isnull=True) | Q(restaurant__is_demo=False))
-        .order_by("-when", "-pk")[:bounded]
+        .order_by("-when", "-pk")
     )
-    return [
-        {
-            "who": e.actor.username if e.actor else "—",
-            "action": e.action,
-            "restaurant_slug": e.restaurant.slug if e.restaurant else "",
-            "amount": float(e.amount) if e.amount is not None else None,
-            "when": e.when.isoformat(),
-            "notes": e.notes or "",
-        }
-        for e in qs
-    ]
+    paginator = Paginator(query, PAGE_SIZE)
+    current = paginator.get_page(page)
+    return {
+        "items": [_audit_row(e) for e in current],
+        "count": paginator.count,
+        "page": current.number,
+        "pages": paginator.num_pages,
+    }
 
 
-class PasswordIn(Schema):
-    current_password: str
-    new_password: str
+# ---------------------------------------------------------------- a minha conta
 
 
 def _avatar_dir() -> Path:

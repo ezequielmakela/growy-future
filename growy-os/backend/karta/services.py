@@ -91,7 +91,9 @@ def record_payment(restaurant, *, amount, method, received_at=None, reference=""
 def activate_contract(restaurant, *, extends_days=CONTRACT_DAYS, actor=None):
     now = timezone.now()
     restaurant.contract_started_at = restaurant.contract_started_at or now
-    restaurant.contract_ends_at = now + timedelta(days=extends_days)
+    new_end = now + timedelta(days=extends_days)
+    # activar nunca encurta um contrato que ainda tem mais tempo
+    restaurant.contract_ends_at = max(filter(None, [restaurant.contract_ends_at, new_end]))
     restaurant.access_status = "active"
     restaurant.is_active = True
     restaurant.save(update_fields=["contract_started_at", "contract_ends_at", "access_status", "is_active"])
@@ -192,7 +194,8 @@ def mark_paid(order_id: int):
     order = Order.objects.select_for_update().filter(id=order_id).first()
     if not order:
         raise HttpError(404, "Pedido não encontrado.")
-    if order.payment_status == "paid":
+    # pagar duas vezes, ou pagar um pedido anulado, não conta
+    if order.payment_status != "pending" or order.status == "cancelled":
         return order
     order.payment_status = "paid"
     order.paid_at = timezone.now()

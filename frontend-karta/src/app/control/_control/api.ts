@@ -19,8 +19,5 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export const body = (value: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(value),
-});
+export const post = (value?: unknown): RequestInit =>
+  value === undefined ? { method: "POST" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) };

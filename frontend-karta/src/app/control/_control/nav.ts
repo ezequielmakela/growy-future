@@ -1,49 +1,58 @@
-import { Ban, ChartColumn, CircleAlert, CircleCheck, Clock, Gauge, History, Hourglass, List, Plus, ReceiptText, Store, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
-import type { Tab } from "./types";
+import { CalendarClock, ChartColumn, History, House, Lock, Plus, ReceiptText, Settings, Store, UserRound, Wallet, List, type LucideIcon } from "lucide-react";
 
-export interface SubItem {
-  id: string;
+export interface Leaf {
+  href: string;
   label: string;
   icon: LucideIcon;
 }
-export interface NavItem {
-  id: Exclude<Tab, "settings">;
+export interface Group {
   label: string;
   icon: LucideIcon;
-  children: SubItem[];
+  /* ou abre uma página, ou abre um submenu: nunca as duas coisas */
+  href?: string;
+  children?: Leaf[];
 }
 
-export const NAV: NavItem[] = [
+export const NAV: Group[] = [
   {
-    id: "overview",
-    label: "Dashboard",
-    icon: ChartColumn,
+    label: "Início",
+    icon: House,
     children: [
-      { id: "resumo", label: "Resumo", icon: Gauge },
-      { id: "evolucao", label: "Evolução mensal", icon: TrendingUp },
-      { id: "atencao", label: "A precisar de ti", icon: CircleAlert },
+      { href: "/control", label: "Visão geral", icon: ChartColumn },
+      { href: "/control/relatorios", label: "Relatórios", icon: ReceiptText },
     ],
   },
   {
-    id: "clients",
     label: "Clientes",
     icon: Store,
     children: [
-      { id: "all", label: "Todos", icon: List },
-      { id: "active", label: "Activos", icon: CircleCheck },
-      { id: "pending", label: "Pendentes", icon: Clock },
-      { id: "expiring", label: "A expirar", icon: Hourglass },
-      { id: "suspended", label: "Suspensos", icon: Ban },
+      { href: "/control/clientes", label: "Todos", icon: List },
+      { href: "/control/clientes/renovacoes", label: "Renovações", icon: CalendarClock },
     ],
   },
   {
-    id: "payments",
     label: "Pagamentos",
     icon: Wallet,
     children: [
-      { id: "history", label: "Histórico", icon: ReceiptText },
-      { id: "new", label: "Registar", icon: Plus },
+      { href: "/control/pagamentos", label: "Histórico", icon: ReceiptText },
+      { href: "/control/pagamentos/novo", label: "Registar", icon: Plus },
     ],
   },
-  { id: "activity", label: "Actividade", icon: History, children: [] },
+  { label: "Actividade", icon: History, href: "/control/actividade" },
 ];
+
+export const SETTINGS: Group = {
+  label: "Definições",
+  icon: Settings,
+  children: [
+    { href: "/control/definicoes", label: "Perfil", icon: UserRound },
+    { href: "/control/definicoes/seguranca", label: "Segurança", icon: Lock },
+  ],
+};
+
+/* o detalhe de um cliente pertence a "Todos" */
+export function activeHref(pathname: string) {
+  const all = [...NAV, SETTINGS].flatMap((g) => g.children ?? [{ href: g.href! }]).map((l) => l.href);
+  if (all.includes(pathname)) return pathname;
+  return pathname.startsWith("/control/clientes/") ? "/control/clientes" : pathname;
+}

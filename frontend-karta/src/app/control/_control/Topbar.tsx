@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, Menu, Moon, RefreshCw, Search, Sun, X, type LucideIcon } from "lucide-react";
-import { FloatingInput } from "@/components/ui/floating-input";
+import { Bell, Menu, Moon, RefreshCw, Search, Sun, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STATUS } from "./format";
-import { EASE, iconButton } from "./ui";
+import { useControl } from "./context";
+import { STATUS, clock } from "./format";
+import { NAV, SETTINGS, activeHref } from "./nav";
+import { EASE, iconButton } from "./kit";
 import type { Client } from "./types";
 
 const POP = "absolute right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-(--line) bg-(--card) text-(--ink) shadow-(--shadow-up)";
@@ -28,7 +31,8 @@ function useDismiss(open: boolean, close: () => void) {
   return ref;
 }
 
-function ClientSearch({ clients, onPick }: { clients: Client[]; onPick: (c: Client) => void }) {
+function ClientSearch({ clients }: { clients: Client[] }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
@@ -43,6 +47,11 @@ function ClientSearch({ clients, onPick }: { clients: Client[]; onPick: (c: Clie
   const needle = query.trim().toLocaleLowerCase("pt-AO");
   const results = needle ? clients.filter((c) => [c.name, c.slug, c.owner, c.whatsapp].join(" ").toLocaleLowerCase("pt-AO").includes(needle)).slice(0, 6) : [];
 
+  const focus = () => {
+    setMobile(true);
+    setTimeout(() => input.current?.focus(), 30);
+  };
+
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
@@ -55,7 +64,7 @@ function ClientSearch({ clients, onPick }: { clients: Client[]; onPick: (c: Clie
   }, []);
 
   const pick = (c: Client) => {
-    onPick(c);
+    router.push(`/control/clientes/${c.slug}`);
     setQuery("");
     close();
     input.current?.blur();
@@ -73,20 +82,30 @@ function ClientSearch({ clients, onPick }: { clients: Client[]; onPick: (c: Clie
 
   return (
     <div ref={ref} className="md:relative">
-      <button type="button" aria-label="Procurar" onClick={() => { setMobile(true); setTimeout(() => input.current?.focus(), 30); }} className={cn(iconButton, "md:!hidden")}>
+      <button type="button" aria-label="Procurar" onClick={focus} className={cn(iconButton, "md:!hidden")}>
         <Search size={18} strokeWidth={1.6} />
       </button>
-      <div className={cn("items-center gap-1 md:static md:flex md:w-64 md:bg-transparent md:p-0 lg:w-80", mobile ? "absolute inset-x-0 top-0 z-40 flex h-full bg-(--bg)" : "hidden")}>
-        <FloatingInput
-          ref={input}
-          compact
-          label="Procurar cliente"
-          value={query}
-          onChange={(e) => { setQuery(e.target.value); setIndex(0); setOpen(true); }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={keys}
-          trailing={<kbd className="mr-2 hidden rounded-md border border-(--line) px-1.5 font-sans text-[11px] text-(--muted) lg:block">Ctrl K</kbd>}
-        />
+      <div className={cn("items-center gap-2 md:static md:flex md:h-auto md:w-56 md:bg-transparent md:p-0 lg:w-64", mobile ? "absolute inset-x-0 top-0 z-40 flex h-full bg-(--bg) px-1" : "hidden")}>
+        <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-(--line) px-3 text-(--muted) transition-colors focus-within:border-(--muted) md:h-9">
+          <Search size={15} strokeWidth={1.6} className="shrink-0" />
+          <input
+            ref={input}
+            type="search"
+            autoComplete="off"
+            aria-label="Procurar cliente"
+            placeholder="Procurar cliente"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIndex(0);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={keys}
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-(--ink) outline-none placeholder:text-(--muted) md:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+          />
+          <kbd className="hidden font-sans text-[11px] lg:block">Ctrl K</kbd>
+        </label>
         <button type="button" aria-label="Fechar pesquisa" onClick={close} className={cn(iconButton, "md:!hidden")}>
           <X size={18} />
         </button>
@@ -105,7 +124,7 @@ function ClientSearch({ clients, onPick }: { clients: Client[]; onPick: (c: Clie
                         <span className="block truncate text-[13px] font-medium">{c.name}</span>
                         <span className="block truncate text-[12px] text-(--muted)">{c.owner || c.slug}</span>
                       </span>
-                      <span className="shrink-0 text-[12px] text-(--muted)">{STATUS[c.contract_status] ?? c.contract_status}</span>
+                      <span className="shrink-0 text-[12px] text-(--muted)">{STATUS[c.contract_status]}</span>
                     </button>
                   </li>
                 ))}
@@ -118,7 +137,7 @@ function ClientSearch({ clients, onPick }: { clients: Client[]; onPick: (c: Clie
   );
 }
 
-function Notifications({ clients, onPay }: { clients: Client[]; onPay: (c: Client) => void }) {
+function Notifications({ clients }: { clients: Client[] }) {
   const [open, setOpen] = useState(false);
   const [close] = useState(() => () => setOpen(false));
   const ref = useDismiss(open, close);
@@ -143,13 +162,10 @@ function Notifications({ clients, onPay }: { clients: Client[]; onPay: (c: Clien
               <ul data-lenis-prevent className="gc-scroll max-h-80 divide-y divide-(--line) overflow-y-auto">
                 {items.map((c) => (
                   <li key={c.slug}>
-                    <button type="button" onClick={() => { close(); onPay(c); }} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-(--soft)">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] font-medium">{c.name}</span>
-                        <span className="block text-[12px] text-(--muted)">{STATUS[c.contract_status] ?? c.contract_status}</span>
-                      </span>
-                      <span className="shrink-0 text-[12px] font-medium">Registar</span>
-                    </button>
+                    <Link href={`/control/clientes/${c.slug}`} onClick={close} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-(--soft)">
+                      <span className="truncate text-[13px] font-medium">{c.name}</span>
+                      <span className="shrink-0 text-[12px] text-(--muted)">{STATUS[c.contract_status]}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -161,34 +177,39 @@ function Notifications({ clients, onPay }: { clients: Client[]; onPay: (c: Clien
   );
 }
 
-export function Topbar({
-  title, icon: Icon, theme, refreshing, clients, onMenu, onTheme, onRefresh, onPick, onPay,
-}: {
-  title: string;
-  icon: LucideIcon;
-  theme: "light" | "dark";
-  refreshing: boolean;
-  clients: Client[];
-  onMenu: () => void;
-  onTheme: () => void;
-  onRefresh: () => void;
-  onPick: (c: Client) => void;
-  onPay: (c: Client) => void;
-}) {
+function Title({ clients }: { clients: Client[] }) {
+  const pathname = usePathname();
+  const href = activeHref(pathname);
+  const group = [...NAV, SETTINGS].find((g) => g.href === href || g.children?.some((c) => c.href === href));
+  const leaf = group?.children?.find((c) => c.href === href);
+  const client = pathname !== href ? clients.find((c) => pathname.endsWith(`/${c.slug}`)) : undefined;
+  const parts = [group?.label, client ? client.name : leaf?.label].filter(Boolean);
   return (
-    <header className="relative flex h-14 shrink-0 items-center gap-1 px-1 [--fi-surface:var(--bg)] sm:px-2">
+    <h1 className="mr-auto flex min-w-0 items-center gap-2 text-[13px]">
+      {parts.map((part, i) => (
+        <span key={i} className={cn("truncate", i < parts.length - 1 ? "hidden text-(--muted) sm:block" : "font-medium")}>
+          {part}
+          {i < parts.length - 1 && <span className="ml-2 opacity-50">/</span>}
+        </span>
+      ))}
+    </h1>
+  );
+}
+
+export function Topbar({ theme, clients, onMenu, onTheme }: { theme: "light" | "dark"; clients: Client[]; onMenu: () => void; onTheme: () => void }) {
+  const { refresh, busy, updatedAt } = useControl();
+  return (
+    <header className="relative mb-2 flex h-11 shrink-0 items-center gap-1 px-1 md:mb-3">
       <button type="button" onClick={onMenu} aria-label="Abrir menu" className={cn(iconButton, "md:!hidden")}>
         <Menu size={19} strokeWidth={1.6} />
       </button>
-      <h1 className="mr-auto flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
-        <Icon size={17} strokeWidth={1.6} className="hidden shrink-0 text-(--muted) sm:block" />
-        <span className="truncate">{title}</span>
-      </h1>
-      <ClientSearch clients={clients} onPick={onPick} />
-      <button type="button" onClick={onRefresh} disabled={refreshing} aria-label="Actualizar" className={cn(iconButton, "max-[380px]:!hidden")}>
-        <RefreshCw size={17} strokeWidth={1.6} className={refreshing ? "animate-spin" : ""} />
+      <Title clients={clients} />
+      <ClientSearch clients={clients} />
+      {updatedAt && <span className="ml-2 hidden text-[12px] tabular-nums text-(--muted) xl:block">Actualizado às {clock(updatedAt)}</span>}
+      <button type="button" onClick={refresh} disabled={busy} aria-label="Actualizar" title="Actualizar" className={iconButton}>
+        <RefreshCw size={17} strokeWidth={1.6} className={busy ? "animate-spin" : ""} />
       </button>
-      <Notifications clients={clients} onPay={onPay} />
+      <Notifications clients={clients} />
       <button type="button" onClick={onTheme} aria-label={theme === "light" ? "Modo escuro" : "Modo claro"} className={iconButton}>
         {theme === "light" ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}
       </button>
