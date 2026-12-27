@@ -41,6 +41,70 @@ function Stepper({ value, onMinus, onPlus }: { value: number; onMinus: () => voi
   );
 }
 
+/*
+ * Seletor de categorias adaptado de:
+ * From Uiverse.io by _7948 - https://uiverse.io/_7948/kind-lizard-11
+ * MIT License, Copyright (c) _7948 (BogdanMUIY)
+ */
+function Tabs({ items, active, onPick }: { items: { id: number; name: string }[]; active: number; onPick: (id: number) => void }) {
+  return (
+    <nav aria-label="Categorias" className="sticky top-0 z-20 bg-[var(--bg)] py-3">
+      <div className="mx-auto max-w-2xl px-5">
+        <div data-lenis-prevent className="mx-auto flex w-max max-w-full gap-1 overflow-x-auto rounded-full bg-[var(--ink)] p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {items.map((c) => (
+            <button key={c.id} type="button" aria-pressed={active === c.id} onClick={(e) => { onPick(c.id); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }} className={`relative whitespace-nowrap rounded-full px-[18px] py-2.5 text-[14px] transition-[color,transform] duration-300 active:scale-[0.92] ${active === c.id ? "-translate-y-px text-[var(--bg)]" : "text-[color-mix(in_srgb,var(--bg)_62%,var(--ink))]"}`}>
+              {active === c.id && <motion.span layoutId="tab" transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }} className="absolute inset-0 rounded-full bg-[color-mix(in_srgb,var(--bg)_13%,var(--ink))]" />}
+              <span className="relative">{c.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+function Card({ product, quantity, onOpen, onAdd }: { product: Product; quantity?: number; onOpen: () => void; onAdd: () => void }) {
+  return (
+    <li className="relative">
+      <button type="button" onClick={onOpen} className="block w-full text-left transition-transform active:scale-[0.98]">
+        <span className={`relative block aspect-[4/5] overflow-hidden rounded-[22px] ${SURFACE}`}>
+          <Photo src={product.image_url} alt={product.name} sizes="(max-width: 640px) 50vw, 300px" />
+        </span>
+        <span className="mt-2.5 line-clamp-2 block px-1 text-[14px] font-medium leading-snug">{product.name}</span>
+        <span className="block px-1 pt-0.5 text-[14px] font-semibold tabular-nums text-[var(--accent)]">{fmt(product.price)}</span>
+      </button>
+      {/* um toque e já está no pedido */}
+      <span className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5]">
+        <motion.button key={quantity ?? 0} initial={{ scale: quantity ? 0.8 : 1 }} animate={{ scale: 1 }} type="button" onClick={onAdd} aria-label={`Adicionar ${product.name}`} className="pointer-events-auto absolute bottom-2.5 right-2.5 flex h-11 min-w-11 items-center justify-center rounded-full bg-[var(--ink)] px-2 text-[14px] font-semibold text-[var(--bg)] shadow-lg">
+          {quantity ?? <Plus size={19} />}
+        </motion.button>
+      </span>
+    </li>
+  );
+}
+
+/* quem vê, pede: as sugestões vão sempre com fotografia */
+function Pairs({ title, items, onAdd }: { title: string; items: Product[]; onAdd: (p: Product) => void }) {
+  if (!items.length) return null;
+  return (
+    <div className="mt-5">
+      <p className="mb-2.5 text-[14px] font-semibold">{title}</p>
+      <div data-lenis-prevent className="-mx-5 flex gap-3 overflow-x-auto px-5 [scrollbar-width:none]">
+        {items.map((p) => (
+          <button key={p.id} type="button" onClick={() => onAdd(p)} className="w-32 shrink-0 text-left transition-transform active:scale-95">
+            <span className={`relative block aspect-square overflow-hidden rounded-2xl ${SURFACE}`}>
+              <Photo src={p.image_url} alt={p.name} sizes="128px" />
+              <span className="absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)]"><Plus size={15} /></span>
+            </span>
+            <span className="mt-1.5 block truncate text-[12.5px] font-medium">{p.name}</span>
+            <span className={`block text-[12px] tabular-nums ${MUTED}`}>{fmt(p.price)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Sheet({ onClose, label, children }: { onClose: () => void; label: string; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -88,6 +152,8 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
+  const [offers, setOffers] = useState(false);
+  const [editTable, setEditTable] = useState(false);
 
   const products = useMemo(() => restaurant.categories.flatMap((c) => c.products), [restaurant]);
   const stars = useMemo(() => products.filter((p) => p.is_star), [products]);
@@ -115,11 +181,14 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const count = cart.reduce((a, i) => a + i.quantity, 0);
   const total = cart.reduce((a, i) => a + i.price * i.quantity, 0);
 
-  const suggestions = useMemo(() => {
-    const inCart = new Set(cart.map((i) => i.id));
-    const ids = cart.map((i) => i.suggested_pair?.id).filter((id): id is number => !!id && !inCart.has(id));
-    return [...new Set(ids)].map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p).slice(0, 3);
-  }, [cart, products]);
+  const pairsFor = (base: Product[]) => {
+    const taken = new Set([...cart.map((i) => i.id), ...base.map((i) => i.id)]);
+    const own = new Set(restaurant.categories.filter((c) => c.products.some((p) => base.some((b) => b.id === p.id))).map((c) => c.id));
+    const paired = base.map((i) => products.find((p) => p.id === i.suggested_pair?.id));
+    const others = restaurant.categories.filter((c) => !own.has(c.id)).map((c) => c.products.find((p) => p.is_star) ?? c.products.find((p) => p.image_url)).reverse();
+    const list = [...paired, ...others].filter((p): p is Product => !!p && !taken.has(p.id));
+    return [...new Map(list.map((p) => [p.id, p])).values()].slice(0, 4);
+  };
 
   const change = (p: Product, delta: number) =>
     setCart((prev) => {
@@ -176,11 +245,11 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   };
 
   const needle = plain(query.trim());
-  const home = !needle && !category;
   const filled = restaurant.categories.filter((c) => c.products.length);
-  const sections = (needle ? restaurant.categories : category ? [category] : [])
-    .map((c) => ({ ...c, products: needle ? c.products.filter((p) => plain(`${p.name} ${p.description}`).includes(needle)) : c.products }))
-    .filter((c) => c.products.length);
+  const tabs = [...(stars.length ? [{ id: 0, name: "Destaques" }] : []), ...filled.map((c) => ({ id: c.id, name: c.name }))];
+  const active = filled.find((c) => c.id === category?.id)?.id ?? tabs[0]?.id ?? 0;
+  const home = !needle && active === 0 && stars.length > 0;
+  const shown = needle ? products.filter((p) => plain(`${p.name} ${p.description}`).includes(needle)) : active === 0 ? stars : (filled.find((c) => c.id === active)?.products ?? []);
 
   /* um favorito de cada vez, a cada 5 segundos */
   useEffect(() => {
@@ -190,7 +259,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   }, [slide, home, selected, view, stars.length]);
   const star = stars.length ? stars[slide % stars.length] : null;
 
-  const go = (id?: number) => {
+  const go = (id: number) => {
     const next = new URLSearchParams(params.toString());
     if (id) next.set("c", String(id));
     else next.delete("c");
@@ -202,18 +271,13 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   return (
     <div style={colors} className="min-h-dvh bg-[var(--bg)] pb-28 text-[var(--ink)]">
       <header className="mx-auto flex max-w-2xl items-center gap-3 px-5 pb-3 pt-5">
-        {category && (
-          <button type="button" onClick={() => go()} aria-label="Voltar ao menu" className={ROUND}>
-            <ArrowLeft size={18} />
-          </button>
-        )}
-        {!category && branding.logo_url && (
+        {branding.logo_url && (
           <span className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-full ${SURFACE}`}>
             <Image src={mediaUrl(branding.logo_url)} alt="" fill unoptimized sizes="44px" className="object-cover" />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[22px] font-semibold tracking-[-0.03em]">{category ? category.name : restaurant.name}</h1>
+          <h1 className="truncate text-[22px] font-semibold tracking-[-0.03em]">{restaurant.name}</h1>
           {form.table && <p className={`text-[12px] ${MUTED}`}>Mesa {form.table}</p>}
         </div>
         <button type="button" onClick={() => setView("cart")} aria-label={`Abrir pedido: ${count}`} className={`relative ${ROUND}`}>
@@ -223,85 +287,43 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
       </header>
 
       <div className="mx-auto max-w-2xl px-5">
-        <label className={`flex h-12 items-center gap-2 rounded-full border px-4 ${LINE}`}>
+        <label className={`flex h-12 items-center gap-2 rounded-full px-4 ${SURFACE}`}>
           <Search size={16} className="opacity-50" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Procurar no menu" aria-label="Procurar no menu" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="O que te apetece?" aria-label="Procurar no menu" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
         </label>
+      </div>
 
+      {tabs.length > 1 && <Tabs items={tabs} active={needle ? -1 : active} onPick={go} />}
+
+      <motion.div key={needle ? "search" : active} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: EASE }} className="mx-auto max-w-2xl px-5 pt-1">
         {home && star && (
-          <section aria-label="Os favoritos da casa" className="mt-4">
-            <button type="button" onClick={() => open(star)} className="relative block h-64 w-full overflow-hidden rounded-3xl bg-[#1b1b1d] text-left text-white">
+          <section aria-label="Os favoritos da casa" className="mb-6">
+            <button type="button" onClick={() => open(star)} className="relative block aspect-[4/5] max-h-[52svh] w-full overflow-hidden rounded-[28px] bg-[#1b1b1d] text-left text-white">
               <AnimatePresence initial={false}>
                 <motion.span key={star.id} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8, ease: EASE }} className="absolute inset-0">
                   <Photo src={star.image_url} alt={star.name} sizes="600px" />
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-                  <span className="absolute inset-x-5 bottom-4 flex items-end justify-between gap-3">
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                  <span className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-3">
                     <span className="min-w-0">
-                      <span className="block truncate text-xl font-semibold tracking-[-0.02em]">{star.name}</span>
-                      <span className="text-[13px] tabular-nums text-white/75">{fmt(star.price)}</span>
+                      <span className="block truncate text-2xl font-semibold tracking-[-0.03em]">{star.name}</span>
+                      <span className="text-[14px] tabular-nums text-white/80">{fmt(star.price)}</span>
                     </span>
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black"><Plus size={17} /></span>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-black"><Plus size={19} /></span>
                   </span>
                 </motion.span>
               </AnimatePresence>
             </button>
-            {stars.length > 1 && (
-              <div className="mt-2 flex justify-center gap-1">
-                {stars.map((p, i) => (
-                  <button key={p.id} type="button" aria-label={`Ver ${p.name}`} aria-current={p.id === star.id} onClick={() => setSlide(i)} className="flex h-6 items-center px-0.5">
-                    <span className={`h-1.5 rounded-full bg-[var(--ink)] transition-all duration-500 ${p.id === star.id ? "w-6" : "w-1.5 opacity-20"}`} />
-                  </button>
-                ))}
-              </div>
-            )}
           </section>
         )}
 
-        {home && filled.length > 0 && (
-          <nav aria-label="Categorias" className="mt-4 grid grid-cols-2 gap-3">
-            {filled.map((c) => (
-              <button key={c.id} type="button" onClick={() => go(c.id)} className="text-left transition-transform active:scale-[0.98]">
-                <span className={`relative block aspect-[4/3] overflow-hidden rounded-2xl ${SURFACE}`}>
-                  <Photo src={c.products.find((p) => p.image_url)?.image_url} alt="" sizes="300px" />
-                </span>
-                <span className="mt-2 block truncate text-[15px] font-semibold">{c.name}</span>
-              </button>
-            ))}
-          </nav>
-        )}
-      </div>
-
-      <div className="mx-auto max-w-2xl px-5">
-        {sections.length === 0 && (!home || filled.length === 0) && <p className={`py-16 text-center text-sm ${MUTED}`}>{needle ? "Nada encontrado." : "O menu está a ser preparado."}</p>}
-        {sections.map((c) => (
-          <section key={c.id} className="pt-4">
-            {needle && <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{c.name}</h2>}
-            <ul className="mt-1">
-              {c.products.map((p) => {
-                const inCart = cart.find((i) => i.id === p.id)?.quantity;
-                return (
-                  <li key={p.id} className={`border-b last:border-0 ${LINE}`}>
-                    <button type="button" onClick={() => open(p)} className="flex w-full items-center gap-4 py-4 text-left">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold leading-snug">{p.name}</span>
-                        {p.description && <span className={`mt-1 line-clamp-2 block text-[13px] ${MUTED}`}>{p.description}</span>}
-                        <span className="mt-2 block text-[14px] font-semibold tabular-nums text-[var(--accent)]">{fmt(p.price)}</span>
-                      </span>
-                      <span className="relative h-24 w-24 shrink-0">
-                        <span className={`absolute inset-0 overflow-hidden rounded-2xl ${SURFACE}`}><Photo src={p.image_url} alt={p.name} sizes="96px" /></span>
-                        <span className="absolute -bottom-1 -right-1 flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-[var(--bg)] bg-[var(--ink)] px-1 text-xs font-bold text-[var(--bg)]">
-                          {inCart ?? <Plus size={15} />}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
+        {shown.length === 0 && <p className={`py-16 text-center text-sm ${MUTED}`}>{needle ? "Nada encontrado." : "O menu está a ser preparado."}</p>}
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
+          {shown.map((p) => (
+            <Card key={p.id} product={p} quantity={cart.find((i) => i.id === p.id)?.quantity} onOpen={() => open(p)} onAdd={() => change(p, 1)} />
+          ))}
+        </ul>
         <p className={`py-10 text-center text-[11px] ${MUTED}`}>Menu digital por Growy</p>
-      </div>
+      </motion.div>
 
       <AnimatePresence>
         {count > 0 && view === "menu" && (
@@ -317,7 +339,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
       <AnimatePresence>
         {selected && (
           <Sheet label={selected.name} onClose={() => setSelected(null)}>
-            {selected.image_url && <div className="relative h-[34svh]"><Photo src={selected.image_url} alt={selected.name} sizes="600px" /></div>}
+            {selected.image_url && <div className="relative h-[44svh]"><Photo src={selected.image_url} alt={selected.name} sizes="600px" /></div>}
             <div className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <h2 className="text-2xl font-semibold leading-tight tracking-[-0.03em]">{selected.name}</h2>
@@ -326,7 +348,8 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
               {selected.description && <p className={`mt-2 text-[15px] ${MUTED}`}>{selected.description}</p>}
               <p className="mt-3 text-xl font-semibold tabular-nums text-[var(--accent)]">{fmt(selected.price)}</p>
               <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Observação (ex.: sem cebola)" aria-label="Observação" className={`${FIELD} mt-5`} />
-              <div className="mt-4 flex items-center gap-3">
+              <Pairs title="Vai bem com" items={pairsFor([selected])} onAdd={(p) => change(p, 1)} />
+              <div className="mt-5 flex items-center gap-3">
                 <Stepper value={qty} onMinus={() => setQty((q) => Math.max(1, q - 1))} onPlus={() => setQty((q) => Math.min(50, q + 1))} />
                 <button type="button" onClick={addSelected} className={PRIMARY}>
                   <span>Adicionar</span>
@@ -350,6 +373,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
               <ul className="mt-2">
                 {cart.map((item) => (
                   <li key={item.id} className={`flex items-center gap-3 border-b py-3 ${LINE}`}>
+                    <span className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl ${SURFACE}`}><Photo src={item.image_url} alt="" sizes="64px" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{item.name}</span>
                       {notes[item.id] && <span className={`block truncate text-[12px] ${MUTED}`}>{notes[item.id]}</span>}
@@ -360,24 +384,25 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
                 ))}
               </ul>
 
-              {suggestions.length > 0 && (
-                <div className="mt-5">
-                  <p className="mb-2 text-sm font-semibold">Costuma pedir com</p>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestions.map((p) => (
-                      <button key={p.id} type="button" onClick={() => change(p, 1)} className={`flex h-10 items-center gap-2 rounded-full border px-4 text-[13px] ${LINE}`}>
-                        <Plus size={14} /> {p.name} <span className={MUTED}>{fmt(p.price)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {cart.length > 0 && <Pairs title="Para acompanhar" items={pairsFor(cart)} onAdd={(p) => change(p, 1)} />}
 
-              <div className="mt-6 space-y-2.5">
-                <input required value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value.replace(/[^0-9A-Za-z\- ]/g, "") })} maxLength={10} placeholder="Número da mesa" aria-label="Número da mesa" className={FIELD} />
-                <p className="pt-3 text-[15px] font-semibold">Queres um café na próxima visita? É nosso.</p>
-                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" maxLength={80} placeholder="Nome (opcional)" aria-label="Nome" className={FIELD} />
-                <input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} type="tel" autoComplete="tel" maxLength={18} placeholder="WhatsApp (opcional)" aria-label="WhatsApp" className={FIELD} />
+              <div className="mt-5 space-y-2.5">
+                {params.get("table") && form.table && !editTable ? (
+                  <div className={`flex h-[52px] items-center justify-between rounded-2xl px-4 text-[14px] ${SURFACE}`}>
+                    <span className="font-semibold">Mesa {form.table}</span>
+                    <button type="button" onClick={() => setEditTable(true)} className={`h-10 px-2 text-[13px] ${MUTED}`}>Mudar</button>
+                  </div>
+                ) : (
+                  <input required value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value.replace(/[^0-9A-Za-z\- ]/g, "") })} maxLength={10} placeholder="Número da mesa" aria-label="Número da mesa" className={FIELD} />
+                )}
+                {!offers ? (
+                  <button type="button" onClick={() => setOffers(true)} className={`h-10 w-full text-[13px] underline-offset-4 hover:underline ${MUTED}`}>Receber ofertas no WhatsApp (opcional)</button>
+                ) : (
+                  <>
+                    <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" maxLength={80} placeholder="Nome" aria-label="Nome" className={FIELD} />
+                    <input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} type="tel" autoComplete="tel" maxLength={18} placeholder="WhatsApp" aria-label="WhatsApp" className={FIELD} />
+                  </>
+                )}
                 {form.whatsapp && (
                   <label className={`flex items-start gap-3 px-1 py-2 text-[13px] ${MUTED}`}>
                     <input type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--ink)]" />
@@ -388,7 +413,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
 
               <p role="alert" className="min-h-6 py-2 text-center text-sm font-medium">{error}</p>
               <button disabled={busy || cart.length === 0} className={PRIMARY}>
-                <span>{busy ? "A enviar..." : "Confirmar pedido"}</span>
+                <span>{busy ? "A enviar..." : "Enviar para a cozinha"}</span>
                 <span className="tabular-nums">{fmt(total)}</span>
               </button>
             </form>

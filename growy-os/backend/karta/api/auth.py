@@ -1,22 +1,22 @@
+import hashlib
+
 from django.contrib.auth import authenticate, get_user_model, login, logout
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.core.cache import cache
 from django.middleware.csrf import get_token
-from django.utils import timezone
-from django.utils.text import slugify
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.throttling import AnonRateThrottle
 
-from .. import services
-from ..models import ActivationCode, Membership, Restaurant
+from .. import onboarding, services
+from ..models import Membership
 from ..schemas import LoginIn, RedeemIn, RegisterIn
 
 router = Router()
 
 RESERVED = {"demo", "admin", "root", "growy", "staff", "support"}
+MAX_FAILURES = 10
+LOCK_SECONDS = 15 * 60
 
 
 def session_payload(request, user):
@@ -47,9 +47,17 @@ def csrf(request):
 
 @router.post("/login", throttle=[AnonRateThrottle("10/m")])
 def sign_in(request, payload: LoginIn):
-    user = authenticate(request, username=payload.username.strip(), password=payload.password)
+    username = payload.username.strip()
+    # trava tentativas repetidas contra a mesma conta
+    key = "login:" + hashlib.sha256(f"{username.lower()}|{request.META.get('REMOTE_ADDR', '')}".encode()).hexdigest()
+    failures = cache.get(key, 0)
+    if failures >= MAX_FAILURES:
+        raise HttpError(429, "Muitas tentativas. Espera 15 minutos.")
+    user = authenticate(request, username=username, password=payload.password)
     if user is None:
+        cache.set(key, failures + 1, LOCK_SECONDS)
         raise HttpError(401, "Utilizador ou palavra-passe errados.")
+    cache.delete(key)
 
     if not user.is_staff:
         has_access = False
@@ -66,66 +74,22 @@ def sign_in(request, payload: LoginIn):
 
 @router.post("/register", throttle=[AnonRateThrottle("5/m")])
 def register(request, payload: RegisterIn):
-    User = get_user_model()
-    username = payload.username.strip()
-    if len(username) < 3 or " " in username:
-        raise HttpError(400, "Utilizador inválido.")
-    if username.lower() in RESERVED:
+    name = payload.restaurant.strip()
+    whatsapp = "".join(c for c in payload.whatsapp if c.isdigit() or c == "+")
+    if not 2 <= len(name) <= 120:
+        raise HttpError(400, "Escreve o nome do restaurante.")
+    if not 9 <= len(whatsapp) <= 16:
+        raise HttpError(400, "Confirma o número de WhatsApp.")
+    if payload.username.strip().lower() in RESERVED:
         raise HttpError(400, "Utilizador reservado.")
-    if User.objects.filter(username=username).exists():
-        raise HttpError(400, "Utilizador já existe.")
-    try:
-        validate_password(payload.password)
-    except ValidationError as e:
-        raise HttpError(400, " ".join(e.messages))
-
-    base_slug = slugify(payload.restaurant.strip())[:40] or "restaurante"
-    slug = base_slug
-    i = 1
-    while Restaurant.objects.filter(slug=slug).exists():
-        i += 1
-        slug = f"{base_slug}-{i}"
-
-    with transaction.atomic():
-        user = User.objects.create_user(username=username, password=payload.password)
-        restaurant = Restaurant.objects.create(
-            name=payload.restaurant.strip(),
-            slug=slug,
-            whatsapp=payload.whatsapp.strip(),
-            owner_user=user,
-            access_status="pending",
-            is_active=False,
-        )
-        Membership.objects.create(user=user, restaurant=restaurant, role=Membership.Role.OWNER)
-
-    return {"success": True, "pending": True, "slug": slug}
+    user = onboarding.register(name, whatsapp, payload.username, payload.password)
+    return {"success": True, "pending": True, "slug": user.owned_restaurants.get().slug}
 
 
 @router.post("/redeem", throttle=[AnonRateThrottle("10/m")])
 def redeem(request, payload: RedeemIn):
-    code = ActivationCode.objects.filter(code=payload.code.strip(), used_at__isnull=True).select_related("restaurant").first()
-    if not code or code.expires_at < timezone.now():
-        raise HttpError(400, "Código inválido ou expirado.")
-
-    User = get_user_model()
-    username = payload.username.strip()
-    try:
-        validate_password(payload.password)
-    except ValidationError as e:
-        raise HttpError(400, " ".join(e.messages))
-
-    with transaction.atomic():
-        user, created = User.objects.get_or_create(username=username)
-        if not created and user.has_usable_password():
-            raise HttpError(400, "Utilizador já existe. Escolhe outro.")
-        user.set_password(payload.password)
-        user.save()
-        Membership.objects.get_or_create(user=user, restaurant=code.restaurant, defaults={"role": code.role})
-        code.used_at = timezone.now()
-        code.save()
-        if not code.restaurant.is_active:
-            services.activate_contract(code.restaurant, actor=None)
-
+    # o link não activa contratos: isso é só no Growy Control, depois do pagamento
+    user = onboarding.redeem(payload.code.strip(), payload.username, payload.password)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return session_payload(request, user)
 
@@ -134,7 +98,11 @@ def redeem(request, payload: RedeemIn):
 def demo(request):
     User = get_user_model()
     user = User.objects.filter(username="demo", is_staff=False).first()
-    if not user or not user.memberships.filter(restaurant__is_demo=True).exists():
+    if (
+        not user
+        or not user.memberships.filter(restaurant__is_demo=True).exists()
+        or user.memberships.exclude(restaurant__is_demo=True).exists()
+    ):
         raise HttpError(404, "Demo indisponível.")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return session_payload(request, user)

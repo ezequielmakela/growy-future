@@ -70,7 +70,7 @@ export function Confirm({ title, children, action, onConfirm, onCancel }: { titl
         <h2 className="text-[17px] font-semibold">{title}</h2>
         <p className="mt-2 text-[13px] text-(--muted)">{children}</p>
         <div className="mt-6 grid grid-cols-2 gap-2">
-          <button type="button" autoFocus onClick={onCancel} className={secondary}>Cancelar</button>
+          <button type="button" autoFocus onClick={onCancel} className={secondary}>Voltar</button>
           <button type="button" onClick={onConfirm} className={primary}>{action}</button>
         </div>
       </div>

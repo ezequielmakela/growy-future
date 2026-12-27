@@ -157,17 +157,22 @@ def redeem(code: str, username: str, password: str):
     username = username.strip()
     user = User.objects.filter(username__iexact=username).first()
     if user:
+        # um link só muda a palavra-passe de quem já tem este papel neste restaurante
+        mine = Membership.objects.filter(user=user, restaurant=invite.restaurant, role=invite.role).exists()
+        unused = not user.has_usable_password() and not Membership.objects.filter(user=user).exclude(restaurant=invite.restaurant).exists()
+        if user.is_staff or user.is_superuser or not (mine or unused):
+            raise HttpError(400, "Esse utilizador já existe. Escolhe outro.")
         _set_password(user, password)
     else:
         user = _new_user(username, password)
     Membership.objects.get_or_create(
         user=user,
         restaurant=invite.restaurant,
-        defaults={"role": Membership.Role.OWNER},
+        defaults={"role": invite.role},
     )
     invite.used_at = timezone.now()
     invite.save(update_fields=["used_at"])
-    if invite.restaurant.owner_user_id is None:
+    if invite.role == Membership.Role.OWNER and invite.restaurant.owner_user_id is None:
         invite.restaurant.owner_user = user
         invite.restaurant.save(update_fields=["owner_user"])
     return user

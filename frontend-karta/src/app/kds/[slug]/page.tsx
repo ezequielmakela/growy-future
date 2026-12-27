@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { LayoutDashboard, LogOut, Moon, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
+import { LayoutDashboard, LogOut, Maximize, Moon, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
 import type { Order } from "@/types";
 import { Logo } from "@/app/control/_control/Logo";
 import { Badge, iconButton, primary, secondary } from "@/app/control/_control/ui";
@@ -46,11 +46,44 @@ export default function KDSPage() {
   const [refunding, setRefunding] = useState<Order | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<number[]>([]);
+  const [cancelling, setCancelling] = useState<Order | null>(null);
+  const [blocked, setBlocked] = useState("");
 
   const known = useRef<Set<number> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const ready = gate.status === "ok";
-  const canRefund = ready && gate.access.role !== "kitchen";
+  /* só esconde botões: quem manda é o servidor */
+  const manages = ready && gate.access.role !== "kitchen";
+  const columns = COLUMNS.filter((c) => manages || c.key !== "paid");
+
+  /* o ecrã da cozinha não pode adormecer */
+  useEffect(() => {
+    if (!ready || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let active = true;
+    const keep = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (active) lock = next;
+        else void next.release();
+      } catch {
+        /* bateria fraca ou browser sem permissão */
+      }
+    };
+    void keep();
+    document.addEventListener("visibilitychange", keep);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", keep);
+      void lock?.release();
+    };
+  }, [ready]);
+
+  const fullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => setNotice("Este aparelho não deixa abrir em ecrã inteiro."));
+  };
 
   const chime = useCallback(() => {
     const ctx = audio.current;
@@ -83,7 +116,14 @@ export default function KDSPage() {
   const load = useCallback(async () => {
     try {
       const res = await authFetch(`${API}/api/kds/${slug}/orders`, { cache: "no-store" });
+      if (res.status === 403) {
+        const body = await res.json().catch(() => ({}));
+        setOrders([]);
+        setBlocked(typeof body.detail === "string" ? body.detail : "Sem acesso.");
+        return;
+      }
       if (!res.ok) return setOnline(false);
+      setBlocked("");
       const data: Order[] = await res.json();
       if (known.current && data.some((o) => !known.current!.has(o.id))) chime();
       known.current = new Set(data.map((o) => o.id));
@@ -136,13 +176,24 @@ export default function KDSPage() {
 
   const byColumn = (key: Column) => orders.filter((o) => columnOf(o) === key);
 
+  /* quanto falta fazer de cada prato, somando todas as mesas */
+  const totals = new Map<string, number>();
+  for (const o of orders) {
+    const key = columnOf(o);
+    if (key === "received" || key === "preparing") for (const it of o.items) totals.set(it.product_name, (totals.get(it.product_name) ?? 0) + it.quantity);
+  }
+  const toMake = [...totals].sort((a, b) => b[1] - a[1]);
+
   const action = (o: Order, key: Column) => {
     const disabled = busy.includes(o.id);
     const big = "w-full !h-12";
     if (key === "received") return <button type="button" disabled={disabled} onClick={() => patch(o, "status", { status: "preparing" })} className={`${primary} ${big}`}>Iniciar preparação</button>;
     if (key === "preparing") return <button type="button" disabled={disabled} onClick={() => patch(o, "status", { status: "delivered" })} className={`${primary} ${big}`}>Está pronto</button>;
-    if (key === "delivered") return <button type="button" disabled={disabled} onClick={() => patch(o, "payment", { payment_status: "paid" })} className={`${secondary} ${big}`}>Marcar como pago</button>;
-    if (!canRefund) return null;
+    if (key === "delivered") {
+      if (!manages) return <p className="py-1 text-center text-[12px] text-(--muted)">Pronto para levar à mesa</p>;
+      return <button type="button" disabled={disabled} onClick={() => patch(o, "payment", { payment_status: "paid" })} className={`${secondary} ${big}`}>Marcar como pago</button>;
+    }
+    if (!manages) return null;
     return (
       <button type="button" disabled={disabled} onClick={() => setRefunding(o)} className="flex h-9 w-full items-center justify-center gap-2 text-[12px] text-(--muted) hover:text-(--ink)">
         <RotateCcw size={13} /> Reembolsar
@@ -162,24 +213,38 @@ export default function KDSPage() {
           </p>
         </div>
         <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? "Desligar o som" : "Ligar o som"} className={iconButton}>{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
+        <button type="button" onClick={fullscreen} aria-label="Ecrã inteiro" className={`${iconButton} max-md:!hidden`}><Maximize size={18} /></button>
         <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
         {gate.access.role !== "kitchen" && <Link href={`/admin/${slug}`} aria-label="Gerência" className={iconButton}><LayoutDashboard size={18} /></Link>}
         <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} aria-label="Terminar sessão" className={iconButton}><LogOut size={18} /></button>
       </header>
 
-      <div className="grid shrink-0 grid-cols-4 gap-1 rounded-full border border-(--line) bg-(--shell) p-1 md:hidden">
-        {COLUMNS.map((c) => (
+      {toMake.length > 0 && (
+        <div aria-label="Por preparar" className="gc-scroll flex shrink-0 items-center gap-2 overflow-x-auto px-1">
+          <span className="shrink-0 px-1 text-[11px] font-medium uppercase tracking-[0.12em] text-(--muted)">Por preparar</span>
+          {toMake.map(([name, quantity]) => (
+            <span key={name} className="shrink-0 rounded-full border border-(--line) bg-(--shell) px-3.5 py-1.5 text-[13px]">
+              <b className="mr-1.5 font-semibold tabular-nums">{quantity}×</b>{name}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className={`grid shrink-0 ${manages ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-full border border-(--line) bg-(--shell) p-1 md:hidden`}>
+        {columns.map((c) => (
           <button key={c.key} type="button" onClick={() => setColumn(c.key)} aria-pressed={column === c.key} className={`h-9 rounded-full text-[11.5px] font-medium ${column === c.key ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
             {c.short} {byColumn(c.key).length}
           </button>
         ))}
       </div>
 
-      {loading ? (
+      {blocked ? (
+        <p role="alert" className="flex flex-1 items-center justify-center px-6 text-center text-[15px] font-medium">{blocked}</p>
+      ) : loading ? (
         <div className="flex flex-1 items-center justify-center"><NewtonsCradle color="var(--ink)" label="A carregar pedidos" /></div>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-4">
-          {COLUMNS.map((c) => {
+        <div className={`grid min-h-0 flex-1 gap-3 ${manages ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
+          {columns.map((c) => {
             const list = byColumn(c.key);
             return (
               <section key={c.key} aria-label={c.label} className={`min-h-0 flex-col rounded-[20px] border border-(--line) bg-(--shell) md:flex ${column === c.key ? "flex" : "hidden"}`}>
@@ -200,8 +265,13 @@ export default function KDSPage() {
                               <h3 className="text-[26px] font-semibold leading-none tracking-[-0.03em]">Mesa {o.table_number}</h3>
                               <p className="mt-1.5 text-[12px] text-(--muted)">{o.order_code} · <span className={late ? "font-semibold text-(--ink)" : ""}>{minutes < 1 ? "agora" : `há ${minutes} min`}</span></p>
                             </div>
-                            <Badge status={o.payment_status === "paid" ? "Pago" : "Por pagar"} />
+                            {manages && <Badge status={o.payment_status === "paid" ? "Pago" : "Por pagar"} />}
                           </div>
+                          {(c.key === "received" || c.key === "preparing") && (
+                            <div aria-hidden className="mt-3 h-[3px] overflow-hidden rounded-full bg-(--soft)">
+                              <div className={`h-full rounded-full transition-[width] duration-1000 ${late ? "animate-pulse bg-(--ink)" : "bg-(--muted)"}`} style={{ width: `${Math.min(100, Math.max(4, (minutes / LATE_MINUTES) * 100))}%` }} />
+                            </div>
+                          )}
                           <ul className="my-4 divide-y divide-(--line) border-y border-(--line)">
                             {o.items.map((it) => (
                               <li key={it.id} className="flex gap-3 py-2.5 text-[15px]">
@@ -213,8 +283,11 @@ export default function KDSPage() {
                               </li>
                             ))}
                           </ul>
-                          <p className="mb-3 text-right text-[13px] font-semibold tabular-nums text-(--muted)">{money(o.total_amount)}</p>
+                          {manages && <p className="mb-3 text-right text-[13px] font-semibold tabular-nums text-(--muted)">{money(o.total_amount)}</p>}
                           {action(o, c.key)}
+                          {manages && o.payment_status === "pending" && (c.key === "received" || c.key === "preparing") && (
+                            <button type="button" disabled={busy.includes(o.id)} onClick={() => setCancelling(o)} className="mt-1 flex h-9 w-full items-center justify-center text-[12px] text-(--muted) hover:text-(--ink)">Cancelar pedido</button>
+                          )}
                         </motion.article>
                       );
                     })}
@@ -229,6 +302,11 @@ export default function KDSPage() {
       {refunding && (
         <Confirm title={`Reembolsar a mesa ${refunding.table_number}?`} action="Reembolsar" onCancel={() => setRefunding(null)} onConfirm={() => { const o = refunding; setRefunding(null); void patch(o, "refund"); }}>
           O pedido de {money(refunding.total_amount)} sai do faturamento.
+        </Confirm>
+      )}
+      {cancelling && (
+        <Confirm title={`Cancelar o pedido da mesa ${cancelling.table_number}?`} action="Cancelar pedido" onCancel={() => setCancelling(null)} onConfirm={() => { const o = cancelling; setCancelling(null); void patch(o, "status", { status: "cancelled" }); }}>
+          O pedido sai da cozinha e não conta no faturamento.
         </Confirm>
       )}
       <Toast message={notice} onClose={() => setNotice("")} />

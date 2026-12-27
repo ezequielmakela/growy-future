@@ -14,7 +14,7 @@ import { setCsrf } from "@/lib/session";
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "244900000000";
 
 const SLIDES: Slide[] = [
-  { lead: "O cliente pede em", strong: "três toques.", note: "Sem app, directo à cozinha.", art: "qr" },
+  { lead: "O cliente pede em", strong: "três toques.", note: "Sem app. Directo à cozinha.", art: "qr" },
   { lead: "A cozinha recebe", strong: "em tempo real.", note: "Recebido, em preparo, pronto, pago.", art: "dish" },
   { lead: "Vês o dinheiro", strong: "num só ecrã.", note: "Faturamento, pratos e margem.", art: "cash" },
 ];
@@ -30,6 +30,7 @@ interface Session {
   restaurants: Access[];
   name?: string;
   username?: string;
+  is_ops?: boolean;
 }
 
 export default function EntrarPage() {
@@ -44,8 +45,13 @@ export default function EntrarPage() {
   const [copied, setCopied] = useState("");
   useSessionGuard();
 
-  const enter = (data: Session) => {
+  const enter = (data: Session, signing = false) => {
     setCsrf(data.csrf);
+    /* a equipa interna não faz parte desta porta: aqui só entram restaurantes */
+    if (data.is_ops && !data.restaurants?.length) {
+      if (signing) setError("Esta conta não entra por aqui.");
+      return;
+    }
     setSession({ ...data, restaurants: data.restaurants ?? [] });
     setForm({ username: "", password: "" });
     setPending(false);
@@ -81,7 +87,7 @@ export default function EntrarPage() {
         if (msg.toLowerCase().includes("pendente")) return setPending(true);
         return setError(msg);
       }
-      enter(data);
+      enter(data, true);
     } catch {
       setError("Sem ligação ao servidor.");
     } finally {

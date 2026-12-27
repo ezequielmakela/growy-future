@@ -104,7 +104,7 @@ function ClientSearch({ clients }: { clients: Client[] }) {
             onKeyDown={keys}
             className="min-w-0 flex-1 bg-transparent text-[16px] text-(--ink) outline-none placeholder:text-(--muted) md:text-[13px] [&::-webkit-search-cancel-button]:hidden"
           />
-          <kbd className="hidden font-sans text-[11px] lg:block">Ctrl + K</kbd>
+          <kbd className="hidden font-sans text-[11px] lg:block">Ctrl K</kbd>
         </label>
         <button type="button" aria-label="Fechar pesquisa" onClick={close} className={cn(iconButton, "md:!hidden")}>
           <X size={18} />

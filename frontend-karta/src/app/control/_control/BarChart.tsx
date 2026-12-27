@@ -22,7 +22,8 @@ function accumulate(points: Point[]) {
   });
 }
 
-export function BarChart({ points, monthly, cumulative }: { points: Point[]; monthly: boolean; cumulative?: boolean }) {
+export function BarChart({ points, monthly, cumulative, hidden }: { points: Point[]; monthly: boolean; cumulative?: boolean; hidden?: boolean }) {
+  const value = (v: number) => (hidden ? "••••" : kz(v));
   const [hover, setHover] = useState<number | null>(null);
   const data = cumulative ? accumulate(points) : points;
   const top = ceiling(Math.max(0, ...data.flatMap((p) => [p.value, p.previous ?? 0])));
@@ -34,7 +35,7 @@ export function BarChart({ points, monthly, cumulative }: { points: Point[]; mon
   return (
     <div className="mt-5 flex gap-2 text-[11px] text-(--muted)">
       <div aria-hidden className="flex h-56 w-9 shrink-0 flex-col justify-between text-right tabular-nums">
-        {[top, top / 2, 0].map((v, i) => <span key={i} className={cn("leading-none", i === 0 && "-translate-y-1", i === 2 && "translate-y-1")}>{compact(v)}</span>)}
+        {[top, top / 2, 0].map((v, i) => <span key={i} className={cn("leading-none", i === 0 && "-translate-y-1", i === 2 && "translate-y-1")}>{hidden ? "••" : compact(v)}</span>)}
       </div>
 
       <div className="min-w-0 flex-1">
@@ -46,7 +47,7 @@ export function BarChart({ points, monthly, cumulative }: { points: Point[]; mon
               <button
                 key={p.date}
                 type="button"
-                aria-label={`${monthly ? monthYear(p.date) : longDay(p.date)}: ${kz(p.value)}`}
+                aria-label={`${monthly ? monthYear(p.date) : longDay(p.date)}: ${value(p.value)}`}
                 onPointerEnter={() => setHover(i)}
                 onFocus={() => setHover(i)}
                 onBlur={() => setHover(null)}
@@ -65,14 +66,14 @@ export function BarChart({ points, monthly, cumulative }: { points: Point[]; mon
           {active && hover !== null && (
             <div role="status" className="pointer-events-none absolute top-0 z-10 w-44 rounded-xl border border-(--line) bg-(--card) px-3 py-2.5 text-(--ink) shadow-(--shadow-up)" style={{ left: `clamp(0px, calc(${((hover + 0.5) / data.length) * 100}% - 88px), calc(100% - 176px))` }}>
               <p className="text-[12px] text-(--muted) first-letter:uppercase">{monthly ? monthYear(active.date) : longDay(active.date)}</p>
-              <p className="mt-0.5 text-[15px] font-semibold tabular-nums">{kz(active.value)}</p>
+              <p className="mt-0.5 text-[15px] font-semibold tabular-nums">{value(active.value)}</p>
               {!cumulative && active.count > 0 && (
                 <p className="truncate text-[12px] text-(--muted)">
                   {num(active.count)} {active.count === 1 ? "pagamento" : "pagamentos"}
                   {active.names.length > 0 && `: ${active.names.join(", ")}`}
                 </p>
               )}
-              {active.previous !== null && <p className="mt-1 text-[12px] tabular-nums text-(--muted)">Antes: {kz(active.previous)}</p>}
+              {active.previous !== null && <p className="mt-1 text-[12px] tabular-nums text-(--muted)">Antes: {value(active.previous)}</p>}
             </div>
           )}
         </div>

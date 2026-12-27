@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { Info, MessageCircle, Plus } from "lucide-react";
+import { Eye, EyeOff, Info, MessageCircle, Plus } from "lucide-react";
 import { CountUp } from "@/components/growy/CountUp";
 import { cn } from "@/lib/utils";
 import { BarChart } from "./_control/BarChart";
@@ -15,7 +15,7 @@ import type { Client, Metrics, Period } from "./_control/types";
 const LEGEND: Record<Period, [string, string]> = { today: ["Dia", "Dia anterior"], month: ["Este mês", "Mês anterior"], "30d": ["Estes 30 dias", "30 dias antes"], year: ["Este ano", "Ano anterior"], all: ["", ""] };
 const BEFORE: Record<Period, string> = { today: "vs. ontem", month: "vs. mês anterior", "30d": "vs. 30 dias antes", year: "vs. ano anterior", all: "" };
 
-function Headline({ label, value, change, note, hint, stamp }: { label: string; value: number; change?: number | null; note?: string; hint?: string; stamp: number }) {
+function Headline({ label, value, change, note, hint, stamp, hidden }: { hidden: boolean; label: string; value: number; change?: number | null; note?: string; hint?: string; stamp: number }) {
   return (
     <div className="min-w-0">
       <p className="flex items-center gap-1.5 text-[13px] text-(--muted)">
@@ -27,7 +27,7 @@ function Headline({ label, value, change, note, hint, stamp }: { label: string; 
         )}
       </p>
       <p className="mt-2 flex items-baseline gap-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[48px]">
-        <CountUp key={stamp} value={value} />
+        {hidden ? <span aria-label="Valor escondido" className="tracking-[0.08em] text-(--muted)">••••</span> : <CountUp key={stamp} value={value} />}
         <span className="text-[16px] font-medium tracking-normal text-(--muted)">Kz</span>
       </p>
       <p className="mt-2 flex h-4 items-center gap-1.5 text-[12px] text-(--muted)">
@@ -43,6 +43,18 @@ export default function HomePage() {
   const metrics = useData<Metrics>(`metrics?period=${period}`);
   const clients = useData<Client[]>("clients");
   const [mode, setMode] = useState<"day" | "total">("day");
+  const [hidden, setHidden] = useState(false);
+  useLayoutEffect(() => {
+    try {
+      setHidden(localStorage.getItem("growy:hide-money") === "1");
+    } catch {}
+  }, []);
+  const toggleMoney = () => {
+    setHidden(!hidden);
+    try {
+      localStorage.setItem("growy:hide-money", hidden ? "0" : "1");
+    } catch {}
+  };
   const data = metrics.data;
   const stamp = metrics.stamp;
   const todo = ["grace", "expired", "pending", "expiring"].flatMap((s) => (clients.data ?? []).filter((c) => c.contract_status === s));
@@ -58,6 +70,9 @@ export default function HomePage() {
     <>
       <div className="mb-8 flex items-center justify-between gap-3">
         <PeriodSwitch value={period} onChange={setPeriod} />
+        <button type="button" onClick={toggleMoney} aria-pressed={hidden} aria-label={hidden ? "Mostrar valores" : "Esconder valores"} title={hidden ? "Mostrar valores" : "Esconder valores"} className={cn(iconButton, "ml-auto shrink-0")}>
+          {hidden ? <EyeOff size={17} strokeWidth={1.6} /> : <Eye size={17} strokeWidth={1.6} />}
+        </button>
         <Link href="/control/pagamentos/novo" className={cn(primary, "shrink-0")}>
           <Plus size={16} /> <span className="hidden sm:inline">Registar pagamento</span>
           <span className="sm:hidden">Registar</span>
@@ -71,8 +86,8 @@ export default function HomePage() {
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", metrics.loading && "opacity-60")}>
           <div className="grid gap-8 px-1 pb-4 sm:grid-cols-2">
-            <Headline stamp={stamp} label="Receita" value={data.revenue.value} change={data.revenue.change} note={BEFORE[data.period]} />
-            <Headline stamp={stamp} label="MRR" value={data.mrr} hint="Receita por mês dos clientes com acesso: o último pagamento de cada um, dividido pelos meses que cobre." />
+            <Headline hidden={hidden} stamp={stamp} label="Receita" value={data.revenue.value} change={data.revenue.change} note={BEFORE[data.period]} />
+            <Headline hidden={hidden} stamp={stamp} label="MRR" value={data.mrr} hint="Receita por mês dos clientes com acesso: o último pagamento de cada um, dividido pelos meses que cobre." />
           </div>
 
           <Card className="grid max-sm:divide-y sm:grid-cols-4 sm:divide-x divide-(--line)">
@@ -103,7 +118,7 @@ export default function HomePage() {
                 ))}
               </div>
             )}
-            <BarChart key={`${data.period}-${mode}-${stamp}`} points={data.series} monthly={data.granularity === "month"} cumulative={mode === "total"} />
+            <BarChart key={`${data.period}-${mode}-${stamp}`} points={data.series} monthly={data.granularity === "month"} cumulative={mode === "total"} hidden={hidden} />
           </Card>
 
           <Card className="overflow-hidden">
