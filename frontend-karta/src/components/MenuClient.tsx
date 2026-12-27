@@ -64,7 +64,7 @@ function Sheet({ onClose, label, children }: { onClose: () => void; label: strin
 
 export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const params = useSearchParams();
-  const branding = restaurant.branding ?? {};
+  const branding = (restaurant.branding ?? {}) as NonNullable<Restaurant["branding"]> & { logo_url?: string };
   const colors = {
     fontFamily: "var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif",
     "--bg": hex(branding.background_color, "#f3f1eb"),

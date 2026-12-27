@@ -104,7 +104,7 @@ export default function AdminPage() {
     api<Restaurant>(`${slug}/restaurant`)
       .then((r) => {
         setRestaurant(r);
-        const b = r.branding ?? {};
+        const b = (r.branding ?? {}) as NonNullable<Restaurant["branding"]> & { logo_url?: string };
         setBrand({ primary: b.primary_color || "#1b1b1d", background: b.background_color || "#f3f1eb", text: b.text_color || "#1b1b1d", logo: b.logo_url || "" });
       })
       .catch((e: Error) => setNotice(e.message));
