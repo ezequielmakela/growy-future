@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type 
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Minus, Plus, Search, ShoppingBag, Utensils, X } from "lucide-react";
+import { ArrowLeft, Check, Minus, Plus, Search, ShoppingBag, Utensils, X } from "lucide-react";
 import type { CartItem, Product, Restaurant } from "@/types";
 import { API, mediaUrl } from "@/lib/api";
 
@@ -80,7 +80,9 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const [selected, setSelected] = useState<Product | null>(null);
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState("");
-  const [category, setCategory] = useState<number | "all">("all");
+  /* a categoria vive no endereço: o botão voltar do telemóvel funciona */
+  const category = restaurant.categories.find((c) => c.id === Number(params.get("c")));
+  const [slide, setSlide] = useState(0);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({ table: (params.get("table") || "").replace(/[^0-9A-Za-z\- ]/g, "").slice(0, 10), name: "", whatsapp: "", consent: false });
   const [error, setError] = useState("");
@@ -174,21 +176,44 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   };
 
   const needle = plain(query.trim());
-  const sections = restaurant.categories
-    .filter((c) => needle || category === "all" || c.id === category)
+  const home = !needle && !category;
+  const filled = restaurant.categories.filter((c) => c.products.length);
+  const sections = (needle ? restaurant.categories : category ? [category] : [])
     .map((c) => ({ ...c, products: needle ? c.products.filter((p) => plain(`${p.name} ${p.description}`).includes(needle)) : c.products }))
     .filter((c) => c.products.length);
+
+  /* um favorito de cada vez, a cada 5 segundos */
+  useEffect(() => {
+    if (!home || selected || view !== "menu" || stars.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setSlide((i) => i + 1), 5000);
+    return () => clearTimeout(t);
+  }, [slide, home, selected, view, stars.length]);
+  const star = stars.length ? stars[slide % stars.length] : null;
+
+  const go = (id?: number) => {
+    const next = new URLSearchParams(params.toString());
+    if (id) next.set("c", String(id));
+    else next.delete("c");
+    setQuery("");
+    window.history.pushState(null, "", next.size ? `?${next}` : window.location.pathname);
+    window.scrollTo(0, 0);
+  };
 
   return (
     <div style={colors} className="min-h-dvh bg-[var(--bg)] pb-28 text-[var(--ink)]">
       <header className="mx-auto flex max-w-2xl items-center gap-3 px-5 pb-3 pt-5">
-        {branding.logo_url && (
+        {category && (
+          <button type="button" onClick={() => go()} aria-label="Voltar ao menu" className={ROUND}>
+            <ArrowLeft size={18} />
+          </button>
+        )}
+        {!category && branding.logo_url && (
           <span className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-full ${SURFACE}`}>
             <Image src={mediaUrl(branding.logo_url)} alt="" fill unoptimized sizes="44px" className="object-cover" />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[22px] font-semibold tracking-[-0.03em]">{restaurant.name}</h1>
+          <h1 className="truncate text-[22px] font-semibold tracking-[-0.03em]">{category ? category.name : restaurant.name}</h1>
           {form.table && <p className={`text-[12px] ${MUTED}`}>Mesa {form.table}</p>}
         </div>
         <button type="button" onClick={() => setView("cart")} aria-label={`Abrir pedido: ${count}`} className={`relative ${ROUND}`}>
@@ -203,41 +228,54 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Procurar no menu" aria-label="Procurar no menu" className="min-w-0 flex-1 bg-transparent text-base outline-none" />
         </label>
 
-        {stars.length > 0 && !needle && category === "all" && (
-          <section aria-label="Destaques" className="no-scrollbar mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto">
-            {stars.map((p) => (
-              <button key={p.id} type="button" onClick={() => open(p)} className={`relative h-56 shrink-0 snap-center overflow-hidden rounded-3xl bg-[#1b1b1d] text-left text-white ${stars.length > 1 ? "w-[86%]" : "w-full"}`}>
-                <Photo src={p.image_url} alt={p.name} sizes="600px" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-                <span className="absolute inset-x-5 bottom-4 flex items-end justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="block truncate text-xl font-semibold tracking-[-0.02em]">{p.name}</span>
-                    <span className="text-[13px] tabular-nums text-white/75">{fmt(p.price)}</span>
+        {home && star && (
+          <section aria-label="Os favoritos da casa" className="mt-4">
+            <button type="button" onClick={() => open(star)} className="relative block h-64 w-full overflow-hidden rounded-3xl bg-[#1b1b1d] text-left text-white">
+              <AnimatePresence initial={false}>
+                <motion.span key={star.id} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8, ease: EASE }} className="absolute inset-0">
+                  <Photo src={star.image_url} alt={star.name} sizes="600px" />
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                  <span className="absolute inset-x-5 bottom-4 flex items-end justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-xl font-semibold tracking-[-0.02em]">{star.name}</span>
+                      <span className="text-[13px] tabular-nums text-white/75">{fmt(star.price)}</span>
+                    </span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black"><Plus size={17} /></span>
                   </span>
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black"><Plus size={17} /></span>
+                </motion.span>
+              </AnimatePresence>
+            </button>
+            {stars.length > 1 && (
+              <div className="mt-2 flex justify-center gap-1">
+                {stars.map((p, i) => (
+                  <button key={p.id} type="button" aria-label={`Ver ${p.name}`} aria-current={p.id === star.id} onClick={() => setSlide(i)} className="flex h-6 items-center px-0.5">
+                    <span className={`h-1.5 rounded-full bg-[var(--ink)] transition-all duration-500 ${p.id === star.id ? "w-6" : "w-1.5 opacity-20"}`} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {home && filled.length > 0 && (
+          <nav aria-label="Categorias" className="mt-4 grid grid-cols-2 gap-3">
+            {filled.map((c) => (
+              <button key={c.id} type="button" onClick={() => go(c.id)} className="text-left transition-transform active:scale-[0.98]">
+                <span className={`relative block aspect-[4/3] overflow-hidden rounded-2xl ${SURFACE}`}>
+                  <Photo src={c.products.find((p) => p.image_url)?.image_url} alt="" sizes="300px" />
                 </span>
+                <span className="mt-2 block truncate text-[15px] font-semibold">{c.name}</span>
               </button>
             ))}
-          </section>
+          </nav>
         )}
       </div>
 
-      <nav aria-label="Categorias" className="sticky top-0 z-20 bg-[var(--bg)]">
-        <div className="no-scrollbar mx-auto flex max-w-2xl gap-2 overflow-x-auto px-5 py-3">
-          {[{ id: "all" as const, name: "Tudo" }, ...restaurant.categories].map((c) => (
-            <button key={c.id} type="button" onClick={() => { setCategory(c.id); setQuery(""); }} aria-pressed={category === c.id} className={`relative h-9 shrink-0 rounded-full border px-4 text-[13px] font-medium ${category === c.id ? "border-transparent text-[var(--bg)]" : LINE}`}>
-              {category === c.id && <motion.span layoutId="chip" transition={{ duration: 0.35, ease: EASE }} className="absolute inset-0 rounded-full bg-[var(--ink)]" />}
-              <span className="relative">{c.name}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
       <div className="mx-auto max-w-2xl px-5">
-        {sections.length === 0 && <p className={`py-16 text-center text-sm ${MUTED}`}>{needle ? "Nada encontrado." : "O menu está a ser preparado."}</p>}
+        {sections.length === 0 && (!home || filled.length === 0) && <p className={`py-16 text-center text-sm ${MUTED}`}>{needle ? "Nada encontrado." : "O menu está a ser preparado."}</p>}
         {sections.map((c) => (
           <section key={c.id} className="pt-4">
-            <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{c.name}</h2>
+            {needle && <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{c.name}</h2>}
             <ul className="mt-1">
               {c.products.map((p) => {
                 const inCart = cart.find((i) => i.id === p.id)?.quantity;

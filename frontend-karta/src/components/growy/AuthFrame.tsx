@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Logo } from "@/app/control/_control/Logo";
 import { HeroBackground } from "@/components/HeroBackground";
-import { Art, type ArtName } from "@/components/growy/art";
+import { type ArtName } from "@/components/growy/art";
 import "@/app/control/_control/theme.css";
 
 export const EASE = [0.32, 0.72, 0, 1] as const;
@@ -20,6 +20,32 @@ export interface Slide {
   strong: string;
   note: string;
   art: ArtName;
+}
+
+/* três momentos do produto: o pedido, a cozinha, o lucro */
+const SCENES: [string, string, string][][] = [
+  [["Mesa 4", "2 pratos", "Pedido enviado"], ["Total", "9 500 Kz", ""]],
+  [["Hambúrguer da casa", "Mesa 4", "Em preparação"], ["Sumo natural", "Mesa 4", "Pronto"]],
+  [["Vendas", "187 500 Kz", ""], ["Custo dos pratos", "116 300 Kz", ""], ["Lucro bruto", "71 200 Kz", ""]],
+];
+
+function Scene({ index }: { index: number }) {
+  const reduce = useReducedMotion();
+  const rows = SCENES[index % SCENES.length];
+  return (
+    <div aria-hidden className="absolute left-1/2 top-[38%] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-[28px] bg-[#111214] p-3 text-[#f3f1eb] shadow-[0_40px_70px_-35px_rgb(27_27_29/0.7)]">
+      <p className="px-2 pb-3 pt-1 text-[11px] text-[#8f9298]">Exemplo · {["Karta", "Cozinha", "Gerência"][index % 3]}</p>
+      {rows.map(([name, value, state], i) => (
+        <motion.div key={name} initial={reduce ? false : { opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.25 + i * 0.28, duration: 0.6, ease: EASE }} className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-[#1c1d21] px-4 py-3.5">
+          <span>
+            <span className="block text-[13px] font-medium">{name}</span>
+            {state && <span className="block text-[11px] text-[#8f9298]">{state}</span>}
+          </span>
+          <span className="text-[13px] font-semibold tabular-nums">{value}</span>
+        </motion.div>
+      ))}
+    </div>
+  );
 }
 
 function Carousel({ slides }: { slides: Slide[] }) {
@@ -42,7 +68,7 @@ function Carousel({ slides }: { slides: Slide[] }) {
       </div>
       <AnimatePresence initial={false}>
         <motion.div key={index} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.7, ease: EASE }} className="absolute inset-0">
-          <Art name={slide.art} size={230} className="absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2" />
+          <Scene index={index} />
           <div className="absolute inset-x-8 bottom-16 text-center">
             <h2 className="mx-auto max-w-[440px] text-[30px] font-semibold leading-[1.12] tracking-[-0.035em] text-[#8a8c91]">
               {slide.lead} <span className="text-[#1b1b1d]">{slide.strong}</span>

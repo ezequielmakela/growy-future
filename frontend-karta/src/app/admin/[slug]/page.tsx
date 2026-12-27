@@ -1,17 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChartColumn, ChefHat, ExternalLink, LogOut, Moon, Palette, Pencil, Plus, Printer, QrCode, Star, Sun, Tag, Trash2, Users, Utensils } from "lucide-react";
+import { ChartColumn, ChefHat, ExternalLink, LogOut, Moon, Palette, Pencil, Plus, Printer, QrCode, RefreshCw, Star, Sun, Tag, Trash2, Users, Utensils } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { AdminStats, CategorySimple, Product, Restaurant } from "@/types";
 import { Logo } from "@/app/control/_control/Logo";
 import { Card, EASE, Empty, iconButton, primary, secondary } from "@/app/control/_control/ui";
-import { Art } from "@/components/growy/art";
 import { CountUp } from "@/components/growy/CountUp";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -70,7 +69,12 @@ export default function AdminPage() {
   const { slug } = useParams<{ slug: string }>();
   const gate = useAccess(slug, ROLES);
   const [theme, toggleTheme] = useTheme("growy:admin-theme", "light");
-  const [tab, setTab] = useState<Tab>("overview");
+  /* cada secção tem o seu endereço: voltar e actualizar a página funcionam */
+  const view = useSearchParams().get("v");
+  const tab: Tab = TABS.find((t) => t.id === view)?.id ?? "overview";
+  const setTab = (next: Tab) => window.history.pushState(null, "", next === "overview" ? window.location.pathname : `?v=${next}`);
+  const [stamp, setStamp] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -112,6 +116,13 @@ export default function AdminPage() {
     const t = setInterval(() => document.visibilityState === "visible" && void load(), 15000);
     return () => clearInterval(t);
   }, [ready, slug, load]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setStamp((s) => s + 1);
+    setRefreshing(false);
+  };
 
   if (gate.status !== "ok") return <GateScreen gate={gate} theme={theme} />;
 
@@ -165,12 +176,12 @@ export default function AdminPage() {
 
   return (
     <div data-gc={theme} className="gc-root flex min-h-dvh gap-3 bg-(--bg) p-2 text-(--ink) antialiased md:h-dvh md:overflow-hidden md:p-3 print:h-auto print:overflow-visible print:bg-white print:p-0">
-      <aside className="hidden w-[232px] shrink-0 flex-col rounded-[20px] border border-(--line) bg-(--shell) p-3 md:flex print:!hidden">
+      <aside className="hidden w-[232px] shrink-0 flex-col p-3 md:flex print:!hidden">
         <div className="flex h-12 items-center px-1"><Logo height={28} maxWidth={140} /></div>
         <p className="mt-3 truncate rounded-xl border border-(--line) bg-(--card) px-3 py-2.5 text-[13px] font-semibold">{gate.access.name}</p>
         <nav aria-label="Principal" className="mt-4 space-y-1">
           {TABS.map((t) => (
-            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`${item} w-full ${tab === t.id ? "bg-(--nav-on) text-(--nav-on-ink) shadow-(--shadow)" : "text-(--muted) hover:bg-(--soft) hover:text-(--ink)"}`}>
+            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`${item} w-full ${tab === t.id ? "bg-(--soft) text-(--ink)" : "text-(--muted) hover:bg-(--soft) hover:text-(--ink)"}`}>
               <t.icon size={17} strokeWidth={1.6} /> {t.label}
             </button>
           ))}
@@ -186,6 +197,7 @@ export default function AdminPage() {
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <header className="flex h-12 shrink-0 items-center gap-1 px-2 print:hidden">
           <h1 className="mr-auto truncate text-[15px] font-semibold">{title}</h1>
+          <button type="button" onClick={refresh} disabled={refreshing} aria-label="Actualizar" className={iconButton}><RefreshCw size={17} strokeWidth={1.6} className={refreshing ? "animate-spin" : ""} /></button>
           <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
           {links.map((l) => (
             <Link key={l.href} href={l.href} aria-label={l.label} className={`${iconButton} md:!hidden`}><l.icon size={18} /></Link>
@@ -193,37 +205,33 @@ export default function AdminPage() {
           <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} aria-label="Terminar sessão" className={`${iconButton} md:!hidden`}><LogOut size={18} /></button>
         </header>
 
-        <main data-lenis-prevent className="gc-scroll min-h-0 flex-1 rounded-[20px] border border-(--line) bg-(--shell) p-4 pb-24 md:overflow-y-auto md:p-7 print:overflow-visible print:border-0 print:bg-white print:p-0">
+        <main data-lenis-prevent className="gc-scroll min-h-0 flex-1 rounded-[24px] border border-(--line) bg-(--shell) p-4 pb-24 md:overflow-y-auto md:p-7 print:overflow-visible print:border-0 print:bg-white print:p-0">
           {loading ? (
             <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
           ) : (
             <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} className="mx-auto max-w-5xl space-y-4">
               {tab === "overview" && (
                 <>
-                  <h2 className="text-[24px] font-semibold tracking-[-0.03em]">Olá, {restaurant?.name || gate.access.name}</h2>
-                  <Card className="flex items-center justify-between gap-4 p-6">
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium">Faturamento hoje</p>
-                      <p className="mt-2 flex items-baseline gap-2">
-                        <span className="text-[20px] font-semibold text-(--muted)">Kz</span>
-                        <span className="text-[40px] font-semibold leading-none tracking-[-0.035em] sm:text-[52px]">{stats ? <CountUp value={Number(stats.revenue_today) || 0} /> : "—"}</span>
-                      </p>
-                    </div>
-                    <Art name="cash" size={112} className="shrink-0 max-[420px]:hidden" />
-                  </Card>
-                  <div className="grid grid-cols-2 gap-4">
-                    {[{ label: "Pedidos hoje", value: orders }, { label: "Valor médio", value: orders ? Math.round((Number(stats?.revenue_today) || 0) / orders) : 0 }].map((s) => (
-                      <Card key={s.label} className="p-5">
-                        <p className="text-[13px] text-(--muted)">{s.label}</p>
-                        <p className="mt-2 text-[26px] font-semibold tracking-[-0.03em]"><CountUp value={s.value} /></p>
-                      </Card>
-                    ))}
+                  <div className="px-1 pb-2">
+                    <p className="text-[13px] text-(--muted)">Vendas de hoje</p>
+                    <p className="mt-2 flex items-baseline gap-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[48px]">
+                      {stats ? <CountUp key={stamp} value={Number(stats.revenue_today) || 0} /> : "—"}
+                      <span className="text-[16px] font-medium tracking-normal text-(--muted)">Kz</span>
+                    </p>
                   </div>
+                  <Card className="grid grid-cols-2 divide-x divide-(--line)">
+                    {[{ label: "Pedidos hoje", value: orders }, { label: "Valor médio (Kz)", value: orders ? Math.round((Number(stats?.revenue_today) || 0) / orders) : 0 }].map((s) => (
+                      <div key={s.label} className="px-5 py-4">
+                        <p className="text-[12px] text-(--muted)">{s.label}</p>
+                        <p className="mt-1.5 text-[20px] font-semibold tracking-[-0.02em]"><CountUp key={stamp} value={s.value} /></p>
+                      </div>
+                    ))}
+                  </Card>
                   <Card className="p-5">
                     <h3 className="text-[13px] font-medium">Vendas</h3>
                     <div className="mt-4 h-60">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={stats?.chart_data ?? []} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                        <BarChart key={stamp} data={stats?.chart_data ?? []} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                           <CartesianGrid vertical={false} stroke="var(--line)" />
                           <XAxis dataKey="name" tick={{ fill: "var(--muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
                           <YAxis width={52} tickFormatter={(v: number) => new Intl.NumberFormat("pt-AO", { notation: "compact" }).format(v)} tick={{ fill: "var(--muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
