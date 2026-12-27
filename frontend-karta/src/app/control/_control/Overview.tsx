@@ -12,7 +12,7 @@ import { Card, CardTitle, EASE, Empty, Pills, primary } from "./ui";
 import type { AuditEvent, Client, Overview as Data, PaymentEntry, Tab } from "./types";
 
 type Period = "today" | "month" | "30d" | "year" | "all";
-const PERIODS: [Period, string][] = [["today", "Hoje"], ["month", "Este mês"], ["30d", "Últimos 30 dias"], ["year", "Este ano"], ["all", "Todo o período"]];
+const PERIODS: [Period, string][] = [["today", "Hoje"], ["month", "Este mês"], ["30d", "30 dias"], ["year", "Ano"], ["all", "Tudo"]];
 const WITH_ACCESS = ["active", "expiring", "grace"];
 /* cada pagamento abre 90 dias de contrato */
 const CONTRACT_MONTHS = 3;

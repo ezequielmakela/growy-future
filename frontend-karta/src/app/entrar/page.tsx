@@ -14,7 +14,7 @@ import { setCsrf } from "@/lib/session";
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "244900000000";
 
 const SLIDES: Slide[] = [
-  { lead: "O cliente pede em", strong: "três toques.", note: "Sem app. Directo à cozinha.", art: "qr" },
+  { lead: "O cliente pede em", strong: "três toques.", note: "Sem app, directo à cozinha.", art: "qr" },
   { lead: "A cozinha recebe", strong: "em tempo real.", note: "Recebido, em preparo, pronto, pago.", art: "dish" },
   { lead: "Vês o dinheiro", strong: "num só ecrã.", note: "Faturamento, pratos e margem.", art: "cash" },
 ];
