@@ -6,7 +6,7 @@ import type { Restaurant } from "@/types";
 async function getMenu(slug: string): Promise<Restaurant | null> {
   /* o endereço vem do utilizador: só letras, números e hífen chegam à API */
   if (!/^[a-z0-9-]{1,60}$/i.test(slug)) return null;
-  const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const API = process.env.NEXT_PUBLIC_API_URL || "https://api.growygrowth.com";
   try {
     const res = await fetch(`${API}/api/karta/${slug}`, { cache: "no-store" });
     return res.ok ? ((await res.json()) as Restaurant) : null;
