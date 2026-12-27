@@ -2,293 +2,219 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { ChefHat, CheckCircle, Clock, Loader2, RotateCcw } from "lucide-react";
-import type { Order } from "@/types";
-import { authFetch } from "@/lib/session";
-import { API } from "@/lib/api";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { LayoutDashboard, LogOut, Moon, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
+import type { Order } from "@/types";
+import { Logo } from "@/app/control/_control/Logo";
+import { Badge, iconButton, primary, secondary } from "@/app/control/_control/ui";
+import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
+import { NewtonsCradle } from "@/components/ui/newtons-cradle";
+import { signOut, useAccess, type Role } from "@/lib/access";
+import { API } from "@/lib/api";
+import { authFetch } from "@/lib/session";
 
-interface WebkitAudioWindow {
-  AudioContext?: typeof AudioContext;
-  webkitAudioContext?: typeof AudioContext;
-}
+const ROLES: readonly Role[] = ["owner", "manager", "kitchen"];
+const COLUMNS = [
+  { key: "received", label: "Recebidos", short: "Novos" },
+  { key: "preparing", label: "Em preparo", short: "Preparo" },
+  { key: "delivered", label: "Prontos", short: "Prontos" },
+  { key: "paid", label: "Pagos", short: "Pagos" },
+] as const;
+type Column = (typeof COLUMNS)[number]["key"];
+const LATE_MINUTES = 15;
+
+const money = (v: number) => `${new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 0 }).format(v)} Kz`;
+
+/* um pedido pago que ainda não foi entregue continua na cozinha */
+const columnOf = (o: Order): Column => {
+  if (o.status === "preparing") return "preparing";
+  if (o.status === "delivered") return o.payment_status === "paid" ? "paid" : "delivered";
+  return o.payment_status === "paid" && o.status === "paid" ? "paid" : "received";
+};
 
 export default function KDSPage() {
   const { slug } = useParams<{ slug: string }>();
+  const gate = useAccess(slug, ROLES);
+  const [theme, toggleTheme] = useTheme("growy:kds-theme", "dark");
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mobileCol, setMobileCol] = useState("received"); // coluna visível no telemóvel
+  const [online, setOnline] = useState(true);
+  const [column, setColumn] = useState<Column>("received");
+  const [sound, setSound] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [refunding, setRefunding] = useState<Order | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState<number[]>([]);
 
-  const prevIds = useRef<Set<number>>(new Set());
-  const pendingStatus = useRef<Map<number, string>>(new Map());
-  const pendingPayment = useRef<Set<number>>(new Set());
+  const known = useRef<Set<number> | null>(null);
+  const audio = useRef<AudioContext | null>(null);
+  const ready = gate.status === "ok";
+  const canRefund = ready && gate.access.role !== "kitchen";
 
-  const playChime = () => {
-    try {
-      const win = window as unknown as WebkitAudioWindow;
-      const Ctx = win.AudioContext || win.webkitAudioContext;
-      if (!Ctx) return;
-
-      const ctx = new Ctx();
+  const chime = useCallback(() => {
+    const ctx = audio.current;
+    if (!ctx) return;
+    [660, 880].forEach((frequency, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = 660;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
-      osc.onended = () => void ctx.close();
-    } catch {
-      // áudio bloqueado pelo browser
+      const start = ctx.currentTime + i * 0.18;
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.12, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  }, []);
+
+  /* o browser só deixa tocar depois de um toque no ecrã */
+  const toggleSound = () => {
+    if (sound) {
+      void audio.current?.close();
+      audio.current = null;
+    } else {
+      audio.current = new AudioContext();
+      chime();
     }
+    setSound(!sound);
   };
 
-  const fetchOrders = useCallback(async () => {
-    if (!slug) return;
+  const load = useCallback(async () => {
     try {
-      const res = await authFetch(`${API}/api/kds/${slug}/orders`);
-      if (!res.ok) return;
+      const res = await authFetch(`${API}/api/kds/${slug}/orders`, { cache: "no-store" });
+      if (!res.ok) return setOnline(false);
       const data: Order[] = await res.json();
-
-      const newIds = new Set(data.map((o) => o.id));
-      let hasNew = false;
-      for (const id of newIds) {
-        if (!prevIds.current.has(id)) {
-          hasNew = true;
-          break;
-        }
-      }
-      if (hasNew && prevIds.current.size > 0) playChime();
-      prevIds.current = newIds;
-
-      const merged = data.map((o) => ({
-        ...o,
-        status: pendingStatus.current.get(o.id) ?? o.status,
-        payment_status: pendingPayment.current.has(o.id)
-          ? "paid"
-          : o.payment_status,
-      }));
-      setOrders(merged);
+      if (known.current && data.some((o) => !known.current!.has(o.id))) chime();
+      known.current = new Set(data.map((o) => o.id));
+      setOrders(data);
+      setOnline(true);
     } catch {
-      // falha pontual de rede
+      setOnline(false);
     } finally {
       setLoading(false);
+      setNow(Date.now());
     }
-  }, [slug]);
+  }, [slug, chime]);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!ready) return;
+    let timer: ReturnType<typeof setTimeout>;
     let active = true;
-    const run = async () => {
-      await Promise.resolve();
-      if (active) await fetchOrders();
+    const tick = async () => {
+      await load();
+      if (active) timer = setTimeout(tick, 4000); // nunca empilha pedidos numa rede lenta
     };
-    void run();
-    const t = setInterval(() => {
-      void run();
-    }, 4000);
+    void tick();
     return () => {
       active = false;
-      clearInterval(t);
+      clearTimeout(timer);
     };
-  }, [slug, fetchOrders]);
+  }, [ready, load]);
 
-  const updateStatus = async (id: number, status: string) => {
-    pendingStatus.current.set(id, status);
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+  /* só muda o ecrã de vez se o servidor aceitar */
+  const patch = async (order: Order, path: string, body?: object) => {
+    setBusy((b) => [...b, order.id]);
     try {
-      await authFetch(`${API}/api/kds/orders/${id}/status`, {
+      const res = await authFetch(`${API}/api/kds/orders/${order.id}/${path}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
       });
-      setTimeout(() => pendingStatus.current.delete(id), 5000);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setNotice(typeof data.detail === "string" ? data.detail : "Não foi possível actualizar o pedido.");
+      }
     } catch {
-      pendingStatus.current.delete(id);
-      await fetchOrders();
+      setNotice("Sem ligação. O pedido não mudou.");
     }
+    await load();
+    setBusy((b) => b.filter((id) => id !== order.id));
   };
 
-  const markPaid = async (id: number) => {
-    pendingPayment.current.add(id);
-    setOrders((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, payment_status: "paid" } : o))
-    );
-    try {
-      await authFetch(`${API}/api/kds/orders/${id}/payment`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payment_status: "paid" }),
-      });
-      setTimeout(() => pendingPayment.current.delete(id), 5000);
-    } catch {
-      pendingPayment.current.delete(id);
-      await fetchOrders();
-    }
-  };
+  if (gate.status !== "ok") return <GateScreen gate={gate} theme={theme} />;
 
-  const refund = async (id: number) => {
-    if (!confirm("Reembolsar este pedido? Sai do faturamento e do Konta."))
-      return;
-    setOrders((prev) => prev.filter((o) => o.id !== id));
-    const res = await authFetch(`${API}/api/kds/orders/${id}/refund`, { method: "PATCH" });
-    if (!res.ok) {
-      alert("Não foi possível reembolsar. Só o dono ou gerente podem.");
-      await fetchOrders();
-    }
-  };
+  const byColumn = (key: Column) => orders.filter((o) => columnOf(o) === key);
 
-  const columnOf = (o: Order) => {
-    if (o.payment_status === "paid") return "paid";
-    if (o.status === "delivered") return "delivered";
-    if (o.status === "preparing") return "preparing";
-    return "received";
-  };
-
-  const byColumn = (col: string) => orders.filter((o) => columnOf(o) === col);
-
-  const columns = [
-    { key: "received", label: "Recebidos", accent: "#b89a62" },
-    { key: "preparing", label: "Em preparo", accent: "#f3f1eb" },
-    { key: "delivered", label: "Prontos", accent: "#5a9e77" },
-    { key: "paid", label: "Pagos", accent: "#7c9cff" },
-  ];
-
-  const money = (v: number) =>
-    new Intl.NumberFormat("pt-AO", {
-      style: "currency",
-      currency: "AOA",
-      maximumFractionDigits: 0,
-    }).format(v);
-
-  const action = (o: Order, col: string) => {
-    const base = "h-12 w-full rounded-full text-sm font-semibold transition active:scale-[0.97]";
-    if (col === "received")
-      return (
-        <button onClick={() => updateStatus(o.id, "preparing")} className={`${base} bg-[#f3f1eb] text-[#080d16]`}>
-          Iniciar preparação
-        </button>
-      );
-    if (col === "preparing")
-      return (
-        <button onClick={() => updateStatus(o.id, "delivered")} className={`${base} bg-[#b89a62] text-[#080d16]`}>
-          Pronto
-        </button>
-      );
-    if (col === "delivered")
-      return (
-        <button onClick={() => markPaid(o.id)} className={`${base} bg-[#5a9e77] text-[#06130c]`}>
-          Marcar como pago
-        </button>
-      );
+  const action = (o: Order, key: Column) => {
+    const disabled = busy.includes(o.id);
+    const big = "w-full !h-12";
+    if (key === "received") return <button type="button" disabled={disabled} onClick={() => patch(o, "status", { status: "preparing" })} className={`${primary} ${big}`}>Iniciar preparação</button>;
+    if (key === "preparing") return <button type="button" disabled={disabled} onClick={() => patch(o, "status", { status: "delivered" })} className={`${primary} ${big}`}>Está pronto</button>;
+    if (key === "delivered") return <button type="button" disabled={disabled} onClick={() => patch(o, "payment", { payment_status: "paid" })} className={`${secondary} ${big}`}>Marcar como pago</button>;
+    if (!canRefund) return null;
     return (
-      <button onClick={() => refund(o.id)} className="flex h-10 w-full items-center justify-center gap-2 text-xs text-white/40 transition hover:text-[#e08b7e]">
+      <button type="button" disabled={disabled} onClick={() => setRefunding(o)} className="flex h-9 w-full items-center justify-center gap-2 text-[12px] text-(--muted) hover:text-(--ink)">
         <RotateCcw size={13} /> Reembolsar
       </button>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#080d16] bg-[radial-gradient(80%_35%_at_50%_0%,rgba(29,74,138,0.28),transparent)] text-[#f3f1eb]">
-      <header className="flex items-center justify-between px-5 py-5 md:px-8">
-        <div className="flex items-center gap-3">
-          <ChefHat size={24} className="text-[#b89a62]" strokeWidth={1.5} />
-          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Cozinha</h1>
+    <div data-gc={theme} className="gc-root flex min-h-dvh flex-col gap-2 bg-(--bg) p-2 text-(--ink) md:h-dvh md:gap-3 md:p-3">
+      <header className="flex h-12 shrink-0 items-center gap-1 px-2">
+        <Logo height={26} maxWidth={110} />
+        <div className="ml-2 mr-auto min-w-0">
+          <h1 className="truncate text-[14px] font-semibold">Cozinha</h1>
+          <p className="flex items-center gap-1.5 truncate text-[11px] text-(--muted)">
+            <span className={`h-1.5 w-1.5 rounded-full ${online ? "animate-pulse bg-(--ink)" : "border border-(--muted)"}`} />
+            {online ? gate.access.name : "Sem ligação. A tentar..."}
+          </p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-white/50">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-[#5a9e77] shadow-[0_0_10px_#5a9e77]" />
-          Em linha
-        </div>
+        <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? "Desligar o som" : "Ligar o som"} className={iconButton}>{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
+        <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
+        {gate.access.role !== "kitchen" && <Link href={`/admin/${slug}`} aria-label="Gerência" className={iconButton}><LayoutDashboard size={18} /></Link>}
+        <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} aria-label="Terminar sessão" className={iconButton}><LogOut size={18} /></button>
       </header>
 
-      {/* telemóvel: uma coluna de cada vez */}
-      <div className="sticky top-0 z-10 bg-[#080d16]/90 px-3 py-2 backdrop-blur-xl md:hidden">
-        <div className="grid grid-cols-4 gap-1 rounded-full bg-white/[0.05] p-1">
-          {columns.map((col) => (
-            <button
-              key={col.key}
-              onClick={() => setMobileCol(col.key)}
-              aria-pressed={mobileCol === col.key}
-              className={`rounded-full py-2 text-[11px] font-semibold transition-colors ${
-                mobileCol === col.key ? "bg-[#f3f1eb] text-[#080d16]" : "text-white/50"
-              }`}
-            >
-              {col.label.replace("Em preparo", "Preparo")} {byColumn(col.key).length}
-            </button>
-          ))}
-        </div>
+      <div className="grid shrink-0 grid-cols-4 gap-1 rounded-full border border-(--line) bg-(--shell) p-1 md:hidden">
+        {COLUMNS.map((c) => (
+          <button key={c.key} type="button" onClick={() => setColumn(c.key)} aria-pressed={column === c.key} className={`h-9 rounded-full text-[11.5px] font-medium ${column === c.key ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
+            {c.short} {byColumn(c.key).length}
+          </button>
+        ))}
       </div>
 
       {loading ? (
-        <div className="mt-32 flex justify-center">
-          <Loader2 size={28} className="animate-spin text-white/40" />
-        </div>
+        <div className="flex flex-1 items-center justify-center"><NewtonsCradle color="var(--ink)" label="A carregar pedidos" /></div>
       ) : (
-        <div className="mx-auto grid max-w-[1600px] gap-4 p-3 md:grid-cols-4 md:px-6">
-          {columns.map((col) => {
-            const list = byColumn(col.key);
-
+        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-4">
+          {COLUMNS.map((c) => {
+            const list = byColumn(c.key);
             return (
-              <section key={col.key} className={mobileCol === col.key ? "block" : "hidden md:block"}>
-                <div className="mb-4 hidden border-t-2 pt-3 md:flex md:items-baseline md:justify-between" style={{ borderColor: col.accent }}>
-                  <h2 className="text-sm font-semibold">{col.label}</h2>
-                  <span className="text-2xl font-semibold tabular-nums text-white/35">{list.length}</span>
+              <section key={c.key} aria-label={c.label} className={`min-h-0 flex-col rounded-[20px] border border-(--line) bg-(--shell) md:flex ${column === c.key ? "flex" : "hidden"}`}>
+                <div className="hidden items-center justify-between px-4 py-3 md:flex">
+                  <h2 className="text-[13px] font-semibold">{c.label}</h2>
+                  <span className="rounded-full bg-(--soft) px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">{list.length}</span>
                 </div>
-
-                <div className="space-y-3">
-                  {list.length === 0 && <p className="py-12 text-center text-sm text-white/25">Sem pedidos</p>}
-
+                <div data-lenis-prevent className="gc-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
+                  {list.length === 0 && <p className="py-14 text-center text-[13px] text-(--muted)">Sem pedidos</p>}
                   <AnimatePresence initial={false}>
                     {list.map((o) => {
-                      const paid = o.payment_status === "paid";
-                      const time = new Date(o.created_at).toLocaleTimeString("pt-AO", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-
+                      const minutes = Math.max(0, Math.floor((now - new Date(o.created_at).getTime()) / 60000));
+                      const late = (c.key === "received" || c.key === "preparing") && minutes >= LATE_MINUTES;
                       return (
-                        <motion.article
-                          key={o.id}
-                          layout
-                          initial={{ opacity: 0, y: 24, scale: 0.97 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.95 }}
-                          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                          className="rounded-3xl bg-white/[0.05] p-5"
-                        >
-                          <div className="flex items-start justify-between">
+                        <motion.article key={o.id} layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} className={`rounded-2xl border bg-(--card) p-4 shadow-(--shadow) ${late ? "border-(--ink)" : "border-(--line)"}`}>
+                          <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-xs text-white/35">
-                                {o.order_code} · {time}
-                              </p>
-                              <h3 className="mt-1 text-3xl font-semibold leading-none tracking-tight">
-                                Mesa {o.table_number}
-                              </h3>
+                              <h3 className="text-[26px] font-semibold leading-none tracking-[-0.03em]">Mesa {o.table_number}</h3>
+                              <p className="mt-1.5 text-[12px] text-(--muted)">{o.order_code} · <span className={late ? "font-semibold text-(--ink)" : ""}>{minutes < 1 ? "agora" : `há ${minutes} min`}</span></p>
                             </div>
-                            <span className={`flex items-center gap-1 text-xs font-medium ${paid ? "text-[#5a9e77]" : "text-[#e08b7e]"}`}>
-                              {paid ? <CheckCircle size={13} /> : <Clock size={13} />}
-                              {paid ? "Pago" : "Pendente"}
-                            </span>
+                            <Badge status={o.payment_status === "paid" ? "Pago" : "Por pagar"} />
                           </div>
-
-                          <ul className="my-5 space-y-2.5">
+                          <ul className="my-4 divide-y divide-(--line) border-y border-(--line)">
                             {o.items.map((it) => (
-                              <li key={it.id} className="flex gap-3 text-base">
-                                <span className="w-7 shrink-0 font-semibold tabular-nums text-[#b89a62]">{it.quantity}×</span>
-                                <span>
+                              <li key={it.id} className="flex gap-3 py-2.5 text-[15px]">
+                                <span className="w-7 shrink-0 font-semibold tabular-nums">{it.quantity}×</span>
+                                <span className="min-w-0">
                                   {it.product_name}
-                                  {it.notes && <span className="mt-0.5 block text-sm text-[#e08b7e]">{it.notes}</span>}
+                                  {it.notes && <span className="mt-1 block rounded-lg bg-(--soft) px-2 py-1 text-[12.5px] font-medium">{it.notes}</span>}
                                 </span>
                               </li>
                             ))}
                           </ul>
-
-                          <p className="mb-3 text-right text-sm font-semibold tabular-nums text-white/60">
-                            {money(o.total_amount)}
-                          </p>
-                          {action(o, col.key)}
+                          <p className="mb-3 text-right text-[13px] font-semibold tabular-nums text-(--muted)">{money(o.total_amount)}</p>
+                          {action(o, c.key)}
                         </motion.article>
                       );
                     })}
@@ -299,6 +225,13 @@ export default function KDSPage() {
           })}
         </div>
       )}
+
+      {refunding && (
+        <Confirm title={`Reembolsar a mesa ${refunding.table_number}?`} action="Reembolsar" onCancel={() => setRefunding(null)} onConfirm={() => { const o = refunding; setRefunding(null); void patch(o, "refund"); }}>
+          O pedido de {money(refunding.total_amount)} sai do faturamento.
+        </Confirm>
+      )}
+      <Toast message={notice} onClose={() => setNotice("")} />
     </div>
   );
 }

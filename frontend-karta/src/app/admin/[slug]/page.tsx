@@ -1,663 +1,401 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
-import {
-  LayoutDashboard,
-  Utensils,
-  Tag,
-  QrCode,
-  Palette,
-  Plus,
-  DollarSign,
-  ShoppingBag,
-  TrendingUp,
-  Trash2,
-  Pencil,
-  Star,
-  type LucideIcon,
-} from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import Link from "next/link";
 import { motion } from "framer-motion";
-
-import type {
-  AdminStats,
-  CategorySimple,
-  Product,
-  Restaurant,
-} from "@/types";
-import { authFetch } from "@/lib/session";
+import { ChartColumn, ChefHat, ExternalLink, LogOut, Moon, Palette, Pencil, Plus, Printer, QrCode, Star, Sun, Tag, Trash2, Users, Utensils } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { AdminStats, CategorySimple, Product, Restaurant } from "@/types";
+import { Logo } from "@/app/control/_control/Logo";
+import { Card, EASE, Empty, iconButton, primary, secondary } from "@/app/control/_control/ui";
+import { Art } from "@/components/growy/art";
+import { CountUp } from "@/components/growy/CountUp";
+import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FloatingInput, FloatingSelect } from "@/components/ui/floating-input";
+import { NewtonsCradle } from "@/components/ui/newtons-cradle";
+import { signOut, useAccess, type Role } from "@/lib/access";
 import { API, mediaUrl } from "@/lib/api";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { authFetch } from "@/lib/session";
 
-const fmt = (v?: number) =>
-  new Intl.NumberFormat("pt-AO", {
-    style: "currency",
-    currency: "AOA",
-    maximumFractionDigits: 0,
-  }).format(v || 0);
+const ROLES: readonly Role[] = ["owner", "manager"];
+const TABS = [
+  { id: "overview", label: "Início", icon: ChartColumn },
+  { id: "menu", label: "Cardápio", icon: Utensils },
+  { id: "categories", label: "Categorias", icon: Tag },
+  { id: "qr", label: "QR das mesas", icon: QrCode },
+  { id: "brand", label: "Marca", icon: Palette },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
 
-type Tab = "overview" | "menu" | "categories" | "qr" | "brand";
+const num = (v: number) => new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 0 }).format(v);
+const kz = (v?: number) => `${num(Number(v) || 0)} Kz`;
+const IMAGES = ["image/png", "image/jpeg", "image/webp"];
+const EMPTY = { name: "", description: "", price: "", cost_price: "", image_url: "", category_id: "", is_star: false };
 
-interface ProductForm {
-  name: string;
-  description: string;
-  price: string;
-  cost_price: string;
-  image_url: string;
-  category_id: string;
-  is_star: boolean;
+/* qualquer erro do servidor vira uma mensagem: nada falha em silêncio */
+async function api<T>(path: string, method = "GET", body?: object | FormData): Promise<T> {
+  const form = body instanceof FormData;
+  const res = await authFetch(`${API}/api/admin/${path}`, {
+    method,
+    cache: "no-store",
+    headers: body && !form ? { "Content-Type": "application/json" } : undefined,
+    body: form ? body : body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "Não foi possível concluir.");
+  return data as T;
 }
 
-const EMPTY_FORM: ProductForm = {
-  name: "",
-  description: "",
-  price: "",
-  cost_price: "",
-  image_url: "",
-  category_id: "",
-  is_star: false,
-};
+async function upload(slug: string, file: File) {
+  if (!IMAGES.includes(file.type)) throw new Error("Usa uma imagem PNG, JPG ou WEBP.");
+  if (file.size > 5 * 1024 * 1024) throw new Error("A imagem tem mais de 5 MB.");
+  const fd = new FormData();
+  fd.append("file", file);
+  return (await api<{ url: string }>(`${slug}/upload-image`, "POST", fd)).url;
+}
+
+function margin(p: Product) {
+  const price = Number(p.price) || 0;
+  const cost = Number(p.cost_price) || 0;
+  if (cost <= 0) return { label: "Falta o custo", warn: true };
+  const pct = price > 0 ? ((price - cost) / price) * 100 : 0;
+  return { label: `Margem ${pct.toFixed(0)}% · ${kz(price - cost)}`, warn: pct < 40 };
+}
 
 export default function AdminPage() {
   const { slug } = useParams<{ slug: string }>();
+  const gate = useAccess(slug, ROLES);
+  const [theme, toggleTheme] = useTheme("growy:admin-theme", "light");
   const [tab, setTab] = useState<Tab>("overview");
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategorySimple[]>([]);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: number | null; form: typeof EMPTY } | null>(null);
+  const [removing, setRemoving] = useState<{ path: string; name: string } | null>(null);
+  const [category, setCategory] = useState("");
+  const [brand, setBrand] = useState({ primary: "#1b1b1d", background: "#f3f1eb", text: "#1b1b1d", logo: "" });
+  const [tables, setTables] = useState(8);
+  const ready = gate.status === "ok";
 
-  const [productModal, setProductModal] = useState(false);
-  const [editing, setEditing] = useState<Product | null>(null);
-  const [form, setForm] = useState<ProductForm>(EMPTY_FORM);
-  const [categoryForm, setCategoryForm] = useState({ name: "" });
-  const [colors, setColors] = useState({
-    primary: "#b89a62",
-    background: "#f3f1eb",
-    text: "#080d16",
-  });
-  const [uploading, setUploading] = useState(false);
-  const [logo, setLogo] = useState("");
-
-  const loadAll = useCallback(async () => {
-    if (!slug) return;
+  const load = useCallback(async () => {
     try {
-      const [r, s, p, c] = await Promise.all([
-        authFetch(`${API}/api/admin/${slug}/restaurant`)
-          .then((x) => (x.ok ? x.json() : null))
-          .catch(() => null),
-        authFetch(`${API}/api/admin/${slug}/dashboard`)
-          .then((x) => (x.ok ? x.json() : null))
-          .catch(() => null),
-        authFetch(`${API}/api/admin/${slug}/products`)
-          .then((x) => (x.ok ? x.json() : []))
-          .catch(() => []),
-        authFetch(`${API}/api/admin/${slug}/categories`)
-          .then((x) => (x.ok ? x.json() : []))
-          .catch(() => []),
-      ]);
-
-      if (r) {
-        const rest = r as Restaurant;
-        setRestaurant(rest);
-        setColors({
-          primary: rest.branding?.primary_color || "#b89a62",
-          background: rest.branding?.background_color || "#f3f1eb",
-          text: rest.branding?.text_color || "#080d16",
-        });
-        setLogo((rest.branding as { logo_url?: string } | undefined)?.logo_url || "");
-      }
-      if (s) setStats(s as AdminStats);
-      setProducts((p as Product[]) || []);
-      setCategories((c as CategorySimple[]) || []);
+      const [s, p, c] = await Promise.all([api<AdminStats>(`${slug}/dashboard`), api<Product[]>(`${slug}/products`), api<CategorySimple[]>(`${slug}/categories`)]);
+      setStats(s);
+      setProducts(p);
+      setCategories(c);
+    } catch (e) {
+      setNotice((e as Error).message);
     } finally {
       setLoading(false);
     }
   }, [slug]);
 
+  /* a marca só se lê uma vez: não apaga o que se está a editar */
   useEffect(() => {
-    if (!slug) return;
-    let active = true;
-    const run = async () => {
-      await Promise.resolve();
-      if (active) await loadAll();
-    };
-    void run();
-    const t = setInterval(() => {
-      void run();
-    }, 15000);
-    return () => {
-      active = false;
-      clearInterval(t);
-    };
-  }, [slug, loadAll]);
+    if (!ready) return;
+    api<Restaurant>(`${slug}/restaurant`)
+      .then((r) => {
+        setRestaurant(r);
+        const b = r.branding ?? {};
+        setBrand({ primary: b.primary_color || "#1b1b1d", background: b.background_color || "#f3f1eb", text: b.text_color || "#1b1b1d", logo: b.logo_url || "" });
+      })
+      .catch((e: Error) => setNotice(e.message));
+    void load();
+    const t = setInterval(() => document.visibilityState === "visible" && void load(), 15000);
+    return () => clearInterval(t);
+  }, [ready, slug, load]);
 
-  const openNew = () => {
-    setEditing(null);
-    setForm({
-      ...EMPTY_FORM,
-      category_id: categories[0]?.id?.toString() || "",
-    });
-    setProductModal(true);
-  };
+  if (gate.status !== "ok") return <GateScreen gate={gate} theme={theme} />;
 
-  const openEdit = (p: Product) => {
-    setEditing(p);
-    setForm({
-      name: p.name,
-      description: p.description || "",
-      price: String(p.price),
-      cost_price: String(p.cost_price ?? ""),
-      image_url: p.image_url || "",
-      category_id: String(p.category_id ?? ""),
-      is_star: Boolean(p.is_star),
-    });
-    setProductModal(true);
-  };
-
-  const saveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const body = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      price: parseFloat(form.price) || 0,
-      cost_price: parseFloat(form.cost_price) || 0,
-      category_id: parseInt(form.category_id, 10),
-      image_url: form.image_url || null,
-      is_star: form.is_star,
-    };
-
-    if (editing) {
-      await authFetch(`${API}/api/admin/products/${editing.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    } else {
-      await authFetch(`${API}/api/admin/${slug}/products`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    }
-
-    setProductModal(false);
-    await loadAll();
-  };
-
-  const deleteProduct = async (id: number) => {
-    if (!confirm("Remover este produto?")) return;
-    await authFetch(`${API}/api/admin/products/${id}`, { method: "DELETE" });
-    await loadAll();
-  };
-
-  const addCategory = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!categoryForm.name.trim()) return;
-    await authFetch(`${API}/api/admin/${slug}/categories`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: categoryForm.name.trim(),
-        sort_order: categories.length + 1,
-      }),
-    });
-    setCategoryForm({ name: "" });
-    await loadAll();
-  };
-
-  const deleteCategory = async (id: number) => {
-    if (!confirm("Remover esta categoria?")) return;
-    await authFetch(`${API}/api/admin/categories/${id}`, { method: "DELETE" });
-    await loadAll();
-  };
-
-  const saveBrand = async () => {
-    await authFetch(`${API}/api/admin/${slug}/branding`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        primary_color: colors.primary,
-        background_color: colors.background,
-        text_color: colors.text,
-        logo_url: logo || undefined,
-      }),
-    });
-    await loadAll();
-  };
-
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
+  const run = async (task: () => Promise<unknown>, done?: string) => {
+    setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await authFetch(`${API}/api/admin/${slug}/upload-image`, {
-        method: "POST",
-        body: fd,
-      });
-      const data: { url?: string } = await res.json();
-      if (data.url) setForm((f) => ({ ...f, image_url: data.url as string }));
+      await task();
+      if (done) setNotice(done);
+      await load();
+      return true;
+    } catch (e) {
+      setNotice((e as Error).message);
+      return false;
     } finally {
-      setUploading(false);
+      setBusy(false);
     }
   };
 
-  const uploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const saveProduct = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const f = editing.form;
+    if (!f.category_id) return setNotice("Escolhe uma categoria.");
+    const body = { name: f.name.trim(), description: f.description.trim(), price: Number(f.price), cost_price: Number(f.cost_price) || 0, category_id: Number(f.category_id), image_url: f.image_url || null, is_star: f.is_star };
+    const ok = await run(() => (editing.id ? api(`products/${editing.id}`, "PATCH", body) : api(`${slug}/products`, "POST", body)), "Produto guardado.");
+    if (ok) setEditing(null);
+  };
+
+  const pick = (e: ChangeEvent<HTMLInputElement>, done: (url: string) => void) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await authFetch(`${API}/api/admin/${slug}/upload-image`, { method: "POST", body: fd });
-    const data: { url?: string; detail?: string } = await res.json();
-    if (data.url) setLogo(data.url);
-    else alert(data.detail || "Não foi possível carregar o logótipo.");
+    e.target.value = "";
+    if (file) void run(async () => done(await upload(slug, file)));
   };
 
-  const menuUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/karta/${slug}`
-      : "";
+  const set = (patch: Partial<typeof EMPTY>) => setEditing((c) => c && { ...c, form: { ...c.form, ...patch } });
+  const openNew = () => (categories.length ? setEditing({ id: null, form: { ...EMPTY, category_id: String(categories[0].id) } }) : (setTab("categories"), setNotice("Cria primeiro uma categoria.")));
+  const openEdit = (p: Product) => setEditing({ id: p.id, form: { name: p.name, description: p.description || "", price: String(p.price), cost_price: String(p.cost_price ?? ""), image_url: p.image_url || "", category_id: String(p.category_id ?? ""), is_star: Boolean(p.is_star) } });
 
-  const qrUrl = (data: string) =>
-    `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=${encodeURIComponent(
-      data
-    )}`;
-
-  const marginInfo = (p: Product) => {
-    const price = Number(p.price) || 0;
-    const cost = Number(p.cost_price) || 0;
-    const mc = price - cost;
-    const mcPct = price > 0 ? (mc / price) * 100 : 0;
-
-    if (cost <= 0) {
-      return { mc, mcPct, label: "CMV em falta", tone: "amber" as const };
-    }
-    if (mc <= 0) {
-      return { mc, mcPct, label: "Margem negativa", tone: "red" as const };
-    }
-    if (mcPct < 40) {
-      return { mc, mcPct, label: "Margem baixa", tone: "amber" as const };
-    }
-    return { mc, mcPct, label: "Boa margem", tone: "green" as const };
-  };
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f1eb] text-sm text-[#080d16]/50">
-        A carregar...
-      </div>
-    );
-  }
-
-  const nav: { key: Tab; label: string; short: string; icon: LucideIcon }[] = [
-    { key: "overview", label: "Visão geral", short: "Início", icon: LayoutDashboard },
-    { key: "menu", label: "Cardápio", short: "Menu", icon: Utensils },
-    { key: "categories", label: "Categorias", short: "Secções", icon: Tag },
-    { key: "qr", label: "QR Codes", short: "QR", icon: QrCode },
-    { key: "brand", label: "Identidade", short: "Marca", icon: Palette },
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const menuUrl = `${origin}/karta/${slug}`;
+  const orders = stats?.total_orders_today ?? 0;
+  const top = stats?.top_products?.slice(0, 5) ?? [];
+  const best = Math.max(1, ...top.map((t) => t.count));
+  const links = [
+    { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
+    { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
+    ...(gate.access.role === "owner" ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
   ];
-
-  const topProducts = stats?.top_products?.slice(0, 3) ?? [];
-  const title = nav.find((n) => n.key === tab)?.label;
-
-  const PANEL = "rounded-3xl bg-white p-5 shadow-[0_20px_50px_-35px_rgba(8,13,22,0.35)] sm:p-7";
-  const FIELD =
-    "h-12 w-full rounded-2xl bg-[#080d16]/[0.04] px-4 text-base text-[#080d16] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#b89a62]";
-  const PRIMARY =
-    "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#080d16] px-6 text-sm font-semibold text-[#f3f1eb] transition active:scale-[0.97]";
-  const ICON_BTN = "flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-[#080d16]/5";
-  const LABEL = "mb-1.5 block text-sm text-[#080d16]/55";
-  const TONES = {
-    green: "bg-[#5a9e77]/15 text-[#2f7350]",
-    red: "bg-[#c76b5e]/15 text-[#a8473a]",
-    amber: "bg-[#b89a62]/18 text-[#80652f]",
-  };
+  const item = "flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors";
+  const title = TABS.find((t) => t.id === tab)!.label;
 
   return (
-    <div className="min-h-screen bg-[#f3f1eb] text-[#080d16] md:flex">
-      {/* navegação: barra lateral no desktop, barra inferior no telemóvel */}
-      <aside className="md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:p-4">
-        <div className="px-5 pt-6 md:px-3 md:pt-3">
-          <p className="text-lg font-semibold leading-tight">{restaurant?.name || "Restaurante"}</p>
-          <p className="text-xs text-[#080d16]/45">Growy OS</p>
-        </div>
-
-        <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-between rounded-full bg-[#080d16] p-1.5 shadow-2xl md:static md:mt-8 md:flex-col md:gap-1 md:rounded-none md:bg-transparent md:p-0 md:shadow-none">
-          {nav.map((n) => {
-            const Icon = n.icon;
-            const active = tab === n.key;
-            return (
-              <button
-                key={n.key}
-                onClick={() => setTab(n.key)}
-                aria-current={active ? "page" : undefined}
-                className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition-colors md:flex-none md:flex-row md:gap-3 md:px-4 md:py-3 md:text-sm ${
-                  active ? "text-[#080d16] md:text-[#f3f1eb]" : "text-white/55 md:text-[#080d16]/60"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="admin-tab"
-                    className="absolute inset-0 rounded-full bg-[#f3f1eb] md:bg-[#080d16]"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  />
-                )}
-                <Icon size={17} strokeWidth={1.75} className="relative" />
-                <span className="relative md:hidden">{n.short}</span>
-                <span className="relative hidden md:inline">{n.label}</span>
-              </button>
-            );
-          })}
+    <div data-gc={theme} className="gc-root flex min-h-dvh gap-3 bg-(--bg) p-2 text-(--ink) antialiased md:h-dvh md:overflow-hidden md:p-3 print:h-auto print:overflow-visible print:bg-white print:p-0">
+      <aside className="hidden w-[232px] shrink-0 flex-col rounded-[20px] border border-(--line) bg-(--shell) p-3 md:flex print:!hidden">
+        <div className="flex h-12 items-center px-1"><Logo height={28} maxWidth={140} /></div>
+        <p className="mt-3 truncate rounded-xl border border-(--line) bg-(--card) px-3 py-2.5 text-[13px] font-semibold">{gate.access.name}</p>
+        <nav aria-label="Principal" className="mt-4 space-y-1">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`${item} w-full ${tab === t.id ? "bg-(--nav-on) text-(--nav-on-ink) shadow-(--shadow)" : "text-(--muted) hover:bg-(--soft) hover:text-(--ink)"}`}>
+              <t.icon size={17} strokeWidth={1.6} /> {t.label}
+            </button>
+          ))}
         </nav>
+        <div className="mt-auto space-y-1 border-t border-(--line) pt-3">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className={`${item} text-(--muted) hover:bg-(--soft) hover:text-(--ink)`}><l.icon size={17} strokeWidth={1.6} /> {l.label}</Link>
+          ))}
+          <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} className={`${item} w-full text-(--muted) hover:bg-(--soft) hover:text-(--ink)`}><LogOut size={17} strokeWidth={1.6} /> Terminar sessão</button>
+        </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-8 pb-28 md:p-10">
-        <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-4xl font-semibold tracking-[-0.03em]">{title}</h1>
-          {tab === "menu" && (
-            <button onClick={openNew} className={PRIMARY}>
-              <Plus size={16} /> Novo produto
-            </button>
-          )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <header className="flex h-12 shrink-0 items-center gap-1 px-2 print:hidden">
+          <h1 className="mr-auto truncate text-[15px] font-semibold">{title}</h1>
+          <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} aria-label={l.label} className={`${iconButton} md:!hidden`}><l.icon size={18} /></Link>
+          ))}
+          <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} aria-label="Terminar sessão" className={`${iconButton} md:!hidden`}><LogOut size={18} /></button>
         </header>
 
-        <motion.div
-          key={tab}
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {tab === "overview" && !stats && (
-            <p className={`${PANEL} text-sm text-[#080d16]/55`}>Não foi possível carregar os dados. Tentamos de novo em breve.</p>
-          )}
-
-          {tab === "overview" && stats && (
-            <div className="space-y-4">
-              <div className="rounded-3xl bg-[#080d16] p-6 text-[#f3f1eb] sm:p-8">
-                <p className="text-sm text-white/50">Faturamento hoje</p>
-                <p className="mt-2 text-[clamp(2.25rem,10vw,3.75rem)] font-semibold leading-none tracking-tight tabular-nums">
-                  {fmt(stats.revenue_today)}
-                </p>
-                <p className="mt-3 text-sm text-[#b89a62]">{stats.total_orders_today ?? 0} {stats.total_orders_today === 1 ? "pedido" : "pedidos"} hoje</p>
-
-                <div className="mt-6 h-52 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={stats.chart_data || []} margin={{ top: 10, right: 8, left: 8, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#b89a62" stopOpacity={0.4} />
-                          <stop offset="95%" stopColor="#b89a62" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <XAxis dataKey="name" interval={0} padding={{ left: 10, right: 10 }} tick={{ fill: "#8b9099", fontSize: 11 }} axisLine={false} tickLine={false} />
-                      <Tooltip
-                        contentStyle={{ backgroundColor: "#f3f1eb", border: "none", borderRadius: 14, color: "#080d16", fontSize: 12 }}
-                        formatter={(value) => [fmt(Number(value)), "Vendas"]}
-                      />
-                      <Area type="monotone" dataKey="vendas" stroke="#b89a62" strokeWidth={2} fill="url(#grad)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              <div className={PANEL}>
-                <h2 className="mb-4 text-lg font-semibold">Mais pedidos</h2>
-                {topProducts.length === 0 && <p className="text-sm text-[#080d16]/45">Sem dados ainda.</p>}
-                {topProducts.map((p, i) => (
-                  <div key={i} className="flex items-center gap-4 py-3">
-                    <span className="w-6 text-xl font-semibold text-[#b89a62]">{i + 1}</span>
-                    <span className="flex-1 truncate font-medium">{p.name}</span>
-                    <span className="tabular-nums text-[#080d16]/45">{p.count}×</span>
+        <main data-lenis-prevent className="gc-scroll min-h-0 flex-1 rounded-[20px] border border-(--line) bg-(--shell) p-4 pb-24 md:overflow-y-auto md:p-7 print:overflow-visible print:border-0 print:bg-white print:p-0">
+          {loading ? (
+            <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
+          ) : (
+            <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} className="mx-auto max-w-5xl space-y-4">
+              {tab === "overview" && (
+                <>
+                  <h2 className="text-[24px] font-semibold tracking-[-0.03em]">Olá, {restaurant?.name || gate.access.name}</h2>
+                  <Card className="flex items-center justify-between gap-4 p-6">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium">Faturamento hoje</p>
+                      <p className="mt-2 flex items-baseline gap-2">
+                        <span className="text-[20px] font-semibold text-(--muted)">Kz</span>
+                        <span className="text-[40px] font-semibold leading-none tracking-[-0.035em] sm:text-[52px]">{stats ? <CountUp value={Number(stats.revenue_today) || 0} /> : "—"}</span>
+                      </p>
+                    </div>
+                    <Art name="cash" size={112} className="shrink-0 max-[420px]:hidden" />
+                  </Card>
+                  <div className="grid grid-cols-2 gap-4">
+                    {[{ label: "Pedidos hoje", value: orders }, { label: "Valor médio", value: orders ? Math.round((Number(stats?.revenue_today) || 0) / orders) : 0 }].map((s) => (
+                      <Card key={s.label} className="p-5">
+                        <p className="text-[13px] text-(--muted)">{s.label}</p>
+                        <p className="mt-2 text-[26px] font-semibold tracking-[-0.03em]"><CountUp value={s.value} /></p>
+                      </Card>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "menu" && (
-            <ul className="space-y-2">
-              {products.length === 0 && <li className={`${PANEL} text-sm text-[#080d16]/55`}>Ainda não há produtos.</li>}
-              {products.map((p) => {
-                const m = marginInfo(p);
-                return (
-                  <li key={p.id} className="flex items-center gap-4 rounded-3xl bg-white p-3 pr-2">
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[#080d16]/5">
-                      {p.image_url && (
-                        <Image src={mediaUrl(p.image_url)} alt={p.name} fill unoptimized sizes="64px" className="object-cover" />
-                      )}
+                  <Card className="p-5">
+                    <h3 className="text-[13px] font-medium">Vendas</h3>
+                    <div className="mt-4 h-60">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={stats?.chart_data ?? []} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                          <CartesianGrid vertical={false} stroke="var(--line)" />
+                          <XAxis dataKey="name" tick={{ fill: "var(--muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                          <YAxis width={52} tickFormatter={(v: number) => new Intl.NumberFormat("pt-AO", { notation: "compact" }).format(v)} tick={{ fill: "var(--muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                          <Tooltip cursor={{ fill: "var(--soft)" }} formatter={(v) => [kz(Number(v)), "Vendas"]} contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, fontSize: 12 }} itemStyle={{ color: "var(--ink)" }} />
+                          <Bar dataKey="vendas" fill="var(--strong)" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 font-semibold">
-                        <span className="truncate">{p.name}</span>
-                        {p.is_star && <Star size={13} className="shrink-0 fill-[#b89a62] text-[#b89a62]" />}
-                      </p>
-                      <p className="text-sm text-[#080d16]/50">
-                        {fmt(p.price)} · {p.category || "Sem categoria"}
-                      </p>
-                      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#080d16]/50">
-                        <span className={`rounded-full px-2.5 py-1 font-semibold ${TONES[m.tone]}`}>
-                          {m.label}
-                          {Number(p.cost_price) > 0 && ` ${m.mcPct.toFixed(0)}%`}
-                        </span>
-                        CMV {fmt(p.cost_price)} · MC {fmt(m.mc)}
-                      </p>
-                    </div>
-                    <div className="flex flex-col sm:flex-row">
-                      <button onClick={() => openEdit(p)} aria-label="Editar" className={ICON_BTN}>
-                        <Pencil size={16} />
-                      </button>
-                      <button onClick={() => deleteProduct(p.id)} aria-label="Remover" className={`${ICON_BTN} text-[#c76b5e]`}>
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                  </Card>
+                  <Card className="p-5">
+                    <h3 className="text-[13px] font-medium">Mais pedidos</h3>
+                    {top.length === 0 ? <Empty title="Ainda sem pedidos" /> : (
+                      <ul className="mt-4 space-y-3">
+                        {top.map((t) => (
+                          <li key={t.name} className="grid grid-cols-[minmax(0,140px)_1fr_auto] items-center gap-3 text-[13px]">
+                            <span className="truncate">{t.name}</span>
+                            <span className="h-2 overflow-hidden rounded-full bg-(--soft)"><motion.span initial={{ width: 0 }} animate={{ width: `${(t.count / best) * 100}%` }} transition={{ duration: 1.1, ease: EASE }} className="block h-full rounded-full bg-(--strong)" /></span>
+                            <b className="tabular-nums">{t.count}×</b>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+                </>
+              )}
 
-          {tab === "categories" && (
-            <div>
-              <form onSubmit={addCategory} className="mb-4 flex gap-2">
-                <input
-                  aria-label="Nome da nova categoria"
-                  value={categoryForm.name}
-                  onChange={(e) => setCategoryForm({ name: e.target.value })}
-                  placeholder="Nova categoria"
-                  className={`${FIELD} min-w-0 flex-1 !bg-white`}
-                />
-                <button type="submit" className={PRIMARY}>
-                  Adicionar
-                </button>
-              </form>
-              <ul className="space-y-2">
-                {categories.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between rounded-full bg-white py-2 pr-2 pl-6">
-                    <span className="font-medium">{c.name}</span>
-                    <button onClick={() => deleteCategory(c.id)} aria-label="Remover" className={`${ICON_BTN} text-[#c76b5e]`}>
-                      <Trash2 size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+              {tab === "menu" && (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[13px] text-(--muted)">{products.length} {products.length === 1 ? "produto" : "produtos"}</p>
+                    <button type="button" onClick={openNew} className={primary}><Plus size={16} /> Novo produto</button>
+                  </div>
+                  <Card>
+                    {products.length === 0 ? <Empty title="O cardápio está vazio">Cria o primeiro produto.</Empty> : (
+                      <ul className="divide-y divide-(--line)">
+                        {products.map((p) => {
+                          const m = margin(p);
+                          return (
+                            <li key={p.id} className="flex items-center gap-3 p-3">
+                              <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--soft) text-(--muted)">
+                                {p.image_url ? <Image src={mediaUrl(p.image_url)} alt="" fill unoptimized sizes="56px" className="object-cover" /> : <Utensils size={17} />}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="flex items-center gap-1.5 text-[14px] font-semibold"><span className="truncate">{p.name}</span>{p.is_star && <Star size={12} className="shrink-0 fill-current" />}</p>
+                                <p className="truncate text-[12.5px] text-(--muted)">{kz(p.price)} · custo {kz(p.cost_price)}</p>
+                                <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${m.warn ? "border-(--ink)" : "border-(--line) text-(--muted)"}`}>{m.label}</span>
+                              </div>
+                              <button type="button" onClick={() => openEdit(p)} aria-label={`Editar ${p.name}`} className={iconButton}><Pencil size={16} /></button>
+                              <button type="button" onClick={() => setRemoving({ path: `products/${p.id}`, name: p.name })} aria-label={`Remover ${p.name}`} className={iconButton}><Trash2 size={16} /></button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </Card>
+                </>
+              )}
 
-          {tab === "qr" && (
-            <div className="space-y-4">
-              <div className={`${PANEL} flex flex-col items-center gap-6 sm:flex-row`}>
-                <Image src={qrUrl(menuUrl)} alt="QR do menu" width={192} height={192} unoptimized className="h-48 w-48" />
-                <div className="min-w-0 text-center sm:text-left">
-                  <h2 className="text-2xl font-semibold">Menu geral</h2>
-                  <p className="mt-1 text-sm text-[#080d16]/50">Imprime e coloca na entrada.</p>
-                  <p className="mt-3 break-all text-sm font-medium text-[#80652f]">{menuUrl}</p>
+              {tab === "categories" && (
+                <>
+                  <form onSubmit={(e) => { e.preventDefault(); if (category.trim()) void run(() => api(`${slug}/categories`, "POST", { name: category.trim(), sort_order: categories.length + 1 })).then((ok) => ok && setCategory("")); }} className="flex gap-2 [--fi-surface:var(--shell)]">
+                    <FloatingInput label="Nova categoria" required maxLength={80} value={category} onChange={(e) => setCategory(e.target.value)} className="flex-1" />
+                    <button disabled={busy} className={`${primary} !h-12`}>Adicionar</button>
+                  </form>
+                  <Card>
+                    {categories.length === 0 ? <Empty title="Sem categorias" /> : (
+                      <ul className="divide-y divide-(--line)">
+                        {categories.map((c) => (
+                          <li key={c.id} className="flex items-center justify-between py-2 pl-5 pr-2 text-[14px] font-medium">
+                            {c.name}
+                            <button type="button" onClick={() => setRemoving({ path: `categories/${c.id}`, name: c.name })} aria-label={`Remover ${c.name}`} className={iconButton}><Trash2 size={16} /></button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+                </>
+              )}
+
+              {tab === "qr" && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3 print:hidden [--fi-surface:var(--shell)]">
+                    <FloatingInput label="Número de mesas" type="number" min={1} max={60} value={tables} onChange={(e) => setTables(Math.min(60, Math.max(1, Number(e.target.value) || 1)))} className="w-44" />
+                    <button type="button" onClick={() => window.print()} className={primary}><Printer size={16} /> Imprimir</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-3">
+                    {Array.from({ length: tables }, (_, i) => String(i + 1).padStart(2, "0")).map((code) => (
+                      <div key={code} className="break-inside-avoid rounded-2xl border border-[#dfddd4] bg-[#f9f8f4] p-4 text-center text-[#1b1b1d]">
+                        <QRCodeSVG value={`${menuUrl}?table=${code}`} size={200} marginSize={0} bgColor="transparent" fgColor="#1b1b1d" className="h-auto w-full" />
+                        <p className="mt-3 text-[13px] font-semibold">Mesa {code}</p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {tab === "brand" && (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Card className="space-y-5 p-6">
+                    {([["primary", "Destaque"], ["background", "Fundo"], ["text", "Texto"]] as const).map(([key, label]) => (
+                      <label key={key} className="flex cursor-pointer items-center gap-4">
+                        <input type="color" value={brand[key]} onChange={(e) => setBrand({ ...brand, [key]: e.target.value })} className="h-12 w-12 cursor-pointer appearance-none bg-transparent p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-(--line) [&::-webkit-color-swatch-wrapper]:p-0" />
+                        <span className="text-[14px] font-medium">{label}<span className="block text-[12px] text-(--muted)">{brand[key].toUpperCase()}</span></span>
+                      </label>
+                    ))}
+                    <label className={`${secondary} w-full cursor-pointer`}>
+                      {brand.logo ? "Trocar logótipo" : "Escolher logótipo"}
+                      <input type="file" accept={IMAGES.join(",")} className="sr-only" onChange={(e) => pick(e, (logo) => setBrand((b) => ({ ...b, logo })))} />
+                    </label>
+                    <button type="button" disabled={busy} onClick={() => void run(() => api(`${slug}/branding`, "PATCH", { primary_color: brand.primary, background_color: brand.background, text_color: brand.text, logo_url: brand.logo || undefined }), "Marca guardada.")} className={`${primary} w-full`}>Guardar</button>
+                  </Card>
+                  <div className="rounded-2xl border border-(--line) p-8" style={{ background: brand.background, color: brand.text }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {brand.logo && <img src={mediaUrl(brand.logo)} alt="" className="mb-4 h-12 w-12 rounded-full object-cover" />}
+                    <p className="text-2xl font-semibold">{restaurant?.name || gate.access.name}</p>
+                    <p className="mt-6 font-medium">Prato do dia</p>
+                    <p style={{ color: brand.primary }} className="font-semibold">{kz(6500)}</p>
+                    <span className="mt-6 inline-block rounded-full px-5 py-2.5 text-[13px] font-semibold" style={{ background: brand.primary, color: brand.background }}>Pedir</span>
+                  </div>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
-                  const tableCode = String(n).padStart(2, "0");
-                  const url = `${menuUrl}?table=${tableCode}`;
-                  return (
-                    <div key={n} className="rounded-3xl bg-white p-4 text-center">
-                      <Image src={qrUrl(url)} alt={`Mesa ${n}`} width={200} height={200} unoptimized className="aspect-square w-full" />
-                      <p className="mt-3 text-sm font-semibold">Mesa {tableCode}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+              )}
+            </motion.div>
           )}
+        </main>
+      </div>
 
-          {tab === "brand" && (
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className={`${PANEL} space-y-6`}>
-                {[
-                  { key: "primary" as const, label: "Destaque", help: "Botões, preços, selos." },
-                  { key: "background" as const, label: "Fundo", help: "Cor de fundo do menu." },
-                  { key: "text" as const, label: "Texto", help: "Texto principal e títulos." },
-                ].map(({ key, label, help }) => (
-                  <label key={key} className="flex cursor-pointer items-center gap-4">
-                    <input
-                      type="color"
-                      value={colors[key]}
-                      onChange={(e) => setColors({ ...colors, [key]: e.target.value })}
-                      className="h-14 w-14 cursor-pointer appearance-none border-0 bg-transparent p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-[#080d16]/10 [&::-webkit-color-swatch-wrapper]:p-0"
-                    />
-                    <span>
-                      <span className="block font-semibold">{label}</span>
-                      <span className="block text-sm text-[#080d16]/45">
-                        {help} {colors[key].toUpperCase()}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-                <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl bg-[#080d16]/[0.04] px-4 py-3">
-                  <span>
-                    <span className="block font-semibold">Logótipo</span>
-                    <span className="block text-sm text-[#080d16]/45">{logo ? "Escolhido. Carrega em Guardar." : "Aparece no topo do menu."}</span>
-                  </span>
-                  <span className="text-sm font-semibold">Escolher</span>
-                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadLogo} className="sr-only" />
-                </label>
-                <button onClick={saveBrand} className={PRIMARY}>
-                  Guardar
-                </button>
+      <nav aria-label="Principal" className="fixed inset-x-2 bottom-2 z-40 grid grid-cols-5 rounded-full border border-(--line) bg-(--card) p-1 shadow-(--shadow-up) md:hidden print:hidden">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-label={t.label} aria-current={tab === t.id ? "page" : undefined} className={`flex h-11 items-center justify-center rounded-full ${tab === t.id ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
+            <t.icon size={18} strokeWidth={1.6} />
+          </button>
+        ))}
+      </nav>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent data-gc={theme} data-lenis-prevent className="max-h-[92dvh] max-w-md overflow-y-auto rounded-3xl border-(--line) bg-(--card) text-(--ink) [--fi-surface:var(--card)]">
+          <DialogHeader><DialogTitle>{editing?.id ? "Editar produto" : "Novo produto"}</DialogTitle></DialogHeader>
+          {editing && (
+            <form onSubmit={saveProduct} className="space-y-4">
+              <FloatingInput label="Nome" required maxLength={255} value={editing.form.name} onChange={(e) => set({ name: e.target.value })} />
+              <textarea aria-label="Descrição" placeholder="Descrição" rows={3} maxLength={500} value={editing.form.description} onChange={(e) => set({ description: e.target.value })} className="w-full resize-none rounded-xl border border-(--fi-border) bg-transparent p-3 text-base outline-none focus:border-(--fi-focus)" />
+              <div className="grid grid-cols-2 gap-3">
+                <FloatingInput label="Preço (Kz)" required type="number" min={1} inputMode="numeric" value={editing.form.price} onChange={(e) => set({ price: e.target.value })} />
+                <FloatingInput label="Custo (Kz)" type="number" min={0} inputMode="numeric" value={editing.form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} />
               </div>
-
-              {/* pré-visualização das cores */}
-              <div className="rounded-3xl p-8 transition-colors" style={{ background: colors.background, color: colors.text }}>
-                <p className="text-2xl font-semibold">{restaurant?.name || "O teu menu"}</p>
-                <p className="mt-6 font-medium">Prato do dia</p>
-                <p className="font-semibold" style={{ color: colors.primary }}>
-                  {fmt(6500)}
-                </p>
-                <span className="mt-6 inline-block rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: colors.primary, color: colors.background }}>
-                  Pedir
+              <FloatingSelect label="Categoria" required value={editing.form.category_id} onChange={(e) => set({ category_id: e.target.value })}>
+                <option value="">Escolher</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </FloatingSelect>
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-(--line) p-3 text-[13px]">
+                <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-(--soft)">
+                  {editing.form.image_url && <Image src={mediaUrl(editing.form.image_url)} alt="" fill unoptimized sizes="48px" className="object-cover" />}
                 </span>
-              </div>
-            </div>
+                {editing.form.image_url ? "Trocar fotografia" : "Juntar fotografia"}
+                <input type="file" accept={IMAGES.join(",")} className="sr-only" onChange={(e) => pick(e, (image_url) => set({ image_url }))} />
+              </label>
+              <label className="flex items-center gap-3 text-[13px]">
+                <input type="checkbox" checked={editing.form.is_star} onChange={(e) => set({ is_star: e.target.checked })} className="h-5 w-5 accent-(--strong)" />
+                Destacar no topo do menu
+              </label>
+              <button disabled={busy} className={`${primary} w-full !h-12`}>{busy ? "A guardar..." : "Guardar"}</button>
+            </form>
           )}
-        </motion.div>
-      </main>
-
-      <Dialog open={productModal} onOpenChange={setProductModal}>
-        <DialogContent data-lenis-prevent className="max-h-[90svh] max-w-md overflow-y-auto rounded-[28px] border-0 bg-[#f3f1eb] text-[#080d16]">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-semibold">
-              {editing ? "Editar produto" : "Novo produto"}
-            </DialogTitle>
-          </DialogHeader>
-
-          <form onSubmit={saveProduct} className="mt-2 space-y-4">
-            <label className="block">
-              <span className={LABEL}>Nome</span>
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} />
-            </label>
-
-            <label className="block">
-              <span className={LABEL}>Descrição</span>
-              <textarea
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                rows={2}
-                className={`${FIELD} !h-auto resize-none py-3`}
-              />
-            </label>
-
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className={LABEL}>Preço (Kz)</span>
-                <input required type="number" inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={FIELD} />
-              </label>
-              <label className="block">
-                <span className={LABEL}>Custo / CMV (Kz)</span>
-                <input type="number" inputMode="numeric" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} className={FIELD} />
-              </label>
-            </div>
-
-            <div>
-              <span className={LABEL}>Categoria</span>
-              <Select value={form.category_id} onValueChange={(v) => setForm({ ...form, category_id: v })}>
-                <SelectTrigger className="!h-12 w-full rounded-2xl border-0 bg-[#080d16]/[0.04]">
-                  <SelectValue placeholder="Escolher" />
-                </SelectTrigger>
-                <SelectContent data-lenis-prevent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <label className="block">
-              <span className={LABEL}>Imagem</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleUpload}
-                className="w-full text-sm text-[#080d16]/60 file:mr-4 file:rounded-full file:border-0 file:bg-white file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-[#080d16]"
-              />
-            </label>
-            {uploading && <p className="text-xs text-[#080d16]/50">A enviar...</p>}
-            {form.image_url && (
-              <Image src={mediaUrl(form.image_url)} alt="Pré-visualização" width={80} height={80} unoptimized className="h-20 w-20 rounded-2xl object-cover" />
-            )}
-
-            <label className="flex cursor-pointer items-center gap-3 py-1">
-              <input type="checkbox" checked={form.is_star} onChange={(e) => setForm({ ...form, is_star: e.target.checked })} className="h-5 w-5 accent-[#080d16]" />
-              <span className="text-sm">Marcar como produto estrela</span>
-            </label>
-
-            <button type="submit" className={`${PRIMARY} w-full`}>
-              {editing ? "Guardar alterações" : "Criar produto"}
-            </button>
-          </form>
         </DialogContent>
       </Dialog>
+
+      {removing && (
+        <Confirm title={`Remover ${removing.name}?`} action="Remover" onCancel={() => setRemoving(null)} onConfirm={() => { const r = removing; setRemoving(null); void run(() => api(r.path, "DELETE"), "Removido."); }}>
+          Deixa de aparecer no menu.
+        </Confirm>
+      )}
+      <Toast message={notice} onClose={() => setNotice("")} />
     </div>
   );
 }
