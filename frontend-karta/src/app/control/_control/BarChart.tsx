@@ -22,7 +22,7 @@ function accumulate(points: Point[]) {
   });
 }
 
-export function BarChart({ points, monthly, cumulative, hidden }: { points: Point[]; monthly: boolean; cumulative?: boolean; hidden?: boolean }) {
+export function BarChart({ points, monthly, cumulative, hidden, unit = ["pagamento", "pagamentos"] }: { points: Point[]; monthly: boolean; cumulative?: boolean; hidden?: boolean; unit?: [string, string] }) {
   const value = (v: number) => (hidden ? "••••" : kz(v));
   const [hover, setHover] = useState<number | null>(null);
   const data = cumulative ? accumulate(points) : points;
@@ -69,7 +69,7 @@ export function BarChart({ points, monthly, cumulative, hidden }: { points: Poin
               <p className="mt-0.5 text-[15px] font-semibold tabular-nums">{value(active.value)}</p>
               {!cumulative && active.count > 0 && (
                 <p className="truncate text-[12px] text-(--muted)">
-                  {num(active.count)} {active.count === 1 ? "pagamento" : "pagamentos"}
+                  {num(active.count)} {active.count === 1 ? unit[0] : unit[1]}
                   {active.names.length > 0 && `: ${active.names.join(", ")}`}
                 </p>
               )}

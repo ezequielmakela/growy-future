@@ -25,7 +25,7 @@ def day_range(day):
 
 
 def merge_branding(restaurant):
-    base = {"primary_color": "#b89a62", "background_color": "#f3f1eb", "text_color": "#101b30"}
+    base = {"primary_color": "#1b1b1d", "background_color": "#f3f1eb", "text_color": "#1b1b1d"}
     base.update(restaurant.branding or {})
     return base
 

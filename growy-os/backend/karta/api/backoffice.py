@@ -1,10 +1,11 @@
 import os
 import re
 import uuid
+from collections import defaultdict
 from datetime import timedelta
 
 from django.conf import settings
-from django.db.models import Sum
+from django.db.models import DecimalField, F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import File, Router
@@ -95,6 +96,150 @@ def dashboard(request, slug: str):
         "revenue_today": total(orders_today.filter(payment_status="paid")),
         "top_products": [{"name": t["product__name"], "count": t["count"]} for t in top],
         "chart_data": chart,
+    }
+
+
+PERIODS = ("today", "month", "30d", "year", "all")
+
+
+def period_ranges(period, today, first):
+    """(início, fim do eixo, início anterior, fim anterior). Datas inclusivas."""
+    if period == "today":
+        return today, today, today - timedelta(days=1), today - timedelta(days=1)
+    if period == "month":
+        start = today.replace(day=1)
+        end = (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        last = start - timedelta(days=1)
+        previous = last.replace(day=1)
+        return start, end, previous, min(previous + timedelta(days=today.day - 1), last)
+    if period == "30d":
+        start = today - timedelta(days=29)
+        return start, today, start - timedelta(days=30), start - timedelta(days=1)
+    if period == "year":
+        start = today.replace(month=1, day=1)
+        day = 28 if (today.month, today.day) == (2, 29) else today.day
+        return start, today.replace(month=12, day=31), start.replace(year=start.year - 1), today.replace(year=today.year - 1, day=day)
+    return first, today, None, None
+
+
+def buckets(start, end, monthly):
+    day = start.replace(day=1) if monthly else start
+    while day <= end:
+        yield day
+        day = (day + timedelta(days=32)).replace(day=1) if monthly else day + timedelta(days=1)
+
+
+@router.get("/{slug}/metrics")
+def metrics(request, slug: str, period: str = "month"):
+    restaurant = panel(request, slug, MANAGE)
+    if period not in PERIODS:
+        raise HttpError(400, "Período inválido.")
+
+    orders = Order.objects.filter(restaurant=restaurant)
+    today = timezone.localdate()
+    oldest = orders.order_by("created_at").values_list("created_at", flat=True).first()
+    first = timezone.localdate(oldest) if oldest else today
+    start, end, previous_start, previous_end = period_ranges(period, today, first)
+
+    # "Hoje" mostra 14 dias, para o dia ter contexto
+    chart_start = today - timedelta(days=13) if period == "today" else start
+    monthly = (end - chart_start).days > 92
+    since = min(d for d in (chart_start, previous_start, start) if d)
+
+    rows = [
+        (timezone.localtime(created), float(amount), state, payment)
+        for created, amount, state, payment in orders.filter(created_at__gte=day_range(since)[0]).values_list(
+            "created_at", "total_amount", "status", "payment_status"
+        )
+    ]
+
+    def valid(row):
+        return row[2] != "cancelled" and row[3] != "refunded"
+
+    def between(a, b):
+        return [r for r in rows if a <= r[0].date() <= b]
+
+    def summary(chosen):
+        good = [r for r in chosen if valid(r)]
+        paid = [r[1] for r in good if r[3] == "paid"]
+        unpaid = [r[1] for r in good if r[3] == "pending"]
+        return {
+            "sales": sum(paid),
+            "orders": len(good),
+            "ticket": sum(paid) / len(paid) if paid else 0,
+            "unpaid": sum(unpaid),
+            "cancelled": sum(1 for r in chosen if r[2] == "cancelled"),
+        }
+
+    current = between(start, today)
+    now = summary(current)
+    then = summary(between(previous_start, previous_end)) if previous_start else None
+
+    def card(key):
+        change = None
+        if then and then[key]:
+            change = round((now[key] - then[key]) / then[key] * 100, 1)
+        return {"value": now[key], "change": change}
+
+    def key(day):
+        return day.replace(day=1) if monthly else day
+
+    sold = defaultdict(lambda: [0.0, 0])
+    for r in rows:
+        day = r[0].date()
+        if valid(r) and r[3] == "paid":
+            sold[day][0] += r[1]
+            sold[day][1] += 1
+
+    grouped = defaultdict(lambda: [0.0, 0])
+    for day, (value, count) in sold.items():
+        if chart_start <= day <= today:
+            grouped[key(day)][0] += value
+            grouped[key(day)][1] += count
+
+    # a mesma posição no período anterior, para comparar lado a lado
+    axis, earlier = [], defaultdict(float)
+    if previous_start and period != "today":
+        last = previous_start.replace(month=12, day=31) if period == "year" else start - timedelta(days=1)
+        axis = list(buckets(previous_start, last, monthly))
+        for day, (value, _) in sold.items():
+            if previous_start <= day <= last:
+                earlier[key(day)] += value
+
+    series = []
+    for index, bucket in enumerate(buckets(chart_start, end, monthly)):
+        previous = None
+        if period == "today":
+            previous = sold.get(bucket - timedelta(days=1), (0.0, 0))[0]
+        elif index < len(axis):
+            previous = earlier.get(axis[index], 0.0)
+        value, count = grouped.get(bucket, (0.0, 0))
+        series.append({"date": bucket.isoformat(), "value": value, "previous": previous, "count": count, "names": [], "future": bucket > today})
+
+    hours = defaultdict(int)
+    for r in current:
+        if valid(r):
+            hours[r[0].hour] += 1
+
+    top = (
+        OrderItem.objects.filter(order__restaurant=restaurant, order__created_at__gte=day_range(start)[0])
+        .exclude(order__status="cancelled")
+        .exclude(order__payment_status="refunded")
+        .values("product_id", "product__name", "product__image_url")
+        .annotate(qty=Sum("quantity"), total=Sum(F("quantity") * F("unit_price"), output_field=DecimalField()))
+        .order_by("-qty")[:5]
+    )
+
+    return {
+        "period": period,
+        "granularity": "month" if monthly else "day",
+        **{k: card(k) for k in ("sales", "orders", "ticket", "unpaid", "cancelled")},
+        "series": series,
+        "hours": [{"hour": h, "orders": hours[h]} for h in range(min(hours), max(hours) + 1)] if hours else [],
+        "top": [
+            {"name": t["product__name"], "image_url": t["product__image_url"], "quantity": t["qty"], "total": float(t["total"] or 0)}
+            for t in top
+        ],
     }
 
 

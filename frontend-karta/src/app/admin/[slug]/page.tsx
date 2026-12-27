@@ -5,13 +5,14 @@ import { useParams, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChartColumn, ChefHat, ExternalLink, LogOut, Moon, Palette, Pencil, Plus, Printer, QrCode, RefreshCw, Star, Sun, Tag, Trash2, Users, Utensils } from "lucide-react";
+import { ChefHat, ExternalLink, House, LogOut, Moon, Pencil, Plus, Printer, QrCode, RefreshCw, Settings, Star, Sun, Trash2, Users, Utensils } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { AdminStats, CategorySimple, Product, Restaurant } from "@/types";
+import type { CategorySimple, Product, Restaurant } from "@/types";
 import { Logo } from "@/app/control/_control/Logo";
-import { Card, EASE, Empty, iconButton, primary, secondary } from "@/app/control/_control/ui";
-import { CountUp } from "@/components/growy/CountUp";
+import { Card, EASE, Empty, Segmented, iconButton, primary, secondary } from "@/app/control/_control/kit";
+import "@/app/control/_control/control.css";
+import { Overview } from "./_admin/Overview";
+import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FloatingInput, FloatingSelect } from "@/components/ui/floating-input";
@@ -21,14 +22,15 @@ import { API, mediaUrl } from "@/lib/api";
 import { authFetch } from "@/lib/session";
 
 const ROLES: readonly Role[] = ["owner", "manager"];
-const TABS = [
-  { id: "overview", label: "Início", icon: ChartColumn },
-  { id: "menu", label: "Cardápio", icon: Utensils },
-  { id: "categories", label: "Categorias", icon: Tag },
-  { id: "qr", label: "QR das mesas", icon: QrCode },
-  { id: "brand", label: "Marca", icon: Palette },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
+/* cada entrada de um submenu abre o seu próprio ecrã */
+const GROUPS: (Group & { id: string })[] = [
+  { id: "home", label: "Início", icon: House, items: [{ id: "overview", label: "Visão geral" }] },
+  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "categories", label: "Categorias" }] },
+  { id: "room", label: "Salão", icon: QrCode, items: [{ id: "qr", label: "QR das mesas" }] },
+  { id: "settings", label: "Definições", icon: Settings, items: [{ id: "brand", label: "Marca" }] },
+];
+const TABS = GROUPS.flatMap((g) => g.items);
+type Tab = "overview" | "menu" | "categories" | "qr" | "brand";
 
 const num = (v: number) => new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 0 }).format(v);
 const kz = (v?: number) => `${num(Number(v) || 0)} Kz`;
@@ -71,12 +73,11 @@ export default function AdminPage() {
   const [theme, toggleTheme] = useTheme("growy:admin-theme", "light");
   /* cada secção tem o seu endereço: voltar e actualizar a página funcionam */
   const view = useSearchParams().get("v");
-  const tab: Tab = TABS.find((t) => t.id === view)?.id ?? "overview";
+  const tab: Tab = (TABS.find((t) => t.id === view)?.id as Tab) ?? "overview";
   const setTab = (next: Tab) => window.history.pushState(null, "", next === "overview" ? window.location.pathname : `?v=${next}`);
   const [stamp, setStamp] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
-  const [stats, setStats] = useState<AdminStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategorySimple[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,8 +92,7 @@ export default function AdminPage() {
 
   const load = useCallback(async () => {
     try {
-      const [s, p, c] = await Promise.all([api<AdminStats>(`${slug}/dashboard`), api<Product[]>(`${slug}/products`), api<CategorySimple[]>(`${slug}/categories`)]);
-      setStats(s);
+      const [p, c] = await Promise.all([api<Product[]>(`${slug}/products`), api<CategorySimple[]>(`${slug}/categories`)]);
       setProducts(p);
       setCategories(c);
     } catch (e) {
@@ -163,100 +163,41 @@ export default function AdminPage() {
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const menuUrl = `${origin}/karta/${slug}`;
-  const orders = stats?.total_orders_today ?? 0;
-  const top = stats?.top_products?.slice(0, 5) ?? [];
-  const best = Math.max(1, ...top.map((t) => t.count));
   const links = [
     { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(gate.access.role === "owner" ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
   ];
-  const item = "flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors";
-  const title = TABS.find((t) => t.id === tab)!.label;
+  const group = GROUPS.find((g) => g.items.some((i) => i.id === tab))!;
+  const logout = () => void signOut().catch((e: Error) => setNotice(e.message));
 
   return (
-    <div data-gc={theme} className="gc-root flex min-h-dvh gap-3 bg-(--bg) p-2 text-(--ink) antialiased md:h-dvh md:overflow-hidden md:p-3 print:h-auto print:overflow-visible print:bg-white print:p-0">
-      <aside className="hidden w-[232px] shrink-0 flex-col p-3 md:flex print:!hidden">
-        <div className="flex h-12 items-center px-1"><Logo height={28} maxWidth={140} /></div>
-        <p className="mt-3 truncate rounded-xl border border-(--line) bg-(--card) px-3 py-2.5 text-[13px] font-semibold">{gate.access.name}</p>
-        <nav aria-label="Principal" className="mt-4 space-y-1">
-          {TABS.map((t) => (
-            <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`${item} w-full ${tab === t.id ? "bg-(--soft) text-(--ink)" : "text-(--muted) hover:bg-(--soft) hover:text-(--ink)"}`}>
-              <t.icon size={17} strokeWidth={1.6} /> {t.label}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-auto space-y-1 border-t border-(--line) pt-3">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className={`${item} text-(--muted) hover:bg-(--soft) hover:text-(--ink)`}><l.icon size={17} strokeWidth={1.6} /> {l.label}</Link>
-          ))}
-          <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} className={`${item} w-full text-(--muted) hover:bg-(--soft) hover:text-(--ink)`}><LogOut size={17} strokeWidth={1.6} /> Terminar sessão</button>
-        </div>
-      </aside>
+    <div data-gc={theme} className="gc-root gc-control flex h-dvh overflow-hidden bg-(--bg) text-(--ink) antialiased print:h-auto print:overflow-visible print:bg-white">
+      <Rail groups={GROUPS} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} name={gate.access.name} onLogout={logout} />
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <header className="flex h-12 shrink-0 items-center gap-1 px-2 print:hidden">
-          <h1 className="mr-auto truncate text-[15px] font-semibold">{title}</h1>
+      <div className="flex min-w-0 flex-1 flex-col p-2 md:py-3 md:pl-4 md:pr-3 print:p-0">
+        <header className="mb-2 flex h-11 shrink-0 items-center gap-1 px-1 md:mb-3 print:hidden">
+          <h1 className="mr-auto flex min-w-0 items-center gap-2 text-[13px]">
+            <span className="hidden text-(--muted) sm:block">{group.label} /</span>
+            <span className="truncate font-medium">{TABS.find((t) => t.id === tab)!.label}</span>
+          </h1>
           <button type="button" onClick={refresh} disabled={refreshing} aria-label="Actualizar" className={iconButton}><RefreshCw size={17} strokeWidth={1.6} className={refreshing ? "animate-spin" : ""} /></button>
-          <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
+          <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>
           {links.map((l) => (
             <Link key={l.href} href={l.href} aria-label={l.label} className={`${iconButton} md:!hidden`}><l.icon size={18} /></Link>
           ))}
-          <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} aria-label="Terminar sessão" className={`${iconButton} md:!hidden`}><LogOut size={18} /></button>
+          <button type="button" onClick={logout} aria-label="Terminar sessão" className={`${iconButton} md:!hidden`}><LogOut size={18} /></button>
         </header>
 
-        <main data-lenis-prevent className="gc-scroll min-h-0 flex-1 rounded-[24px] border border-(--line) bg-(--shell) p-4 pb-24 md:overflow-y-auto md:p-7 print:overflow-visible print:border-0 print:bg-white print:p-0">
+        <main data-lenis-prevent className="gc-scroll min-h-0 flex-1 overflow-y-auto rounded-[24px] border border-(--line) bg-(--shell) [--fi-surface:var(--shell)] print:overflow-visible print:border-0 print:bg-white">
           {loading ? (
             <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
           ) : (
-            <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} className="mx-auto max-w-5xl space-y-4">
-              {tab === "overview" && (
-                <>
-                  <div className="px-1 pb-2">
-                    <p className="text-[13px] text-(--muted)">Vendas de hoje</p>
-                    <p className="mt-2 flex items-baseline gap-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[48px]">
-                      {stats ? <CountUp key={stamp} value={Number(stats.revenue_today) || 0} /> : "—"}
-                      <span className="text-[16px] font-medium tracking-normal text-(--muted)">Kz</span>
-                    </p>
-                  </div>
-                  <Card className="grid grid-cols-2 divide-x divide-(--line)">
-                    {[{ label: "Pedidos hoje", value: orders }, { label: "Valor médio (Kz)", value: orders ? Math.round((Number(stats?.revenue_today) || 0) / orders) : 0 }].map((s) => (
-                      <div key={s.label} className="px-5 py-4">
-                        <p className="text-[12px] text-(--muted)">{s.label}</p>
-                        <p className="mt-1.5 text-[20px] font-semibold tracking-[-0.02em]"><CountUp key={stamp} value={s.value} /></p>
-                      </div>
-                    ))}
-                  </Card>
-                  <Card className="p-5">
-                    <h3 className="text-[13px] font-medium">Vendas</h3>
-                    <div className="mt-4 h-60">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart key={stamp} data={stats?.chart_data ?? []} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                          <CartesianGrid vertical={false} stroke="var(--line)" />
-                          <XAxis dataKey="name" tick={{ fill: "var(--muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
-                          <YAxis width={52} tickFormatter={(v: number) => new Intl.NumberFormat("pt-AO", { notation: "compact" }).format(v)} tick={{ fill: "var(--muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
-                          <Tooltip cursor={{ fill: "var(--soft)" }} formatter={(v) => [kz(Number(v)), "Vendas"]} contentStyle={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, fontSize: 12 }} itemStyle={{ color: "var(--ink)" }} />
-                          <Bar dataKey="vendas" fill="var(--strong)" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </Card>
-                  <Card className="p-5">
-                    <h3 className="text-[13px] font-medium">Mais pedidos</h3>
-                    {top.length === 0 ? <Empty title="Ainda sem pedidos" /> : (
-                      <ul className="mt-4 space-y-3">
-                        {top.map((t) => (
-                          <li key={t.name} className="grid grid-cols-[minmax(0,140px)_1fr_auto] items-center gap-3 text-[13px]">
-                            <span className="truncate">{t.name}</span>
-                            <span className="h-2 overflow-hidden rounded-full bg-(--soft)"><motion.span initial={{ width: 0 }} animate={{ width: `${(t.count / best) * 100}%` }} transition={{ duration: 1.1, ease: EASE }} className="block h-full rounded-full bg-(--strong)" /></span>
-                            <b className="tabular-nums">{t.count}×</b>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Card>
-                </>
+            <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} className="mx-auto max-w-[1240px] space-y-4 p-4 pb-24 sm:p-6 lg:p-8 print:p-0">
+              {group.items.length > 1 && (
+                <div className="flex md:hidden"><Segmented value={tab} options={group.items.map((i) => [i.id as Tab, i.label])} onChange={setTab} /></div>
               )}
+              {tab === "overview" && <Overview slug={slug} stamp={stamp} />}
 
               {tab === "menu" && (
                 <>
@@ -358,16 +299,16 @@ export default function AdminPage() {
         </main>
       </div>
 
-      <nav aria-label="Principal" className="fixed inset-x-2 bottom-2 z-40 grid grid-cols-5 rounded-full border border-(--line) bg-(--card) p-1 shadow-(--shadow-up) md:hidden print:hidden">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-label={t.label} aria-current={tab === t.id ? "page" : undefined} className={`flex h-11 items-center justify-center rounded-full ${tab === t.id ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
-            <t.icon size={18} strokeWidth={1.6} />
+      <nav aria-label="Principal" className="fixed inset-x-2 bottom-2 z-40 grid grid-cols-4 rounded-full border border-(--line) bg-(--card) p-1 shadow-(--shadow-up) md:hidden print:hidden">
+        {GROUPS.map((g) => (
+          <button key={g.id} type="button" onClick={() => setTab(g.items[0].id as Tab)} aria-label={g.label} aria-current={g === group ? "page" : undefined} className={`flex h-11 items-center justify-center rounded-full ${g === group ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
+            <g.icon size={18} strokeWidth={1.6} />
           </button>
         ))}
       </nav>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent data-gc={theme} data-lenis-prevent className="max-h-[92dvh] max-w-md overflow-y-auto rounded-3xl border-(--line) bg-(--card) text-(--ink) [--fi-surface:var(--card)]">
+        <DialogContent data-gc={theme} data-lenis-prevent className="gc-control max-h-[92dvh] max-w-md overflow-y-auto rounded-3xl border-(--line) bg-(--card) text-(--ink) [--fi-surface:var(--card)]">
           <DialogHeader><DialogTitle>{editing?.id ? "Editar produto" : "Novo produto"}</DialogTitle></DialogHeader>
           {editing && (
             <form onSubmit={saveProduct} className="space-y-4">
