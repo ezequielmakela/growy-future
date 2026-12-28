@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -12,13 +12,15 @@ import { API, mediaUrl } from "@/lib/api";
 import { authFetch } from "@/lib/session";
 import "@/app/control/_control/theme.css";
 
-type Setup = { name: string; logo: boolean; dishes: number; demo: boolean };
+/* as cores da marca, só neste ecrã */
+const BRAND = { "--shell": "#f3f1eb", "--ink": "#101c30", "--muted": "#5e636b", "--line": "#dcd9d0", "--soft": "#e9e6de", "--strong": "#101c30", "--on-strong": "#f3f1eb", "--fi-surface": "#f3f1eb", "--fi-border": "#d3d0c6", "--fi-focus": "#101c30", "--fi-label": "#5e636b" } as CSSProperties;
 
-const GOAL = 3;
+type Setup = { name: string; logo: boolean; dishes: number; demo: boolean; city?: string };
+
 const EMPTY = { name: "", price: "", cost: "" };
 const IMAGES = "image/png,image/jpeg,image/webp";
 const EASE = [0.32, 0.72, 0, 1] as const;
-const STEPS = ["Boas-vindas", "Logótipo", "Pratos", "Mesas", "Equipa", "No ar"];
+const STEPS = ["O teu restaurante", "O teu menu", "As tuas mesas"];
 const BUTTON = "flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-medium transition-[transform,opacity] duration-300 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40";
 const MAIN = `${BUTTON} bg-(--strong) text-(--on-strong)`;
 const LINE = `${BUTTON} border border-(--line) text-(--ink)`;
@@ -41,6 +43,7 @@ export default function ComecarPage() {
   const [dish, setDish] = useState(EMPTY);
   const [photo, setPhoto] = useState<File | null>(null);
   const [logo, setLogo] = useState("");
+  const [city, setCity] = useState("");
   const [tables, setTables] = useState(8);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,7 +61,10 @@ export default function ComecarPage() {
     const t = setTimeout(() => {
       /* quem já começou retoma onde ficou */
       refresh()
-        .then((d) => setStep(d.dishes >= GOAL ? 3 : d.dishes > 0 ? 2 : d.logo ? 2 : 0))
+        .then((d) => {
+          setCity(d.city ?? "");
+          setStep(d.dishes > 0 ? 2 : 0);
+        })
         .catch((e: Error) => setError(e.message));
     }, 0);
     return () => clearTimeout(t);
@@ -111,14 +117,13 @@ export default function ComecarPage() {
       setDish(EMPTY);
       setPhoto(null);
       form.reset();
-      const d = await refresh();
-      if (d.dishes >= GOAL) go(3);
+      await refresh();
     });
   };
 
   if (!setup)
     return (
-      <main data-gc="dark" className="gc-root flex min-h-dvh flex-col items-center justify-center gap-4 bg-(--shell) px-6 text-center text-(--ink)">
+      <main style={BRAND} className="gc-font flex min-h-dvh flex-col items-center justify-center gap-4 bg-(--shell) px-6 text-center text-(--ink)">
         {error ? (
           <>
             <p role="alert" className="text-[14px]">{error}</p>
@@ -130,11 +135,19 @@ export default function ComecarPage() {
       </main>
     );
 
+  const saveRestaurant = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      if (city.trim() !== (setup?.city ?? "")) await call(`${slug}/profile`, json("PATCH", { city: city.trim() }));
+      go(1);
+    });
+  };
+
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const margin = Number(dish.price) > 0 && Number(dish.cost) > 0 ? Number(dish.price) - Number(dish.cost) : null;
 
   return (
-    <main data-gc="dark" className="gc-root flex min-h-dvh flex-col bg-(--shell) px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-(--ink) [--fi-surface:var(--shell)] print:bg-white print:text-black">
+    <main style={BRAND} className="gc-font flex min-h-dvh flex-col bg-(--shell) px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-(--ink) [--fi-surface:var(--shell)] print:bg-white print:text-black">
       <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col">
         <div className="flex h-10 items-center gap-3 print:hidden">
           <button type="button" onClick={() => go(step - 1)} disabled={step === 0} aria-label="Voltar" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-(--line) disabled:invisible">
@@ -142,7 +155,7 @@ export default function ComecarPage() {
           </button>
           <div role="progressbar" aria-label={`Passo ${step + 1} de ${STEPS.length}: ${STEPS[step]}`} aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={STEPS.length} className="flex flex-1 gap-1">
             {STEPS.map((s, i) => (
-              <span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i <= step ? "bg-(--strong)" : "bg-(--line)"}`} />
+              <span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i <= step ? "bg-[#a27b55]" : "bg-(--line)"}`} />
             ))}
           </div>
           <span className="w-10 text-right text-[12px] tabular-nums text-(--muted)">{step + 1}/{STEPS.length}</span>
@@ -152,70 +165,61 @@ export default function ComecarPage() {
           <motion.section key={step} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE }} className="flex flex-1 flex-col pt-10">
             {step === 0 && (
               <>
-                <Head title={`Bem-vindo, ${setup.name}`}>O teu acesso está activo. Em poucos minutos o teu menu fica no ar.</Head>
-                <ol className="mt-8 divide-y divide-(--line) border-y border-(--line)">
-                  {["O teu logótipo", "Três pratos que queres vender", "O QR das mesas", "A tua equipa"].map((t, i) => (
-                    <li key={t} className="flex items-center gap-4 py-4 text-[14px]">
-                      <span className="text-[12px] tabular-nums text-(--muted)">{i + 1}</span>
-                      {t}
-                    </li>
-                  ))}
-                </ol>
-                <div className="mt-auto pt-8">
-                  <button type="button" onClick={() => go(1)} className={MAIN}>Começar</button>
-                </div>
+                <Head title={`Bem-vindo, ${setup.name}`}>Três passos curtos e o teu menu fica no ar.</Head>
+                <form onSubmit={saveRestaurant} className="mt-8 flex flex-1 flex-col">
+                  <label className="flex cursor-pointer items-center gap-4 rounded-2xl border border-(--line) p-4 transition-colors hover:bg-(--soft) focus-within:border-(--muted)">
+                    <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--soft)">
+                      {busy ? (
+                        <NewtonsCradle color="var(--ink)" size={28} label="A enviar" />
+                      ) : logo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={mediaUrl(logo)} alt="O teu logótipo" className="h-full w-full object-cover" />
+                      ) : setup.logo ? (
+                        <Check size={22} strokeWidth={1.6} />
+                      ) : (
+                        <Camera size={22} strokeWidth={1.6} />
+                      )}
+                    </span>
+                    <span>
+                      <span className="block text-[14px] font-medium">{setup.logo ? "Trocar logótipo" : "Juntar logótipo"}</span>
+                      <span className="block text-[12px] text-(--muted)">Aparece no topo do menu. Podes juntar depois.</span>
+                    </span>
+                    <input type="file" accept={IMAGES} disabled={busy} className="sr-only" onChange={(e) => e.target.files?.[0] && saveLogo(e.target.files[0])} />
+                  </label>
+                  <div className="mt-5">
+                    <FloatingInput label="Cidade" maxLength={80} autoComplete="address-level2" autoCapitalize="words" value={city} onChange={(e) => setCity(e.target.value)} />
+                  </div>
+                  <div className="mt-auto pt-8">
+                    <button disabled={busy} className={MAIN}>Continuar</button>
+                  </div>
+                </form>
               </>
             )}
 
             {step === 1 && (
               <>
-                <Head title="O teu logótipo">É a primeira coisa que o cliente vê no menu.</Head>
-                <label className="mt-8 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border border-(--line) py-12 transition-colors hover:bg-(--soft) focus-within:border-(--muted)">
-                  {busy ? (
-                    <NewtonsCradle color="var(--ink)" size={32} label="A enviar" />
-                  ) : logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={mediaUrl(logo)} alt="O teu logótipo" className="h-20 w-20 rounded-full object-cover" />
-                  ) : setup.logo ? (
-                    <Check size={26} strokeWidth={1.6} />
-                  ) : (
-                    <Camera size={26} strokeWidth={1.6} />
-                  )}
-                  <span className="text-[14px] font-medium">{setup.logo ? "Trocar imagem" : "Escolher imagem"}</span>
-                  <input type="file" accept={IMAGES} disabled={busy} className="sr-only" onChange={(e) => e.target.files?.[0] && saveLogo(e.target.files[0])} />
-                </label>
-                <div className="mt-auto pt-8">
-                  <button type="button" onClick={() => go(2)} className={setup.logo ? MAIN : LINE}>{setup.logo ? "Continuar" : "Ainda não tenho"}</button>
+                <Head title={setup.dishes ? `${setup.dishes} ${setup.dishes === 1 ? "prato guardado" : "pratos guardados"}` : "O teu primeiro prato"}>{setup.dishes ? "Junta outro ou continua." : "Começa pelo que mais queres vender."}</Head>
+                <form onSubmit={saveDish} className="mt-8 space-y-5">
+                  <FloatingInput label="Nome do prato" required maxLength={255} value={dish.name} onChange={(e) => setDish({ ...dish, name: e.target.value })} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <FloatingInput label="Preço (Kz)" required type="number" min="1" inputMode="numeric" value={dish.price} onChange={(e) => setDish({ ...dish, price: e.target.value })} />
+                    <FloatingInput label="Custo (Kz)" type="number" min="0" inputMode="numeric" value={dish.cost} onChange={(e) => setDish({ ...dish, cost: e.target.value })} />
+                  </div>
+                  <p className="text-[12px] text-(--muted)">{margin === null ? "O custo é quanto gastas para fazer o prato. O cliente nunca o vê." : `Sobram ${margin.toLocaleString("pt-AO")} Kz em cada venda deste prato.`}</p>
+                  <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-(--line) text-[13px] hover:bg-(--soft) focus-within:border-(--muted)">
+                    <Camera size={16} strokeWidth={1.6} />
+                    <span className="max-w-64 truncate">{photo ? photo.name : "Juntar fotografia"}</span>
+                    <input type="file" accept={IMAGES} className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+                  </label>
+                  <button disabled={busy} className={setup.dishes ? LINE : MAIN}>{busy ? "A guardar..." : "Guardar prato"}</button>
+                </form>
+                <div className="mt-auto pt-4">
+                  <button type="button" onClick={() => go(2)} className={setup.dishes ? MAIN : "w-full py-3 text-[13px] text-(--muted)"}>{setup.dishes ? "Continuar" : "Fazer depois"}</button>
                 </div>
               </>
             )}
 
             {step === 2 && (
-              <>
-                <Head title={setup.dishes >= GOAL ? "Pratos guardados" : `Prato ${setup.dishes + 1} de ${GOAL}`}>Os que mais queres vender. Vão aparecer em destaque no menu.</Head>
-                {setup.dishes < GOAL && (
-                  <form onSubmit={saveDish} className="mt-8 space-y-5">
-                    <FloatingInput label="Nome do prato" required maxLength={255} value={dish.name} onChange={(e) => setDish({ ...dish, name: e.target.value })} />
-                    <div className="grid grid-cols-2 gap-3">
-                      <FloatingInput label="Preço (Kz)" required type="number" min="1" inputMode="numeric" value={dish.price} onChange={(e) => setDish({ ...dish, price: e.target.value })} />
-                      <FloatingInput label="Custo (Kz)" type="number" min="0" inputMode="numeric" value={dish.cost} onChange={(e) => setDish({ ...dish, cost: e.target.value })} />
-                    </div>
-                    <p className="text-[12px] text-(--muted)">{margin === null ? "O custo é quanto gastas para fazer o prato. O cliente nunca o vê." : `Sobram ${margin.toLocaleString("pt-AO")} Kz em cada venda deste prato.`}</p>
-                    <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-(--line) text-[13px] hover:bg-(--soft) focus-within:border-(--muted)">
-                      <Camera size={16} strokeWidth={1.6} />
-                      <span className="max-w-64 truncate">{photo ? photo.name : "Juntar fotografia"}</span>
-                      <input type="file" accept={IMAGES} className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-                    </label>
-                    <button disabled={busy} className={MAIN}>{busy ? "A guardar..." : "Guardar prato"}</button>
-                  </form>
-                )}
-                <div className="mt-auto pt-4">
-                  <button type="button" onClick={() => go(3)} className={setup.dishes >= GOAL ? MAIN : "w-full py-3 text-[13px] text-(--muted)"}>{setup.dishes >= GOAL ? "Continuar" : "Fazer depois"}</button>
-                </div>
-              </>
-            )}
-
-            {step === 3 && (
               <>
                 <Head title="O QR das mesas">Um código por mesa. O pedido chega à cozinha já com o número.</Head>
                 <div className="mt-8 flex items-center justify-between rounded-2xl border border-(--line) p-2 pl-5 print:hidden">
@@ -236,37 +240,6 @@ export default function ComecarPage() {
                 </div>
                 <div className="sticky bottom-0 mt-auto space-y-2 bg-(--shell) pt-4 print:hidden">
                   <button type="button" onClick={() => window.print()} className={LINE}><Printer size={15} /> Imprimir os códigos</button>
-                  <button type="button" onClick={() => go(4)} className={MAIN}>Continuar</button>
-                </div>
-              </>
-            )}
-
-            {step === 4 && (
-              <>
-                <Head title="A tua equipa">Cada pessoa entra com a sua própria conta. Nunca partilhes a tua palavra-passe.</Head>
-                <dl className="mt-8 divide-y divide-(--line) border-y border-(--line) text-[14px]">
-                  {[["Gerente", "Menu e gerência do dia"], ["Cozinha", "Só os pedidos"]].map(([k, v]) => (
-                    <div key={k} className="flex justify-between gap-3 py-4">
-                      <dt className="font-medium">{k}</dt>
-                      <dd className="text-(--muted)">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="mt-auto space-y-2 pt-8">
-                  <a href={`/equipa/${slug}`} target="_blank" rel="noreferrer" className={LINE}>Convidar a equipa</a>
-                  <button type="button" onClick={() => go(5)} className={MAIN}>Continuar</button>
-                </div>
-              </>
-            )}
-
-            {step === 5 && (
-              <>
-                <Head title="O teu menu está no ar">Faz um pedido de teste e vê-o chegar à cozinha.</Head>
-                <div className="mt-8 space-y-2">
-                  <a href={`/karta/${slug}?table=1`} target="_blank" rel="noreferrer" className={LINE}>Fazer um pedido de teste</a>
-                  <a href={`/kds/${slug}`} target="_blank" rel="noreferrer" className={LINE}>Abrir a cozinha</a>
-                </div>
-                <div className="mt-auto pt-8">
                   <button type="button" onClick={() => router.push(`/admin/${slug}`)} className={MAIN}>Abrir a Gerência</button>
                 </div>
               </>

@@ -1,0 +1,94 @@
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from ninja import Router
+from ninja.errors import HttpError
+from ninja.security import django_auth
+
+from .. import services
+from ..access import item, panel
+from ..models import Membership, Order
+from ..schemas import PaymentIn, StatusIn
+from ..security import ANY_STAFF, MANAGE
+
+router = Router(auth=django_auth)
+
+VALID_TRANSITIONS = {
+    "received": {"preparing", "delivered", "cancelled"},
+    "preparing": {"delivered", "cancelled"},
+    "delivered": {"cancelled"},
+    "cancelled": set(),
+}
+
+
+@router.get("/{slug}/orders")
+def list_orders(request, slug: str):
+    restaurant = panel(request, slug, ANY_STAFF)
+    # a cozinha vê pratos e mesas, não vê dinheiro
+    hide_money = Membership.objects.filter(
+        user=request.auth, restaurant=restaurant, role=Membership.Role.KITCHEN
+    ).exists()
+    orders = (
+        Order.objects.filter(restaurant=restaurant)
+        .filter(
+            Q(payment_status="pending", status__in=["received", "preparing"])
+            # entregue e por cobrar não pode desaparecer ao fim de umas horas
+            | Q(payment_status="pending", status="delivered", created_at__gte=services.day_start() - timedelta(days=1))
+            | Q(status="delivered", created_at__gte=timezone.now() - timedelta(hours=6))
+            | Q(payment_status="paid", created_at__gte=services.day_start())
+        )
+        .exclude(status="cancelled")
+        .exclude(payment_status="refunded")
+        .prefetch_related("items__product")
+        .order_by("created_at")
+    )
+    return [
+        {
+            "id": o.id,
+            "order_code": o.order_code,
+            "table_number": o.table_number,
+            "status": o.status,
+            "payment_status": o.payment_status,
+            "total_amount": None if hide_money else float(o.total_amount),
+            "created_at": o.created_at.isoformat(),
+            "items": [
+                {"id": i.id, "product_name": i.product.name, "quantity": i.quantity, "notes": i.notes}
+                for i in o.items.all()
+            ],
+        }
+        for o in orders
+    ]
+
+
+@router.patch("/orders/{order_id}/status")
+def set_status(request, order_id: int, payload: StatusIn):
+    # cancelar apaga uma venda: só dono e gerente
+    roles = MANAGE if payload.status == "cancelled" else ANY_STAFF
+    item(request, Order, order_id, roles)
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order_id)
+        if payload.status not in VALID_TRANSITIONS.get(order.status, set()):
+            raise HttpError(400, "Transição de estado inválida.")
+        if payload.status == "cancelled" and order.payment_status == "paid":
+            raise HttpError(409, "Este pedido está pago. Usa reembolsar.")
+        order.status = payload.status
+        order.save(update_fields=["status"])
+    return {"success": True, "status": order.status}
+
+
+@router.patch("/orders/{order_id}/payment")
+def set_paid(request, order_id: int, payload: PaymentIn):
+    item(request, Order, order_id, MANAGE)
+    order = services.mark_paid(order_id)
+    return {"success": True, "payment_status": order.payment_status, "status": order.status}
+
+
+@router.patch("/orders/{order_id}/refund")
+def refund_order(request, order_id: int):
+    order = item(request, Order, order_id, MANAGE)
+    if order.payment_status != "paid":
+        raise HttpError(409, "Só pedidos pagos podem ser reembolsados.")
+    services.refund(order_id)
+    return {"success": True}

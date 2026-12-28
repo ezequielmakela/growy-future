@@ -52,6 +52,14 @@ export default function EntrarPage() {
       if (signing) setError("Esta conta não entra por aqui.");
       return;
     }
+    /* primeira vez do dono: ainda não há pratos, começa pelo onboarding */
+    const first = data.restaurants?.[0];
+    if (signing && data.restaurants?.length === 1 && first && first.role === "owner" && !first.is_demo && !isBlocked(first.contract_status)) {
+      void fetch(`${API}/api/admin/${first.slug}/setup`, { credentials: "include", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s: { dishes: number } | null) => s?.dishes === 0 && router.replace(`/comecar/${first.slug}`))
+        .catch(() => {});
+    }
     setSession({ ...data, restaurants: data.restaurants ?? [] });
     setForm({ username: "", password: "" });
     setPending(false);

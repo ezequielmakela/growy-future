@@ -44,7 +44,7 @@ export function RevenueChart({ points, monthly, cumulative, hidden }: { points: 
   const money = (v: number) => (hidden ? "••••" : kz(v));
 
   return (
-    <div className="mt-4">
+    <div className="mt-4 text-(--hero-ink)">
       <p role="status" className="flex h-4 flex-wrap gap-x-3 text-[12px] tabular-nums text-(--hero-muted)">
         {point && (
           <>
@@ -57,30 +57,30 @@ export function RevenueChart({ points, monthly, cumulative, hidden }: { points: 
 
       <div className="relative mt-3 h-52 sm:h-64" onPointerLeave={() => setHover(null)}>
         {[0, 1, 2].map((i) => (
-          <div key={i} aria-hidden className="absolute inset-x-0 border-t border-white/[0.07]" style={{ top: `${i * 33.33}%` }} />
+          <div key={i} aria-hidden className="absolute inset-x-0 border-t border-current/10" style={{ top: `${i * 33.33}%` }} />
         ))}
         <span aria-hidden className="absolute right-0 top-1 text-[11px] text-(--hero-muted)">{hidden ? "" : compact(top)}</span>
 
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
           <defs>
             <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#f3f1eb" stopOpacity="0.26" />
-              <stop offset="1" stopColor="#f3f1eb" stopOpacity="0" />
+              <stop offset="0" stopColor="currentColor" stopOpacity="0.2" />
+              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {hasOld && <path d={old} fill="none" stroke="#f3f1eb" strokeOpacity="0.28" strokeWidth="1.5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />}
+          {hasOld && <path d={old} fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />}
           {now.length > 1 && (
             <>
               <path className="gc-fade" d={`${line} L${x(now[now.length - 1].i)},${H} L${x(now[0].i)},${H} Z`} fill={`url(#${fill})`} />
-              <path className="gc-glow gc-reveal" d={line} fill="none" stroke="#fbfaf6" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              <path className="gc-glow gc-reveal" d={line} fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             </>
           )}
         </svg>
 
         {point && shown !== null && !point.future && (
           <>
-            {hover !== null && <div aria-hidden className="absolute inset-y-0 w-px bg-white/20" style={{ left: `${x(shown) / 10}%` }} />}
-            <span aria-hidden className="gc-dot absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#fbfaf6]" style={{ left: `${x(shown) / 10}%`, top: `${(y(point.value) / H) * 100}%` }} />
+            {hover !== null && <div aria-hidden className="absolute inset-y-0 w-px bg-current/20" style={{ left: `${x(shown) / 10}%` }} />}
+            <span aria-hidden className="gc-dot absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current" style={{ left: `${x(shown) / 10}%`, top: `${(y(point.value) / H) * 100}%` }} />
           </>
         )}
 

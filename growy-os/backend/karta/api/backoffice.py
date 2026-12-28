@@ -8,7 +8,7 @@ from django.conf import settings
 from django.db.models import DecimalField, F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import File, Router
+from ninja import File, Router, Schema
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja.security import django_auth
@@ -58,7 +58,20 @@ def setup_progress(request, slug: str):
         "logo": bool((r.branding or {}).get("logo_url")),
         "dishes": Product.objects.filter(restaurant=r, is_active=True, category__is_active=True).count(),
         "demo": r.is_demo,
+        "city": r.city,
     }
+
+
+class CityIn(Schema):
+    city: str
+
+
+@router.patch("/{slug}/profile")
+def update_profile(request, slug: str, payload: CityIn):
+    r = panel(request, slug, MANAGE, write=True)
+    r.city = payload.city.strip()[:80]
+    r.save(update_fields=["city"])
+    return {"success": True}
 
 
 @router.get("/{slug}/dashboard", response=DashboardStatsOut)

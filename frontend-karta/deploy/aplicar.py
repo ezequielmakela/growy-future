@@ -1,0 +1,65 @@
+"""
+Corre uma vez, na pasta do backend:  python ../../deploy/aplicar.py
+Acerta os ficheiros que são teus sem os substituir. Guarda cópia .bak. Pode correr-se várias vezes.
+"""
+
+import re
+import sys
+import textwrap
+from pathlib import Path
+
+
+def save(path: Path, old: str, new: str, what: str):
+    if new == old:
+        print(f"ok, sem alterações: {path}")
+        return
+    try:
+        compile(new, str(path), "exec")
+    except SyntaxError as e:
+        print(f"NÃO ALTERADO {path}: linha {e.lineno}: {e.msg}. Envia-me este ficheiro.")
+        return
+    path.with_suffix(".py.bak").write_text(old, encoding="utf-8")
+    path.write_text(new, encoding="utf-8")
+    print(f"corrigido: {path} ({what})")
+
+
+def read(name: str):
+    path = Path(name)
+    if not path.exists():
+        print(f"não encontrei {name}")
+        return None, ""
+    return path, path.read_text(encoding="utf-8-sig")
+
+
+if not Path("manage.py").exists():
+    sys.exit("Corre isto dentro da pasta do backend (onde está o manage.py).")
+
+path, text = read("karta/security.py")
+if path:
+    save(path, text, textwrap.dedent(text).lstrip(" \t\r\n"), "indentação")
+
+path, text = read("core/settings.py")
+if path:
+    new = text
+    if "karta.middleware.AppSessionMiddleware" not in new:
+        found = re.search(r"""["']django\.contrib\.sessions\.middleware\.SessionMiddleware["']""", new)
+        if found:
+            indent = new[new.rfind("\n", 0, found.start()) + 1 : found.start()]
+            glue = ",\n" + indent if indent.isspace() or not indent else ", "
+            new = new[: found.start()] + '"karta.middleware.AppSessionMiddleware"' + glue + new[found.start():]
+        else:
+            print("ATENÇÃO: não encontrei o SessionMiddleware no settings.py. Envia-me a lista MIDDLEWARE.")
+    if "CSRF_USE_SESSIONS" not in new:
+        new = new.rstrip() + "\n\n# cada sessão (restaurante e Control) tem o seu token CSRF\nCSRF_USE_SESSIONS = True\n"
+    save(path, text, new, "sessões separadas")
+
+path, text = read("karta/api/team.py")
+if path and "Papel inválido." not in text and "payload.role" in text and "HttpError" in text:
+    new = re.sub(
+        r"^([ \t]*)(user = _new_user\()",
+        r'\1if payload.role not in ("manager", "kitchen"):\n\1    raise HttpError(400, "Papel inválido.")\n\1\2',
+        text,
+        count=1,
+        flags=re.M,
+    )
+    save(path, text, new, "só gerente ou cozinha podem ser convidados")

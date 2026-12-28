@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Utensils } from "lucide-react";
-import { BarChart } from "@/app/control/_control/BarChart";
 import { PeriodSwitch } from "@/app/control/_control/PeriodSwitch";
+import { RevenueChart } from "@/app/control/_control/RevenueChart";
 import { Card, CardTitle, Empty, ErrorBar } from "@/app/control/_control/kit";
 import { kz, num } from "@/app/control/_control/format";
 import type { Period, Point } from "@/app/control/_control/types";
@@ -23,6 +23,7 @@ interface Metrics {
   granularity: "day" | "month";
   sales: Figure;
   orders: Figure;
+  ticket: Figure;
   unpaid: Figure;
   series: Point[];
   top: { name: string; image_url: string | null; quantity: number; total: number }[];
@@ -57,24 +58,15 @@ function useMetrics(slug: string, period: Period, stamp: number) {
   return { data, error, reload: () => setRetry((r) => r + 1) };
 }
 
-/* em palavras, não em siglas: "18% mais que ontem" */
-function compare(change: number | null, period: Period) {
-  if (change === null) return "";
-  const before = period === "today" ? "que ontem" : "que no mês passado";
-  if (Math.round(change) === 0) return period === "today" ? "Igual a ontem" : "Igual ao mês passado";
-  return `${num(Math.abs(change))}% ${change > 0 ? "mais" : "menos"} ${before}`;
-}
-
-function Headline({ label, figure, unit, period, stamp }: { label: string; figure: Figure; unit?: string; period: Period; stamp: string }) {
+/* seta e número: lê-se sem pensar */
+function Delta({ change }: { change: number | null }) {
+  if (change === null) return <span className="w-14" />;
   return (
-    <Card className="p-6">
-      <p className="text-[13px] text-(--muted)">{label}</p>
-      <p className="mt-3 flex items-baseline gap-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[48px]">
-        <CountUp key={stamp} value={figure.value} />
-        {unit && <span className="text-[16px] font-medium tracking-normal text-(--muted)">{unit}</span>}
-      </p>
-      <p className="mt-3 h-4 text-[13px] text-(--muted)">{compare(figure.change, period)}</p>
-    </Card>
+    <span className="inline-flex w-14 items-center justify-end gap-1 text-[13px] font-medium tabular-nums text-(--muted)">
+      <span aria-hidden className="text-[9px]">{change >= 0 ? "▲" : "▼"}</span>
+      <span className="sr-only">{change >= 0 ? "subiu" : "desceu"}</span>
+      {num(Math.abs(change))}%
+    </span>
   );
 }
 
@@ -94,21 +86,39 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
         !error && <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", stale && "opacity-60")}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Headline stamp={count} label="Vendas" unit="Kz" figure={data.sales} period={data.period} />
-            <Headline stamp={count} label="Pedidos" figure={data.orders} period={data.period} />
-          </div>
+          <Card className="p-5 sm:p-7">
+            <p className="text-[14px] font-medium">Total de vendas</p>
+            <p className="mt-2 flex items-baseline gap-3">
+              <span className="text-[38px] font-semibold leading-none tracking-[-0.045em] sm:text-[52px]">
+                <CountUp key={count} value={data.sales.value} />
+                <span className="ml-2 text-[16px] font-medium tracking-normal text-(--muted)">Kz</span>
+              </span>
+              <Delta change={data.sales.change} />
+            </p>
+            <p className="mt-2 text-[12px] text-(--muted)">{data.period === "today" ? "Comparado com ontem" : "Comparado com o mês passado"}</p>
 
-          {data.unpaid.value > 0 && (
-            <Card className="flex items-center justify-between gap-3 px-6 py-4">
-              <p className="text-[13px] font-medium">Falta cobrar</p>
-              <p className="text-[18px] font-semibold tabular-nums">{kz(data.unpaid.value)}</p>
-            </Card>
-          )}
+            <dl className="mt-6 divide-y divide-(--line) border-y border-(--line)">
+              {[
+                { label: "Pedidos", value: num(data.orders.value), change: data.orders.change },
+                { label: "Média por pedido", value: kz(data.ticket.value), change: data.ticket.change },
+                { label: "Falta cobrar", value: kz(data.unpaid.value), change: null },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center gap-3 py-3.5 text-[14px]">
+                  <dt className="min-w-0 flex-1 truncate">{row.label}</dt>
+                  <dd className="font-semibold tabular-nums">{row.value}</dd>
+                  <dd><Delta change={row.change} /></dd>
+                </div>
+              ))}
+            </dl>
 
-          <Card className="p-6">
-            <CardTitle title={data.period === "today" ? "Vendas nos últimos 14 dias" : "Vendas por dia"} />
-            <BarChart key={count} points={data.series.map((p) => ({ ...p, previous: null }))} monthly={data.granularity === "month"} unit={["pedido", "pedidos"]} />
+            <p className="mt-7 text-[13px] font-semibold">{data.period === "today" ? "Vendas nos últimos 14 dias" : "Vendas ao longo do mês"}</p>
+            <div className="[--hero-ink:var(--ink)] [--hero-muted:var(--muted)]">
+              <RevenueChart key={count} points={data.series} monthly={data.granularity === "month"} cumulative={false} hidden={false} />
+            </div>
+            <div className="mt-3 flex gap-4 text-[11px] text-(--muted)">
+              <span className="flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-(--ink)" />{data.period === "today" ? "No dia" : "Este mês"}</span>
+              <span className="flex items-center gap-2"><span className="w-4 border-t border-dashed border-(--muted)" />{data.period === "today" ? "Dia anterior" : "Mês passado"}</span>
+            </div>
           </Card>
 
           <Card className="p-6">
