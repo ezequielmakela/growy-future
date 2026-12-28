@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 
 export function MobileStickyCta() {
@@ -10,13 +10,13 @@ export function MobileStickyCta() {
 
   useEffect(() => {
     const onScroll = () => {
-      const anchor = document.getElementById("karta");
+      const anchor = document.getElementById("sistemas");
       if (!anchor) {
         setVisible(window.scrollY > 480);
         return;
       }
       const rect = anchor.getBoundingClientRect();
-      setVisible(rect.top <= 140);
+      setVisible(rect.top <= 120);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
@@ -33,7 +33,15 @@ export function MobileStickyCta() {
           transition={{ duration: 0.25 }}
           className="fixed bottom-4 inset-x-4 z-50 md:hidden"
         >
-         
+          <Link
+            href="/registar"
+            className="flex w-full items-center justify-between rounded-full bg-bronze px-5 py-3.5 text-sm font-semibold text-tinta shadow-[0_20px_40px_-20px_rgba(0,0,0,0.8)]"
+          >
+            <span>Criar conta</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-tinta text-bronze">
+              <ArrowUpRight size={13} />
+            </span>
+          </Link>
         </motion.div>
       )}
     </AnimatePresence>

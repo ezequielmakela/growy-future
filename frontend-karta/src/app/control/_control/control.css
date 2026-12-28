@@ -1,71 +1,71 @@
-/*
- * Só o Growy Control. A base fica em theme.css, que a Cozinha e a Gerência também usam;
- * aqui mandam as regras com .gc-control. Sem branco puro, sem dourado, sem azul.
- */
-.gc-control[data-gc="light"] {
-  color-scheme: light;
-  --bg: #eae8e1;
-  --shell: #f3f1eb;
-  --card: #f8f7f2;
-  --soft: #e3e1d8;
-  --line: #e0ded5;
-  --ink: #1b1b1d;
-  --muted: #66686d;
-  --strong: #1b1b1d;
-  --on-strong: #f3f1eb;
-  --ghost: #d9d6cc;
-  --island: #1b1b1d;
-  --island-on: #34353a;
-  --shadow-up: 0 24px 48px -24px rgb(27 27 29 / 0.28);
-  --fi-border: #d6d3ca;
-  --fi-focus: #8d8f94;
-  --fi-label: #66686d;
-}
-.gc-control[data-gc="dark"] {
-  color-scheme: dark;
-  --bg: #0b0b0c;
-  --shell: #111214;
-  --card: #151619;
-  --soft: #1f2024;
-  --line: #222327;
-  --ink: #f3f1eb;
-  --muted: #8f9298;
-  --strong: #f3f1eb;
-  --on-strong: #151619;
-  --ghost: #2d2f34;
-  --island: #050506;
-  --island-on: #232428;
-  --shadow-up: 0 28px 56px -24px rgb(0 0 0 / 0.9);
-  --fi-border: #303237;
-  --fi-focus: #7d8087;
-  --fi-label: #8f9298;
-}
-html:has(.gc-control[data-gc="light"]) { background: #eae8e1; }
-html:has(.gc-control[data-gc="dark"]) { background: #0b0b0c; }
+  /*
+  * Só o Growy Control. A base fica em theme.css, que a Cozinha e a Gerência também usam;
+  * aqui mandam as regras com .gc-control. Sem branco puro, sem dourado, sem azul.
+  */
+  .gc-control[data-gc="light"] {
+    color-scheme: light;
+    --bg: #eae8e1;
+    --shell: #f3f1eb;
+    --card: #f8f7f2;
+    --soft: #e3e1d8;
+    --line: #e0ded5;
+    --ink: #1b1b1d;
+    --muted: #66686d;
+    --strong: #1b1b1d;
+    --on-strong: #f3f1eb;
+    --ghost: #d9d6cc;
+    --island: #1b1b1d;
+    --island-on: #34353a;
+    --shadow-up: 0 24px 48px -24px rgb(27 27 29 / 0.28);
+    --fi-border: #d6d3ca;
+    --fi-focus: #8d8f94;
+    --fi-label: #66686d;
+  }
+  .gc-control[data-gc="dark"] {
+    color-scheme: dark;
+    --bg: #0b0b0c;
+    --shell: #111214;
+    --card: #151619;
+    --soft: #1f2024;
+    --line: #222327;
+    --ink: #f3f1eb;
+    --muted: #8f9298;
+    --strong: #f3f1eb;
+    --on-strong: #151619;
+    --ghost: #2d2f34;
+    --island: #050506;
+    --island-on: #232428;
+    --shadow-up: 0 28px 56px -24px rgb(0 0 0 / 0.9);
+    --fi-border: #303237;
+    --fi-focus: #7d8087;
+    --fi-label: #8f9298;
+  }
+  html:has(.gc-control[data-gc="light"]) { background: #eae8e1; }
+  html:has(.gc-control[data-gc="dark"]) { background: #0b0b0c; }
 
-/* barras que crescem a partir da base */
-.gc-bar { transform-origin: bottom; animation: gc-grow 0.7s cubic-bezier(0.32, 0.72, 0, 1) both; transition: height 0.5s cubic-bezier(0.32, 0.72, 0, 1); }
-@keyframes gc-grow { from { transform: scaleY(0); } }
+  /* barras que crescem a partir da base */
+  .gc-bar { transform-origin: bottom; animation: gc-grow 0.7s cubic-bezier(0.32, 0.72, 0, 1) both; transition: height 0.5s cubic-bezier(0.32, 0.72, 0, 1); }
+  @keyframes gc-grow { from { transform: scaleY(0); } }
 
-@media (prefers-reduced-motion: reduce) {
-  .gc-bar { animation: none; transition: none; }
-}
+  @media (prefers-reduced-motion: reduce) {
+    .gc-bar { animation: none; transition: none; }
+  }
 
-/* o único destaque: o painel da receita e a linha que brilha */
-.gc-hero {
-  --hero-ink: #f3f1eb;
-  --hero-muted: #9a9ca2;
-  color: var(--hero-ink);
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background: #131416;
-}
-.gc-hero .gc-glow { filter: drop-shadow(0 0 5px rgb(243 241 235 / 0.55)); }
-.gc-hero .gc-dot { box-shadow: 0 0 0 5px rgb(243 241 235 / 0.14); }
-.gc-reveal { animation: gc-reveal 1.1s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.gc-fade { animation: gc-fade 1.2s 0.3s ease-out both; }
-@keyframes gc-reveal { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
-@keyframes gc-fade { from { opacity: 0; } }
+  /* o único destaque: o painel da receita e a linha que brilha */
+  .gc-hero {
+    --hero-ink: #f3f1eb;
+    --hero-muted: #9a9ca2;
+    color: var(--hero-ink);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    background: #131416;
+  }
+  .gc-hero .gc-glow { filter: drop-shadow(0 0 5px rgb(243 241 235 / 0.55)); }
+  .gc-hero .gc-dot { box-shadow: 0 0 0 5px rgb(243 241 235 / 0.14); }
+  .gc-reveal { animation: gc-reveal 1.1s cubic-bezier(0.32, 0.72, 0, 1) both; }
+  .gc-fade { animation: gc-fade 1.2s 0.3s ease-out both; }
+  @keyframes gc-reveal { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
+  @keyframes gc-fade { from { opacity: 0; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .gc-reveal, .gc-fade { animation: none; }
-}
+  @media (prefers-reduced-motion: reduce) {
+    .gc-reveal, .gc-fade { animation: none; }
+  }

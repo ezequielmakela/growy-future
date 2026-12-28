@@ -1,60 +1,83 @@
 @import "tailwindcss";
-@import "lenis/dist/lenis.css";
 
 @theme inline {
-  --font-display: var(--font-display);
   --font-sans: var(--font-inter);
-  --color-navy: #101b30;
-  --color-cream: #f3f1eb;
-  --color-grey: #858b94;
-  --color-gold: #b89a62;
+  --font-display: var(--font-inter);
+  --color-tinta: #101C30;
+  --color-tinta-2: #0B1424;
+  --color-tinta-3: #15243D;
+  --color-marfim: #F3F1EB;
+  --color-marfim-2: #EAE8E1;
+  --color-card-light: #F8F7F2;
+  --color-bronze: #A27B55;
+  --color-bronze-dark: #80603F;
+  --color-cinza: #8B9099;
+  --color-cinza-dark: #5E636B;
 }
 
-/* estilos base dentro da camada, para as classes do Tailwind ganharem */
-@layer base {
-  * {
-    box-sizing: border-box;
-  }
+* {
+  box-sizing: border-box;
+}
 
-  html {
-    color-scheme: dark;
-  }
+html {
+  scroll-behavior: auto;
+  -webkit-text-size-adjust: 100%;
+  background: #101C30;
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+html.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+html.lenis.lenis-stopped {
+  overflow: hidden;
+}
 
-  html,
-  body {
-    background: #050912;
-    color: #f3f1eb;
-    font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    overflow-x: clip;
-  }
-
-  a {
-    -webkit-tap-highlight-color: transparent;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  button,
-  input,
-  select,
-  textarea {
-    font: inherit;
-  }
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: #101C30;
+  color: #F3F1EB;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: #b89a62;
-  color: #101b30;
+  background: #A27B55;
+  color: #101C30;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #A27B55;
+  outline-offset: 2px;
+}
+
+img {
+  max-width: 100%;
 }
 
 .font-display {
-  font-family: var(--font-display), system-ui, sans-serif;
-}
-
-.font-mono-tech {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -67,73 +90,35 @@
 .hero-stripes {
   background-image: repeating-linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.34) 0px,
-    rgba(0, 0, 0, 0.34) 2px,
-    rgba(255, 255, 255, 0.045) 2px,
-    rgba(255, 255, 255, 0.045) 3px,
+    rgba(0, 0, 0, 0.22) 0px,
+    rgba(0, 0, 0, 0.22) 2px,
+    rgba(243, 241, 235, 0.03) 2px,
+    rgba(243, 241, 235, 0.03) 3px,
     transparent 3px,
     transparent 11px
   );
 }
 
-/* Brilho que atravessa o botão (igual ao site institucional Growy) */
-.btn-shine {
-  position: relative;
-  overflow: hidden;
-}
-.btn-shine::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -120%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.28) 50%,
-    transparent 80%
-  );
-  transform: skewX(-20deg);
-  animation: btn-shine-sweep 3.8s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes btn-shine-sweep {
-  0% {
-    left: -120%;
-  }
-  45% {
-    left: 140%;
-  }
-  100% {
-    left: 140%;
-  }
-}
-
 @keyframes marquee {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
+  to {
     transform: translateX(-50%);
   }
 }
+
 .animate-marquee {
-  animation: marquee 18s linear infinite;
+  animation: marquee 52s linear infinite;
   will-change: transform;
 }
 
-@keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.86);
+  .animate-marquee {
+    animation: none !important;
   }
-}
-.animate-dot {
-  animation: pulse-dot 1.8s ease-in-out infinite;
 }

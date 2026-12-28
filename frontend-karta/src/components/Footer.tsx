@@ -1,15 +1,14 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { Words } from "@/components/Motion";
+import { ArrowUpRight } from "lucide-react";
 
-const LINK = "text-[15px] font-medium transition-opacity hover:opacity-60";
+const LINK = "text-[13px] font-medium text-cinza transition-colors hover:text-marfim";
 
 export function Footer() {
   return (
-    <footer className="overflow-hidden bg-[#f3f1eb] px-5 pt-16 text-[#101b30] sm:px-6 sm:pt-24">
+    <footer className="border-t border-marfim/[0.06] bg-tinta-2 px-5 py-12 text-marfim sm:px-6">
       <div className="mx-auto max-w-5xl">
-        <div className="grid gap-12 md:grid-cols-[1fr_auto] md:items-end">
+        <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div>
             <Image
               src="/logo.jpg"
@@ -17,23 +16,14 @@ export function Footer() {
               width={108}
               height={30}
               unoptimized
-              className="h-6 w-auto object-contain brightness-0"
+              className="h-5 w-auto object-contain brightness-0 invert"
             />
-            <p className="mt-6 font-display text-3xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-4xl">
-              <Words text="Vê o teu lucro" />
-              <br />
-              <Words text="ainda hoje." delay={0.3} className="font-normal italic text-[#b89a62]" />
+            <p className="mt-4 max-w-xs text-xs leading-relaxed text-cinza">
+              Growth Partner o sector gastronômico em Angola.
             </p>
-            <Link
-              href="/registar"
-              className="group mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-[#101b30] px-6 text-sm font-semibold !text-[#f3f1eb] transition active:scale-95"
-            >
-              Criar conta
-              <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-            </Link>
           </div>
 
-          <nav aria-label="Rodapé" className="flex flex-col items-start gap-4 md:items-end">
+          <nav aria-label="Rodapé" className="flex flex-col items-start gap-3 md:items-end">
             <Link href="/entrar" className={LINK}>
               Entrar
             </Link>
@@ -46,16 +36,17 @@ export function Footer() {
               rel="noreferrer"
               className={`${LINK} inline-flex items-center gap-1`}
             >
-              growygrowth.com <ArrowUpRight size={14} />
+              growygrowth.com <ArrowUpRight size={12} />
             </a>
           </nav>
         </div>
 
-        <div className="mt-16 flex flex-col gap-2 border-t border-[#101b30]/10 py-6 text-xs text-[#101b30]/50 sm:flex-row sm:justify-between">
-          <p>© {new Date().getFullYear()} Growy All rights reserved</p>
-          <p>Faturamento é ego, Lucro é rei.</p>
+        <div className="mt-10 flex flex-col gap-2 border-t border-marfim/[0.06] pt-5 text-[11px] text-cinza sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} Growy OS</p>
+          <p className="text-bronze">
+            Faturamento é ego, Lucro é rei, Caixa é realidade.
+          </p>
         </div>
-
       </div>
     </footer>
   );
