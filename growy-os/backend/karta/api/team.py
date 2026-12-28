@@ -54,6 +54,8 @@ def add_member(request, slug: str, payload: MemberIn):
     if team_of(restaurant).count() >= MAX_TEAM:
         raise HttpError(400, f"Máximo de {MAX_TEAM} acessos.")
     # sempre uma conta nova: o dono nunca "puxa" a conta de outra pessoa
+    if payload.role not in ("manager", "kitchen"):
+        raise HttpError(400, "Papel inválido.")
     user = _new_user(payload.username, payload.password)
     member = Membership.objects.create(user=user, restaurant=restaurant, role=payload.role)
     return {"success": True, "id": member.id}

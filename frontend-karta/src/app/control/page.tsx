@@ -2,15 +2,15 @@
 
 import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { Banknote, Eye, EyeOff, Info, MessageCircle, Plus, RefreshCw, UserMinus, UserPlus } from "lucide-react";
+import { Banknote, Eye, EyeOff, Info, Plus, RefreshCw, UserMinus, UserPlus } from "lucide-react";
 import { CountUp } from "@/components/growy/CountUp";
 import { cn } from "@/lib/utils";
 import { useControl, useData } from "./_control/context";
-import { STATUS, date, percent, whatsappLink } from "./_control/format";
-import { Portfolio, TopClients } from "./_control/Insights";
+import { percent } from "./_control/format";
+import { Agenda, Entries, Portfolio, TopClients } from "./_control/Insights";
 import { PeriodSwitch } from "./_control/PeriodSwitch";
 import { RevenueChart } from "./_control/RevenueChart";
-import { Card, CardTitle, Change, Empty, ErrorBar, Loading, iconButton, primary } from "./_control/kit";
+import { Card, Change, ErrorBar, Loading, iconButton, primary } from "./_control/kit";
 import type { Client, Metrics, Period } from "./_control/types";
 
 const LEGEND: Record<Period, [string, string]> = { today: ["Dia", "Dia anterior"], month: ["Este mês", "Mês anterior"], "30d": ["Estes 30 dias", "30 dias antes"], year: ["Este ano", "Ano anterior"], all: ["", ""] };
@@ -55,7 +55,7 @@ export default function HomePage() {
 
   return (
     <>
-      <div className="mb-8 flex items-center justify-between gap-3">
+      <div className="mb-5 flex items-center justify-between gap-3">
         <PeriodSwitch value={period} onChange={setPeriod} />
         <button type="button" onClick={toggleMoney} aria-pressed={hidden} aria-label={hidden ? "Mostrar valores" : "Esconder valores"} title={hidden ? "Mostrar valores" : "Esconder valores"} className={cn(iconButton, "ml-auto shrink-0")}>
           {hidden ? <EyeOff size={17} strokeWidth={1.6} /> : <Eye size={17} strokeWidth={1.6} />}
@@ -72,6 +72,7 @@ export default function HomePage() {
         !metrics.error && <Loading />
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", metrics.loading && "opacity-60")}>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <section className="gc-hero rounded-3xl p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -105,6 +106,9 @@ export default function HomePage() {
             )}
           </section>
 
+            <Agenda clients={todo} />
+          </div>
+
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
             <Card className="col-span-2 p-5 xl:col-span-1">
               <p className="flex items-center gap-1.5 text-[12px] text-(--muted)">
@@ -131,43 +135,11 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             <Portfolio clients={clients.data ?? []} />
             <TopClients clients={clients.data ?? []} hidden={hidden} />
+            <Entries hidden={hidden} />
           </div>
-
-          <Card className="overflow-hidden">
-            <div className="px-5 pt-4 pb-2">
-              <CardTitle title="A precisar de ti">
-                <Link href="/control/clientes/renovacoes" className="text-[12px] text-(--muted) underline-offset-4 hover:text-(--ink) hover:underline">Ver renovações</Link>
-              </CardTitle>
-            </div>
-            {todo.length === 0 ? (
-              <Empty title="Está tudo em dia" />
-            ) : (
-              <ul className="divide-y divide-(--line)">
-                {todo.slice(0, 5).map((c) => {
-                  const wa = whatsappLink(c.whatsapp, `Olá! É da Growy, sobre o contrato do ${c.name}.`);
-                  return (
-                    <li key={c.slug} className="flex items-center gap-2 pr-3">
-                      <Link href={`/control/clientes/${c.slug}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pl-5 transition-opacity hover:opacity-70">
-                        <span className="truncate text-[13px] font-medium">{c.name}</span>
-                        <span className="shrink-0 text-right text-[12px] text-(--muted)">
-                          {STATUS[c.contract_status]}
-                          {c.contract_ends_at && ` · ${date(c.contract_ends_at)}`}
-                        </span>
-                      </Link>
-                      {wa && (
-                        <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${c.name}`} className={iconButton}>
-                          <MessageCircle size={16} strokeWidth={1.6} />
-                        </a>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
         </div>
       )}
     </>

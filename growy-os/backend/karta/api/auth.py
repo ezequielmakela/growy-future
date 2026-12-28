@@ -45,8 +45,7 @@ def csrf(request):
     return {"csrf": get_token(request)}
 
 
-@router.post("/login", throttle=[AnonRateThrottle("10/m")])
-def sign_in(request, payload: LoginIn):
+def check_credentials(request, payload: LoginIn):
     username = payload.username.strip()
     # trava tentativas repetidas contra a mesma conta
     key = "login:" + hashlib.sha256(f"{username.lower()}|{request.META.get('REMOTE_ADDR', '')}".encode()).hexdigest()
@@ -58,15 +57,22 @@ def sign_in(request, payload: LoginIn):
         cache.set(key, failures + 1, LOCK_SECONDS)
         raise HttpError(401, "Utilizador ou palavra-passe errados.")
     cache.delete(key)
+    return user
+
+
+@router.post("/login", throttle=[AnonRateThrottle("10/m")])
+def sign_in(request, payload: LoginIn):
+    user = check_credentials(request, payload)
 
     if not user.is_staff:
-        has_access = False
-        for m in Membership.objects.filter(user=user).select_related("restaurant"):
-            if services.contract_status(m.restaurant) in ("active", "expiring", "grace"):
-                has_access = True
-                break
-        if not has_access:
-            raise HttpError(403, "Acesso pendente. Conclui o pagamento com a Growy para ativar a conta.")
+        statuses = [
+            services.contract_status(m.restaurant)
+            for m in Membership.objects.filter(user=user).select_related("restaurant")
+        ]
+        if not any(s in ("active", "expiring", "grace") for s in statuses):
+            if "pending" in statuses:
+                raise HttpError(403, "Acesso pendente. Conclui o pagamento com a Growy para ativar a conta.")
+            raise HttpError(403, "Sem acesso activo. Fala com a Growy.")
 
     login(request, user)
     return session_payload(request, user)

@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
-from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -20,10 +20,13 @@ from ninja import File, Router, Schema
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja.security import django_auth
+from ninja.throttling import AnonRateThrottle
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .. import services
 from ..models import ControlAudit, Membership, Order, Payment, Product, Restaurant
+from ..schemas import LoginIn
+from . import auth as accounts
 
 router = Router(auth=django_auth)
 
@@ -61,6 +64,35 @@ class NoteIn(Schema):
 class PasswordIn(Schema):
     current_password: str
     new_password: str
+
+
+# ---------------------------------------------------------------- sessão do Control (cookie próprio)
+
+
+@router.get("/auth/csrf", auth=None)
+def control_csrf(request):
+    return {"csrf": get_token(request)}
+
+
+@router.post("/auth/login", auth=None, throttle=[AnonRateThrottle("10/m")])
+def control_login(request, payload: LoginIn):
+    user = accounts.check_credentials(request, payload)
+    if not user.is_staff:
+        raise HttpError(403, "Esta conta não tem acesso ao Growy Control.")
+    login(request, user)
+    return accounts.session_payload(request, user)
+
+
+@router.get("/auth/me")
+def control_me(request):
+    _require_staff(request)
+    return accounts.session_payload(request, request.auth)
+
+
+@router.post("/auth/logout")
+def control_logout(request):
+    logout(request)
+    return {"success": True}
 
 
 # ---------------------------------------------------------------- utilitários

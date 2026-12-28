@@ -2,17 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { AuthFrame, Heading, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
+import { AuthFrame, Heading, SUBMIT } from "@/components/growy/AuthFrame";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { API } from "@/lib/api";
 import { setCsrf } from "@/lib/session";
-
-const SLIDES: Slide[] = [
-  { lead: "Cada pagamento", strong: "no seu lugar.", note: "O que entrou hoje, este mês e este ano.", art: "cash" },
-  { lead: "Contratos", strong: "sem surpresas.", note: "Vês quem vai expirar antes de expirar.", art: "calendar" },
-  { lead: "Do registo ao", strong: "restaurante aberto.", note: "Activas o acesso quando o pagamento chega.", art: "qr" },
-];
+import { CONTROL_ACTS } from "./story";
 
 export function Login({ notStaff, warning, onReady }: { notStaff: string; warning: string; onReady: (username: string) => void }) {
   const [form, setForm] = useState({ username: "", password: "" });
@@ -25,10 +20,10 @@ export function Login({ notStaff, warning, onReady }: { notStaff: string; warnin
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(`${API}/api/auth/login`, { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const res = await fetch(`${API}/api/control/auth/login`, { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(typeof data.detail === "string" ? data.detail : "Utilizador ou palavra-passe incorrectos.");
-      setCsrf(data.csrf || "");
+      setCsrf(data.csrf || "", "control");
       if (!data.is_ops && !data.is_staff) return setError("Esta conta não tem acesso ao Growy Control.");
       onReady(data.username || form.username);
     } catch {
@@ -39,7 +34,7 @@ export function Login({ notStaff, warning, onReady }: { notStaff: string; warnin
   };
 
   return (
-    <AuthFrame slides={SLIDES}>
+    <AuthFrame acts={CONTROL_ACTS}>
       <Heading title="Growy Control">Entra com a tua conta da equipa Growy.</Heading>
       {notStaff && <p role="alert" className="mt-5 rounded-2xl border border-[#d6d3ca] px-4 py-3 text-[13px]">A conta {notStaff} não tem acesso ao Control.</p>}
       <form onSubmit={submit} className="mt-8 space-y-5">

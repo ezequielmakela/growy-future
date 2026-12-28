@@ -84,7 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   const clear = useCallback(() => {
-    setCsrf("");
+    setCsrf("", "control");
     setUsername("");
     setAuth("login");
   }, []);
@@ -103,10 +103,10 @@ export function Shell({ children }: { children: ReactNode }) {
     const check = async () => {
       if (loggedOut()) return setAuth("login");
       try {
-        const res = await fetch(`${API}/api/auth/me`, { credentials: "include", cache: "no-store" });
+        const res = await fetch(`${API}/api/control/auth/me`, { credentials: "include", cache: "no-store" });
         const data = res.ok ? await res.json() : null;
         if (!active) return;
-        if (data?.csrf) setCsrf(data.csrf);
+        if (data?.csrf) setCsrf(data.csrf, "control");
         if (data && (data.is_ops || data.is_staff)) return enter(data.username || data.name || "");
         if (data) setNotStaff(data.username || data.name || "actual");
       } catch {
@@ -133,7 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const logout = async () => {
     sessionStorage.setItem(LOGOUT_KEY, "1");
     try {
-      const res = await authFetch(`${API}/api/auth/logout`, { method: "POST", cache: "no-store" });
+      const res = await authFetch(`${API}/api/control/auth/logout`, { method: "POST", cache: "no-store" });
       if (!res.ok && res.status !== 401) setWarning("O painel fechou, mas o servidor não confirmou a saída.");
     } catch {
       setWarning("O painel fechou, mas sem ligação não foi possível terminar a sessão no servidor.");

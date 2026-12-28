@@ -22,7 +22,7 @@ export default function SecurityPage() {
     setError("");
     try {
       const res = await call<{ csrf: string }>("me/password", post({ current_password: form.current, new_password: form.next }));
-      setCsrf(res.csrf);
+      setCsrf(res.csrf, "control");
       setForm(EMPTY);
       notify("Palavra-passe alterada.");
     } catch (err) {

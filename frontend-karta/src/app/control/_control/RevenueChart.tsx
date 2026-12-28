@@ -55,7 +55,7 @@ export function RevenueChart({ points, monthly, cumulative, hidden }: { points: 
         )}
       </p>
 
-      <div className="relative mt-3 h-52 sm:h-64" onPointerLeave={() => setHover(null)}>
+      <div className="relative mt-3 h-52 sm:h-60" onPointerLeave={() => setHover(null)}>
         {[0, 1, 2].map((i) => (
           <div key={i} aria-hidden className="absolute inset-x-0 border-t border-current/10" style={{ top: `${i * 33.33}%` }} />
         ))}

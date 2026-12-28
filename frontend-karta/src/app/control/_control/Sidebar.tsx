@@ -133,7 +133,11 @@ function Rail(props: Props) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const touched = useRef(false);
 
-  useEffect(() => setPinned(localStorage.getItem(PIN_KEY) === "1"), []);
+  /* num portátil o menu começa aberto; depois vale a escolha da pessoa */
+  useEffect(() => {
+    const saved = localStorage.getItem(PIN_KEY);
+    setPinned(saved ? saved === "1" : window.innerWidth >= 1280);
+  }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const set = (value: boolean, delay = 0) => {
