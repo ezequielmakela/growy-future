@@ -2,39 +2,26 @@
 
 import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Info, MessageCircle, Plus } from "lucide-react";
+import { Banknote, Eye, EyeOff, Info, MessageCircle, Plus, RefreshCw, UserMinus, UserPlus } from "lucide-react";
 import { CountUp } from "@/components/growy/CountUp";
 import { cn } from "@/lib/utils";
-import { BarChart } from "./_control/BarChart";
 import { useControl, useData } from "./_control/context";
 import { STATUS, date, percent, whatsappLink } from "./_control/format";
+import { Portfolio, TopClients } from "./_control/Insights";
 import { PeriodSwitch } from "./_control/PeriodSwitch";
-import { Card, CardTitle, Change, Empty, ErrorBar, Loading, Segmented, iconButton, primary } from "./_control/kit";
+import { RevenueChart } from "./_control/RevenueChart";
+import { Card, CardTitle, Change, Empty, ErrorBar, Loading, iconButton, primary } from "./_control/kit";
 import type { Client, Metrics, Period } from "./_control/types";
 
 const LEGEND: Record<Period, [string, string]> = { today: ["Dia", "Dia anterior"], month: ["Este mês", "Mês anterior"], "30d": ["Estes 30 dias", "30 dias antes"], year: ["Este ano", "Ano anterior"], all: ["", ""] };
 const BEFORE: Record<Period, string> = { today: "vs. ontem", month: "vs. mês anterior", "30d": "vs. 30 dias antes", year: "vs. ano anterior", all: "" };
 
-function Headline({ label, value, change, note, hint, stamp, hidden }: { hidden: boolean; label: string; value: number; change?: number | null; note?: string; hint?: string; stamp: number }) {
+function Money({ value, stamp, hidden }: { value: number; stamp: number; hidden: boolean }) {
   return (
-    <div className="min-w-0">
-      <p className="flex items-center gap-1.5 text-[13px] text-(--muted)">
-        {label}
-        {hint && (
-          <span title={hint} aria-label={hint} role="img">
-            <Info size={13} />
-          </span>
-        )}
-      </p>
-      <p className="mt-2 flex items-baseline gap-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[48px]">
-        {hidden ? <span aria-label="Valor escondido" className="tracking-[0.08em] text-(--muted)">••••</span> : <CountUp key={stamp} value={value} />}
-        <span className="text-[16px] font-medium tracking-normal text-(--muted)">Kz</span>
-      </p>
-      <p className="mt-2 flex h-4 items-center gap-1.5 text-[12px] text-(--muted)">
-        <Change value={change} />
-        {change !== null && change !== undefined && note}
-      </p>
-    </div>
+    <>
+      {hidden ? <span aria-label="Valor escondido" className="tracking-[0.08em] opacity-60">••••</span> : <CountUp key={stamp} value={value} />}
+      <span className="ml-2 text-[16px] font-medium tracking-normal opacity-55">Kz</span>
+    </>
   );
 }
 
@@ -42,7 +29,7 @@ export default function HomePage() {
   const { period, setPeriod } = useControl();
   const metrics = useData<Metrics>(`metrics?period=${period}`);
   const clients = useData<Client[]>("clients");
-  const [mode, setMode] = useState<"day" | "total">("day");
+  const [mode, setMode] = useState<"day" | "total">("total");
   const [hidden, setHidden] = useState(false);
   useLayoutEffect(() => {
     try {
@@ -60,10 +47,10 @@ export default function HomePage() {
   const todo = ["grace", "expired", "pending", "expiring"].flatMap((s) => (clients.data ?? []).filter((c) => c.contract_status === s));
 
   const stats = data && [
-    { label: "Pagamentos", ...data.payments },
-    { label: "Novos", ...data.new },
-    { label: "Renovações", ...data.renewals },
-    { label: "Churn", value: data.churn, change: null, format: percent, hint: "Dos que já tiveram contrato, quantos estão expirados ou suspensos." },
+    { label: "Pagamentos", Icon: Banknote, ...data.payments },
+    { label: "Novos", Icon: UserPlus, ...data.new },
+    { label: "Renovações", Icon: RefreshCw, ...data.renewals },
+    { label: "Churn", Icon: UserMinus, value: data.churn, change: null, format: percent, hint: "Dos que já tiveram contrato, quantos estão expirados ou suspensos." },
   ];
 
   return (
@@ -85,41 +72,69 @@ export default function HomePage() {
         !metrics.error && <Loading />
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", metrics.loading && "opacity-60")}>
-          <div className="grid gap-8 px-1 pb-4 sm:grid-cols-2">
-            <Headline hidden={hidden} stamp={stamp} label="Receita" value={data.revenue.value} change={data.revenue.change} note={BEFORE[data.period]} />
-            <Headline hidden={hidden} stamp={stamp} label="MRR" value={data.mrr} hint="Receita por mês dos clientes com acesso: o último pagamento de cada um, dividido pelos meses que cobre." />
-          </div>
+          <section className="gc-hero rounded-3xl p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="text-[13px] text-(--hero-muted)">Receita</p>
+                <p className="gc-shine mt-2 text-[44px] font-semibold leading-none tracking-[-0.045em] sm:text-[56px]">
+                  <Money hidden={hidden} stamp={stamp} value={data.revenue.value} />
+                </p>
+                <p className="mt-3 flex h-6 items-center gap-2 text-[12px] text-(--hero-muted)">
+                  {data.revenue.change !== null && (
+                    <>
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 [&_span]:text-(--hero-ink)"><Change value={data.revenue.change} /></span>
+                      {BEFORE[data.period]}
+                    </>
+                  )}
+                </p>
+              </div>
+              <div className="flex gap-0.5 rounded-full border border-white/10 p-1">
+                {([["total", "Acumulado"], ["day", data.granularity === "day" ? "Por dia" : "Por mês"]] as const).map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)} className={cn("h-7 rounded-full px-3 text-[12px] font-medium transition-colors duration-300", mode === key ? "bg-white/12 text-(--hero-ink)" : "text-(--hero-muted) hover:text-(--hero-ink)")}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <RevenueChart key={`${data.period}-${mode}-${stamp}`} points={data.series} monthly={data.granularity === "month"} cumulative={mode === "total"} hidden={hidden} />
+            {data.series.some((s) => s.previous) && (
+              <div className="mt-3 flex gap-4 text-[11px] text-(--hero-muted)">
+                <span className="flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-[#fbfaf6]" />{LEGEND[data.period][0]}</span>
+                <span className="flex items-center gap-2"><span className="w-4 border-t border-dashed border-white/40" />{LEGEND[data.period][1]}</span>
+              </div>
+            )}
+          </section>
 
-          <Card className="grid max-sm:divide-y sm:grid-cols-4 sm:divide-x divide-(--line)">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+            <Card className="col-span-2 p-5 xl:col-span-1">
+              <p className="flex items-center gap-1.5 text-[12px] text-(--muted)">
+                MRR
+                <span role="img" title="Receita por mês dos clientes com acesso: o último pagamento de cada um, dividido pelos meses que cobre." aria-label="Receita por mês dos clientes com acesso"><Info size={13} /></span>
+              </p>
+              <p className="mt-4 whitespace-nowrap text-[24px] font-semibold leading-none tracking-[-0.035em]">
+                <Money hidden={hidden} stamp={stamp} value={data.mrr} />
+              </p>
+            </Card>
             {stats.map((s) => (
-              <div key={s.label} title={"hint" in s ? s.hint : undefined} className="flex items-center justify-between gap-2 px-5 py-4 sm:block">
-                <p className="text-[12px] text-(--muted)">{s.label}</p>
-                <p className="flex items-baseline gap-2 sm:mt-1.5">
-                  <span className="text-[20px] font-semibold tracking-[-0.02em]">
+              <Card key={s.label} className="p-5">
+                <p className="flex items-center justify-between gap-2 text-[12px] text-(--muted)">
+                  {s.label}
+                  <s.Icon size={15} strokeWidth={1.6} />
+                </p>
+                <p title={"hint" in s ? s.hint : undefined} className="mt-4 flex items-baseline gap-2">
+                  <span className="text-[24px] font-semibold leading-none tracking-[-0.035em]">
                     <CountUp key={stamp} value={s.value} format={"format" in s ? s.format : undefined} duration={1.3} />
                   </span>
                   <Change value={s.change} />
                 </p>
-              </div>
+              </Card>
             ))}
-          </Card>
+          </div>
 
-          <Card className="p-5">
-            <CardTitle title={data.granularity === "day" ? "Receita por dia" : "Receita por mês"}>
-              <Segmented value={mode} options={[["day", data.granularity === "day" ? "Por dia" : "Por mês"], ["total", "Acumulado"]]} onChange={setMode} />
-            </CardTitle>
-            {data.series.some((s) => s.previous) && (
-              <div className="mt-2 flex gap-4 text-[11px] text-(--muted)">
-                {LEGEND[data.period].map((text, i) => (
-                  <span key={text} className="flex items-center gap-1.5">
-                    <span className={cn("h-2 w-2 rounded-[2px]", i === 0 ? "bg-(--strong)" : "bg-(--ghost)")} />
-                    {text}
-                  </span>
-                ))}
-              </div>
-            )}
-            <BarChart key={`${data.period}-${mode}-${stamp}`} points={data.series} monthly={data.granularity === "month"} cumulative={mode === "total"} hidden={hidden} />
-          </Card>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Portfolio clients={clients.data ?? []} />
+            <TopClients clients={clients.data ?? []} hidden={hidden} />
+          </div>
 
           <Card className="overflow-hidden">
             <div className="px-5 pt-4 pb-2">
