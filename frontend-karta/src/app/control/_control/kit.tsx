@@ -17,7 +17,7 @@ export const iconButton = cn(BTN, "h-10 w-10 shrink-0 text-(--muted) hover:bg-(-
 export const field = "h-11 w-full min-w-0 rounded-xl border border-(--line) bg-transparent px-3.5 text-[16px] text-(--ink) outline-none transition-colors placeholder:text-(--muted) focus:border-(--muted) md:text-[13px]";
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("gc-card min-w-0 rounded-2xl border border-(--line) bg-(--card) [--fi-surface:var(--card)]", className)}>{children}</section>;
+  return <section className={cn("min-w-0 rounded-2xl border border-(--line) bg-(--card) [--fi-surface:var(--card)]", className)}>{children}</section>;
 }
 
 export function CardTitle({ title, children }: { title: string; children?: ReactNode }) {

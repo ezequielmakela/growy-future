@@ -2,12 +2,12 @@
 
 import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { Banknote, Eye, EyeOff, Info, Plus, RefreshCw, UserMinus, UserPlus } from "lucide-react";
+import { Eye, EyeOff, Info, Plus } from "lucide-react";
 import { CountUp } from "@/components/growy/CountUp";
 import { cn } from "@/lib/utils";
 import { useControl, useData } from "./_control/context";
 import { percent } from "./_control/format";
-import { Agenda, Entries, Portfolio, TopClients } from "./_control/Insights";
+import { Agenda, Entries } from "./_control/Insights";
 import { PeriodSwitch } from "./_control/PeriodSwitch";
 import { RevenueChart } from "./_control/RevenueChart";
 import { Card, Change, ErrorBar, Loading, iconButton, primary } from "./_control/kit";
@@ -47,10 +47,10 @@ export default function HomePage() {
   const todo = ["grace", "expired", "pending", "expiring"].flatMap((s) => (clients.data ?? []).filter((c) => c.contract_status === s));
 
   const stats = data && [
-    { label: "Pagamentos", Icon: Banknote, ...data.payments },
-    { label: "Novos", Icon: UserPlus, ...data.new },
-    { label: "Renovações", Icon: RefreshCw, ...data.renewals },
-    { label: "Churn", Icon: UserMinus, value: data.churn, change: null, format: percent, hint: "Dos que já tiveram contrato, quantos estão expirados ou suspensos." },
+    { label: "Pagamentos", ...data.payments },
+    { label: "Novos", ...data.new },
+    { label: "Renovações", ...data.renewals },
+    { label: "Churn", value: data.churn, change: null, format: percent, hint: "Dos que já tiveram contrato, quantos estão expirados ou suspensos." },
   ];
 
   return (
@@ -77,7 +77,7 @@ export default function HomePage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[13px] text-(--hero-muted)">Receita</p>
-                <p className="gc-shine mt-2 text-[44px] font-semibold leading-none tracking-[-0.045em] sm:text-[56px]">
+                <p className="mt-2 text-[44px] font-semibold leading-none tracking-[-0.045em] sm:text-[56px]">
                   <Money hidden={hidden} stamp={stamp} value={data.revenue.value} />
                 </p>
                 <p className="mt-3 flex h-6 items-center gap-2 text-[12px] text-(--hero-muted)">
@@ -121,10 +121,7 @@ export default function HomePage() {
             </Card>
             {stats.map((s) => (
               <Card key={s.label} className="p-5">
-                <p className="flex items-center justify-between gap-2 text-[12px] text-(--muted)">
-                  {s.label}
-                  <s.Icon size={15} strokeWidth={1.6} />
-                </p>
+                <p className="text-[12px] text-(--muted)">{s.label}</p>
                 <p title={"hint" in s ? s.hint : undefined} className="mt-4 flex items-baseline gap-2">
                   <span className="text-[24px] font-semibold leading-none tracking-[-0.035em]">
                     <CountUp key={stamp} value={s.value} format={"format" in s ? s.format : undefined} duration={1.3} />
@@ -135,11 +132,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            <Portfolio clients={clients.data ?? []} />
-            <TopClients clients={clients.data ?? []} hidden={hidden} />
-            <Entries hidden={hidden} />
-          </div>
+          <Entries hidden={hidden} />
         </div>
       )}
     </>
