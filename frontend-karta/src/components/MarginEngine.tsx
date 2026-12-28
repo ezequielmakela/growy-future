@@ -30,9 +30,9 @@ export function MarginEngine() {
     <section id="margem" className="border-t border-marfim/[0.06] bg-tinta px-5 py-20 text-marfim sm:px-6 sm:py-24">
       <div className="mx-auto max-w-4xl">
         <Reveal>
-          
+
           <h2 className="mt-3 font-display text-2xl font-semibold leading-tight tracking-[-0.025em] sm:text-4xl">
-            <Words text="Faturamento é ego." />{" "}
+            <Words text="Faturamento é ego," />{" "}
             <span className="text-bronze">
               <Words text="Lucro é rei." delay={0.15} />
             </span>

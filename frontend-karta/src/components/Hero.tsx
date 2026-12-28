@@ -42,7 +42,7 @@ function AdminMockup() {
             {/* sidebar */}
             <aside className="hidden flex-col gap-1 border-r border-marfim/[0.06] p-3 md:flex">
               <p className="px-2 pb-2 text-[10px] uppercase tracking-[0.16em] text-cinza">
-                Petite Madame
+                Teu restaurante
               </p>
               {["Visão geral", "Cardápio", "QR Codes", "Identidade"].map((label, i) => (
                 <span

@@ -116,7 +116,7 @@ function Results() {
 }
 
 export const RESTAURANT_ACTS: Act[] = [
-  { label: "O cliente pede", title: "Três toques e o pedido", accent: "segue.", note: "Sem instalar nada. Basta o QR da mesa.", scene: <Phone /> },
+  { label: "O cliente pede", title: "Três toques e o pedido", accent: "segue.", note: "Sem instalar nada, basta o QR da mesa.", scene: <Phone /> },
   { label: "A cozinha recebe", title: "Cada pedido no", accent: "seu lugar.", note: "Ninguém grita, ninguém se esquece.", scene: <Kitchen /> },
   { label: "Tu vês o resultado", title: "O teu dia num", accent: "só ecrã.", note: "Sabes se vendeste mais sem fazer contas.", scene: <Results /> },
 ];
