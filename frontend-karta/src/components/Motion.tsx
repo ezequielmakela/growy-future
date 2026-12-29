@@ -1,9 +1,49 @@
 "use client";
 
-import { motion, useInView } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+export function BrandMark({
+  className = "",
+  tone = "ink",
+}: {
+  className?: string;
+  tone?: "ink" | "light";
+}) {
+  const bg = tone === "light" ? "#F3F1EB" : "#101C30";
+  const fg = tone === "light" ? "#101C30" : "#F3F1EB";
+  const text = tone === "light" ? "#F3F1EB" : "#101C30";
+
+  return (
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 28 28"
+        fill="none"
+        aria-hidden
+        className="shrink-0"
+      >
+        <rect width="28" height="28" rx="6" fill={bg} />
+        <path
+          d="M7.5 20.5V7.5H19.5M7.5 14H14.5M19.5 7.5L13 14"
+          stroke={fg}
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span
+        className="text-[15px] font-semibold tracking-[-0.03em]"
+        style={{ color: text }}
+      >
+        Growy<span className="text-[#A27B55]">.</span>
+      </span>
+    </span>
+  );
+}
 
 export function Words({
   text,
@@ -14,42 +54,28 @@ export function Words({
   className?: string;
   delay?: number;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.15 });
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (inView) setReady(true);
-  }, [inView]);
-
-  const words = text.trim().split(/\s+/).filter(Boolean);
-
+  const words = text.split(" ");
   return (
-    <span ref={ref} className={className} style={{ display: "inline" }}>
+    <span className={`inline ${className}`}>
       {words.map((word, i) => (
-        <span key={`${word}-${i}`}>
-          <span
-            style={{
-              display: "inline-block",
-              overflow: "hidden",
-              verticalAlign: "bottom",
-              paddingBottom: "0.1em",
+        <span
+          key={`${word}-${i}`}
+          className="inline-block overflow-hidden pb-[0.08em] align-bottom"
+        >
+          <motion.span
+            className="inline-block will-change-transform"
+            initial={{ y: "105%", opacity: 0 }}
+            whileInView={{ y: "0%", opacity: 1 }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{
+              duration: 0.56,
+              delay: delay + i * 0.03,
+              ease: EASE,
             }}
           >
-            <motion.span
-              initial={{ y: "110%" }}
-              animate={{ y: ready ? "0%" : "110%" }}
-              transition={{
-                duration: 0.55,
-                delay: delay + i * 0.04,
-                ease: EASE,
-              }}
-              style={{ display: "inline-block" }}
-            >
-              {word}
-            </motion.span>
-          </span>
-          {i < words.length - 1 ? " " : null}
+            {word}
+            {i < words.length - 1 ? "\u00A0" : ""}
+          </motion.span>
         </span>
       ))}
     </span>
@@ -59,56 +85,30 @@ export function Words({
 export function Reveal({
   children,
   delay = 0,
+  from = "bottom",
   className = "",
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   delay?: number;
+  from?: "bottom" | "left" | "right" | "fade";
   className?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.15 });
-
-  return (
-    <motion.div
-      ref={ref}
-      className={className}
-      initial={{ opacity: 0, y: 16 }}
-      animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
-      transition={{ duration: 0.55, delay, ease: EASE }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-export function SlideReveal({
-  children,
-  direction = "up",
-  delay = 0,
-  className = "",
-}: {
-  children: React.ReactNode;
-  direction?: "up" | "left" | "right";
-  delay?: number;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.15 });
-
   const initial =
-    direction === "left"
-      ? { opacity: 0, x: -16 }
-      : direction === "right"
-      ? { opacity: 0, x: 16 }
-      : { opacity: 0, y: 16 };
+    from === "left"
+      ? { opacity: 0, x: -22 }
+      : from === "right"
+      ? { opacity: 0, x: 22 }
+      : from === "fade"
+      ? { opacity: 0 }
+      : { opacity: 0, y: 18 };
 
   return (
     <motion.div
-      ref={ref}
-      className={className}
       initial={initial}
-      animate={inView ? { opacity: 1, x: 0, y: 0 } : initial}
-      transition={{ duration: 0.55, delay, ease: EASE }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.56, delay, ease: EASE }}
+      className={className}
     >
       {children}
     </motion.div>

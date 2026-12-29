@@ -2,21 +2,29 @@ export function HeroBackground() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-[#040812]"
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-[#F3F1EB]"
     >
       <div
         className="absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(ellipse 85% 55% at 50% 105%, #1d4e96 0%, #0e284e 38%, rgba(5,10,22,0.78) 68%, transparent 100%)",
+            "radial-gradient(ellipse 92% 64% at 50% 108%, rgba(16,28,48,0.50) 0%, rgba(21,36,61,0.24) 36%, rgba(139,144,153,0.18) 60%, rgba(162,123,85,0.08) 76%, transparent 100%)",
         }}
       />
-      <div className="hero-stripes absolute inset-0" />
+      <div
+        className="bg-ribbed absolute inset-0"
+        style={{
+          maskImage:
+            "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.18) 38%, rgba(0,0,0,0.85) 78%, black 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.18) 38%, rgba(0,0,0,0.85) 78%, black 100%)",
+        }}
+      />
       <div
         className="absolute inset-0"
         style={{
           backgroundImage:
-            "linear-gradient(to bottom, #040812 0%, rgba(4,8,18,0.58) 46%, transparent 100%)",
+            "linear-gradient(to bottom, #F3F1EB 0%, rgba(243,241,235,0.84) 28%, rgba(243,241,235,0.24) 60%, transparent 86%)",
         }}
       />
     </div>

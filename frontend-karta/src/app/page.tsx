@@ -1,6 +1,6 @@
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
-import { ErroSection } from "@/components/ErroSection";
+import { MetricTicker } from "@/components/MetricTicker";
 import { SoftwareShowcase } from "@/components/SoftwareShowcase";
 import { MarginEngine } from "@/components/MarginEngine";
 import { SoftwareFaq } from "@/components/SoftwareFaq";
@@ -10,10 +10,10 @@ import { MobileStickyCta } from "@/components/MobileStickyCta";
 
 export default function GrowyOSLanding() {
   return (
-    <main className="min-h-screen bg-tinta text-marfim">
+    <main className="min-h-screen bg-marfim text-tinta">
       <Navbar />
       <Hero />
-      <ErroSection />
+      <MetricTicker />
       <SoftwareShowcase />
       <MarginEngine />
       <SoftwareFaq />

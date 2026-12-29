@@ -16,17 +16,8 @@ export const metadata: Metadata = {
     template: "%s | Growy OS",
   },
   description:
-    "O teu restaurante, com controlo real. Karta, Cozinha e Gerência no mesmo sistema. Do pedido na mesa ao lucro que fica. Faturamento é ego. Lucro é rei. Caixa é realidade.",
+    "Karta, Cozinha e Gerência no mesmo sistema. Controlo operacional e financeiro para restaurantes, pizzarias, hamburguerias, açaiterias e geladarias.",
   applicationName: "Growy OS",
-  keywords: [
-    "Growy OS",
-    "restaurantes Angola",
-    "controlo operacional",
-    "rentabilidade",
-    "Karta",
-    "KDS",
-    "gerência",
-  ],
   openGraph: {
     type: "website",
     locale: "pt_AO",
@@ -42,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#101C30",
+  themeColor: "#F3F1EB",
 };
 
 export default function RootLayout({
@@ -51,8 +42,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-AO" className={`dark ${inter.variable}`}>
-      <body className="antialiased bg-tinta text-marfim">
+    <html lang="pt-AO" className={inter.variable}>
+      <body className="antialiased bg-marfim text-tinta">
         <SmoothScroll>{children}</SmoothScroll>
       </body>
     </html>

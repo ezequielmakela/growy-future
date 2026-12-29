@@ -1,38 +1,40 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Reveal, Words } from "@/components/Motion";
 
 export function CtaFinal() {
   return (
-    <section className="relative overflow-hidden border-t border-marfim/[0.06] bg-tinta px-5 py-20 text-marfim sm:px-6 sm:py-24">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[radial-gradient(ellipse_at_bottom,rgba(162,123,85,0.12),transparent_70%)]"
-      />
-      <div className="relative mx-auto max-w-2xl text-center">
-        <Reveal>
-          <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.025em] sm:text-4xl">
-            <Words text="Crescer é aumentar os números e" />{" "}
-            <span className="text-bronze">
-              <Words text="não perder o controlo do négocio." delay={0.15} />
-            </span>
+    <section
+      aria-label="CTA final"
+      className="bg-[#F3F1EB] px-5 pb-16 pt-2 sm:px-6 sm:pb-20"
+    >
+      <div className="mx-auto max-w-[1040px] overflow-hidden rounded-[28px] bg-[#101C30] px-6 py-14 text-center text-[#F3F1EB] sm:px-12 sm:py-16">
+        <Reveal from="bottom">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A27B55]">
+            Growy OS · Growth Partner
+          </p>
+          <h2 className="mx-auto mt-3 max-w-[600px] font-display text-[26px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#F3F1EB] sm:text-[38px]">
+            <Words text="A tua operação pode estar no piloto automático em semanas." />
           </h2>
-         
+          <p className="mx-auto mt-3 max-w-[460px] text-[14px] leading-[1.6] text-[#8B9099]">
+            Diagnóstico de 30 minutos para descobrir o que trava as tuas vendas
+            e onde está a fuga de margem.
+          </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/registar"
-              className="inline-flex items-center gap-2 rounded-full bg-bronze px-6 py-3.5 text-sm font-semibold text-tinta transition-colors hover:bg-[#b38a62]"
+              className="btn-shine inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F3F1EB] px-7 text-[14px] font-semibold text-[#101C30] transition hover:bg-white"
             >
-              Criar conta
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-tinta text-bronze">
-                <ArrowUpRight size={14} />
+              Pedir diagnóstico
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#A27B55] text-[#F3F1EB]">
+                <ArrowRight size={13} />
               </span>
             </Link>
 
             <Link
               href="/entrar"
-              className="inline-flex items-center gap-2 rounded-full border border-marfim/15 px-6 py-3.5 text-sm font-medium text-marfim/90 transition-colors hover:bg-marfim/[0.05]"
+              className="inline-flex h-12 items-center justify-center rounded-full border border-[#F3F1EB]/20 px-6 text-[14px] font-medium text-[#F3F1EB] transition hover:bg-[#F3F1EB]/[0.06]"
             >
               Entrar
             </Link>

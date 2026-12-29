@@ -1,53 +1,31 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
-
-const LINK = "text-[13px] font-medium text-cinza transition-colors hover:text-marfim";
+import { BrandMark } from "@/components/Motion";
 
 export function Footer() {
   return (
-    <footer className="border-t border-marfim/[0.06] bg-tinta-2 px-5 py-12 text-marfim sm:px-6">
-      <div className="mx-auto max-w-5xl">
-        <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
-          <div>
-            <Image
-              src="/logo.jpg"
-              alt="Growy OS"
-              width={108}
-              height={30}
-              unoptimized
-              className="h-5 w-auto object-contain brightness-0 invert"
-            />
-            <p className="mt-4 max-w-xs text-xs leading-relaxed text-cinza">
-              Growth Partner o sector gastronômico em Angola.
-            </p>
-          </div>
+    <footer className="border-t border-[#F3F1EB]/08 bg-[#0B1424] px-5 py-9 text-[#8B9099] sm:px-6">
+      <div className="mx-auto flex max-w-[1040px] flex-col items-center justify-between gap-5 sm:flex-row">
+        <BrandMark tone="light" />
 
-          <nav aria-label="Rodapé" className="flex flex-col items-start gap-3 md:items-end">
-            <Link href="/entrar" className={LINK}>
-              Entrar
-            </Link>
-            <Link href="/registar" className={LINK}>
-              Registar
-            </Link>
-            <a
-              href="https://www.growygrowth.com"
-              target="_blank"
-              rel="noreferrer"
-              className={`${LINK} inline-flex items-center gap-1`}
-            >
-              growygrowth.com <ArrowUpRight size={12} />
-            </a>
-          </nav>
+        <div className="flex items-center gap-6 text-[13px] font-medium">
+          <a href="#sistemas" className="transition-colors hover:text-[#F3F1EB]">
+            Sistemas
+          </a>
+          <a href="#margem" className="transition-colors hover:text-[#F3F1EB]">
+            Margem
+          </a>
+          <a href="#faq" className="transition-colors hover:text-[#F3F1EB]">
+            FAQ
+          </a>
+          <Link href="/entrar" className="transition-colors hover:text-[#F3F1EB]">
+            Entrar
+          </Link>
         </div>
 
-        <div className="mt-10 flex flex-col gap-2 border-t border-marfim/[0.06] pt-5 text-[11px] text-cinza sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Growy OS</p>
-          <p className="text-bronze">
-            Faturamento é ego, Lucro é rei, Caixa é realidade.
-          </p>
-        </div>
+        <p className="text-[11.5px] text-[#A27B55]">
+          Faturamento é ego. Lucro é rei. Caixa é realidade.
+        </p>
       </div>
     </footer>
   );
-}
+} 
