@@ -33,7 +33,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-      <p className="mt-3 text-right text-[12px] text-[#8b9099]">Valores de exemplo</p>
+     
     </section>
   );
 }
