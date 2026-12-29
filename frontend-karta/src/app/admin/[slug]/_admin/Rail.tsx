@@ -26,7 +26,10 @@ export function Rail({ groups, current, onGo, slug, owner, name, onLogout }: { g
   const home = groups.find((g) => g.items.some((i) => i.id === current))?.label ?? "";
   const [expanded, setExpanded] = useState(home);
   const open = hover || pinned;
-  useEffect(() => setPinned(localStorage.getItem(PIN) === "1"), []);
+  useEffect(() => {
+    const saved = localStorage.getItem(PIN);
+    setPinned(saved ? saved === "1" : window.innerWidth >= 1024);
+  }, []);
   useEffect(() => setExpanded(home), [home]);
 
   const reveal = cn("whitespace-nowrap transition-[opacity,transform]", SMOOTH, open ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0");

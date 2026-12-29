@@ -91,7 +91,7 @@ export function Stage({ acts }: { acts: Act[] }) {
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[38%] bg-[linear-gradient(to_top,#e9e7df_52%,transparent)] lg:block" />
           <div className="absolute inset-x-10 bottom-16 hidden text-center lg:block">
             <h2 className="mx-auto max-w-[520px] text-[clamp(24px,2.2vw,32px)] font-semibold leading-[1.14] tracking-[-0.035em]">
-              <span className="text-[#80603f]">{act.accent}</span> {act.title}
+              <span className="text-[#5e636b]">{act.accent}</span> {act.title}
             </h2>
             <p className="mt-3 text-[14px] text-[#5e636b]">{act.note}</p>
           </div>

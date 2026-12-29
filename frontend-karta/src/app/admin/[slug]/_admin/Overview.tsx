@@ -86,32 +86,36 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
         !error && <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", stale && "opacity-60")}>
-          <Card className="p-5 sm:p-7">
-            <p className="text-[14px] font-medium">Total de vendas</p>
-            <p className="mt-2 flex items-baseline gap-3">
-              <span className="text-[38px] font-semibold leading-none tracking-[-0.045em] sm:text-[52px]">
+          <div className="px-1">
+            <p className="text-[13px] text-(--muted)">Total de vendas</p>
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
+              <span className="text-[34px] font-semibold leading-none tracking-[-0.045em] sm:text-[42px]">
                 <CountUp key={count} value={data.sales.value} />
-                <span className="ml-2 text-[16px] font-medium tracking-normal text-(--muted)">Kz</span>
+                <span className="ml-2 text-[15px] font-medium tracking-normal text-(--muted)">Kz</span>
               </span>
               <Delta change={data.sales.change} />
+              <span className="text-[12px] text-(--muted)">{data.period === "today" ? "vs. ontem" : "vs. mês passado"}</span>
             </p>
-            <p className="mt-2 text-[12px] text-(--muted)">{data.period === "today" ? "Comparado com ontem" : "Comparado com o mês passado"}</p>
+          </div>
 
-            <dl className="mt-6 divide-y divide-(--line) border-y border-(--line)">
-              {[
-                { label: "Pedidos", value: num(data.orders.value), change: data.orders.change },
-                { label: "Média por pedido", value: kz(data.ticket.value), change: data.ticket.change },
-                { label: "Falta cobrar", value: kz(data.unpaid.value), change: null },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center gap-3 py-3.5 text-[14px]">
-                  <dt className="min-w-0 flex-1 truncate">{row.label}</dt>
-                  <dd className="font-semibold tabular-nums">{row.value}</dd>
-                  <dd><Delta change={row.change} /></dd>
-                </div>
-              ))}
-            </dl>
+          <Card className="grid divide-y divide-(--line) sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {[
+              { label: "Pedidos", value: num(data.orders.value), change: data.orders.change },
+              { label: "Média por pedido", value: kz(data.ticket.value), change: data.ticket.change },
+              { label: "Falta cobrar", value: kz(data.unpaid.value), change: null },
+            ].map((m) => (
+              <div key={m.label} className="flex items-center justify-between gap-3 px-5 py-4 sm:block">
+                <p className="text-[13px] text-(--muted)">{m.label}</p>
+                <p className="flex items-baseline gap-1 sm:mt-1">
+                  <span className="text-[20px] font-semibold tabular-nums tracking-[-0.03em]">{m.value}</span>
+                  <Delta change={m.change} />
+                </p>
+              </div>
+            ))}
+          </Card>
 
-            <p className="mt-7 text-[13px] font-semibold">{data.period === "today" ? "Vendas nos últimos 14 dias" : "Vendas ao longo do mês"}</p>
+          <Card className="p-5">
+            <p className="text-[13px] font-semibold">{data.period === "today" ? "Vendas nos últimos 14 dias" : "Vendas ao longo do mês"}</p>
             <div className="[--hero-ink:var(--ink)] [--hero-muted:var(--muted)]">
               <RevenueChart key={count} points={data.series} monthly={data.granularity === "month"} cumulative={false} hidden={false} />
             </div>

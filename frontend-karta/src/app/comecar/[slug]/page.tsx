@@ -155,7 +155,7 @@ export default function ComecarPage() {
           </button>
           <div role="progressbar" aria-label={`Passo ${step + 1} de ${STEPS.length}: ${STEPS[step]}`} aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={STEPS.length} className="flex flex-1 gap-1">
             {STEPS.map((s, i) => (
-              <span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i <= step ? "bg-[#a27b55]" : "bg-(--line)"}`} />
+              <span key={s} className={`h-[3px] flex-1 rounded-full transition-colors duration-500 ${i <= step ? "bg-[#101c30]" : "bg-(--line)"}`} />
             ))}
           </div>
           <span className="w-10 text-right text-[12px] tabular-nums text-(--muted)">{step + 1}/{STEPS.length}</span>

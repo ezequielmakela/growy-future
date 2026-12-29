@@ -6,7 +6,6 @@ import { Eye, EyeOff, Plus } from "lucide-react";
 import { CountUp } from "@/components/growy/CountUp";
 import { cn } from "@/lib/utils";
 import { useControl, useData } from "./_control/context";
-import { kz } from "./_control/format";
 import { Agenda, Entries } from "./_control/Insights";
 import { PeriodSwitch } from "./_control/PeriodSwitch";
 import { RevenueChart } from "./_control/RevenueChart";
@@ -20,7 +19,7 @@ function Money({ value, stamp, hidden }: { value: number; stamp: number; hidden:
   return (
     <>
       {hidden ? <span aria-label="Valor escondido" className="tracking-[0.08em] opacity-60">••••</span> : <CountUp key={stamp} value={value} />}
-      <span className="ml-2 text-[16px] font-medium tracking-normal opacity-55">Kz</span>
+      <span className="ml-2 text-[14px] font-medium tracking-normal opacity-55">Kz</span>
     </>
   );
 }
@@ -72,56 +71,55 @@ export default function HomePage() {
         !metrics.error && <Loading />
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", metrics.loading && "opacity-60")}>
-          <div className="grid grid-cols-3 gap-3 sm:gap-4">
-            {tiles.map((t) => (
-              <Link key={t.label} href={t.href} className="group">
-                <Card className="h-full p-4 transition-colors group-hover:border-(--muted) sm:p-5">
-                  <p className="text-[12px] text-(--muted) sm:text-[13px]">{t.label}</p>
-                  <p className="mt-3 text-[30px] font-semibold leading-none tracking-[-0.04em] sm:text-[36px]">{clients.data ? t.value : "–"}</p>
-                  <p className="mt-2 hidden text-[12px] text-(--muted) sm:block">{t.note}</p>
-                </Card>
-              </Link>
-            ))}
+          <div className="grid grid-cols-2 gap-4 px-1">
+            <div>
+              <p className="text-[13px] text-(--muted)">Receita</p>
+              <p className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.045em] sm:text-[42px]">
+                <Money hidden={hidden} stamp={stamp} value={data.revenue.value} />
+              </p>
+              <p className="mt-2 flex h-5 items-center gap-2 text-[12px] text-(--muted)">
+                {data.revenue.change !== null && (<><Change value={data.revenue.change} /> {BEFORE[data.period]}</>)}
+              </p>
+            </div>
+            <div className="border-l border-(--line) pl-4 sm:pl-8">
+              <p className="text-[13px] text-(--muted)">Por mês <span className="hidden sm:inline">(clientes com acesso)</span></p>
+              <p className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.045em] sm:text-[42px]">
+                <Money hidden={hidden} stamp={stamp} value={data.mrr} />
+              </p>
+            </div>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-            <Agenda clients={todo} />
-          <section className="gc-hero rounded-3xl p-5 sm:p-7">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-[13px] text-(--hero-muted)">Receita</p>
-                <p className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[46px]">
-                  <Money hidden={hidden} stamp={stamp} value={data.revenue.value} />
-                </p>
-                <p className="mt-3 flex h-6 items-center gap-2 text-[12px] text-(--hero-muted)">
-                  {data.revenue.change !== null && (
-                    <>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 [&_span]:text-(--hero-ink)"><Change value={data.revenue.change} /></span>
-                      {BEFORE[data.period]}
-                    </>
-                  )}
-                </p>
-              </div>
-              <div className="flex gap-0.5 rounded-full border border-white/10 p-1">
+          <Card className="grid grid-cols-3 divide-x divide-(--line)">
+            {tiles.map((t) => (
+              <Link key={t.label} href={t.href} className="px-4 py-4 transition-colors hover:bg-(--soft) sm:px-5">
+                <p className="text-[12px] text-(--muted) sm:text-[13px]">{t.label}</p>
+                <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em]">{clients.data ? t.value : "–"}</p>
+              </Link>
+            ))}
+          </Card>
+
+          <Card className="p-5 [--hero-ink:var(--ink)] [--hero-muted:var(--muted)]">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[13px] font-semibold">Evolução da receita</p>
+              <div className="flex gap-1">
                 {([["total", "Acumulado"], ["day", data.granularity === "day" ? "Por dia" : "Por mês"]] as const).map(([key, label]) => (
-                  <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)} className={cn("h-7 rounded-full px-3 text-[12px] font-medium transition-colors duration-300", mode === key ? "bg-white/12 text-(--hero-ink)" : "text-(--hero-muted) hover:text-(--hero-ink)")}>
-                    {label}
-                  </button>
+                  <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)} className={cn("h-7 rounded-full border px-3 text-[12px] font-medium", mode === key ? "border-(--strong) bg-(--strong) text-(--on-strong)" : "border-(--line) text-(--muted)")}>{label}</button>
                 ))}
               </div>
             </div>
-            <p className="mt-2 text-[12px] text-(--hero-muted)">Por mês, dos clientes com acesso: <span className="font-semibold text-(--hero-ink)">{hidden ? "••••" : kz(data.mrr)}</span></p>
             <RevenueChart key={`${data.period}-${mode}-${stamp}`} points={data.series} monthly={data.granularity === "month"} cumulative={mode === "total"} hidden={hidden} />
-            {data.series.some((s) => s.previous) && (
-              <div className="mt-3 flex gap-4 text-[11px] text-(--hero-muted)">
-                <span className="flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-[#fbfaf6]" />{LEGEND[data.period][0]}</span>
-                <span className="flex items-center gap-2"><span className="w-4 border-t border-dashed border-white/40" />{LEGEND[data.period][1]}</span>
+            {data.series.some((x) => x.previous) && (
+              <div className="mt-3 flex gap-4 text-[11px] text-(--muted)">
+                <span className="flex items-center gap-2"><span className="h-0.5 w-4 rounded bg-(--ink)" />{LEGEND[data.period][0]}</span>
+                <span className="flex items-center gap-2"><span className="w-4 border-t border-dashed border-(--muted)" />{LEGEND[data.period][1]}</span>
               </div>
             )}
-          </section>
-          </div>
+          </Card>
 
-          <Entries hidden={hidden} />
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            <Agenda clients={todo} />
+            <Entries hidden={hidden} />
+          </div>
         </div>
       )}
     </>
