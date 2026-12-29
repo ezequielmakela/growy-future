@@ -12,7 +12,7 @@ export function Agenda({ clients }: { clients: Client[] }) {
   return (
     <Card className="flex flex-col overflow-hidden">
       <div className="px-5 pt-4 pb-1">
-        <CardTitle title="Agenda">
+        <CardTitle title="Para fazer">
           <Link href="/control/clientes/renovacoes" className="text-[12px] text-(--muted) underline-offset-4 hover:text-(--ink) hover:underline">Ver tudo</Link>
         </CardTitle>
       </div>

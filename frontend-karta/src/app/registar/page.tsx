@@ -3,8 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
-import { AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
-import { FloatingInput } from "@/components/ui/floating-input";
+import { AuthField, AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { API } from "@/lib/api";
 
@@ -67,10 +66,10 @@ export default function RegistarPage() {
         <>
           <Heading title="Criar conta">A Growy activa depois do pagamento.</Heading>
           <form onSubmit={submit} className="mt-8 space-y-4">
-            <FloatingInput label="Nome do restaurante" required minLength={2} maxLength={80} autoComplete="organization" autoCapitalize="words" value={form.restaurant} onChange={(e) => setForm({ ...form, restaurant: e.target.value })} />
-            <FloatingInput label="WhatsApp" required type="tel" autoComplete="tel" maxLength={18} value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
-            <FloatingInput label="Utilizador" required minLength={3} maxLength={150} autoCapitalize="none" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.replace(/\s/g, "") })} />
-            <FloatingInput
+            <AuthField label="Nome do restaurante" required minLength={2} maxLength={80} autoComplete="organization" autoCapitalize="words" value={form.restaurant} onChange={(e) => setForm({ ...form, restaurant: e.target.value })} />
+            <AuthField label="WhatsApp" required type="tel" autoComplete="tel" maxLength={18} value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+            <AuthField label="Utilizador" required minLength={3} maxLength={150} autoCapitalize="none" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.replace(/\s/g, "") })} />
+            <AuthField
               label="Palavra-passe (10 ou mais)"
               required
               minLength={10}

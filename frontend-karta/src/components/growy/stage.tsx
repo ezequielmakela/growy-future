@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState, type PointerEvent, type ReactNode } from "react";
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 export const EASE = [0.32, 0.72, 0, 1] as const;
 
 export interface Act {
-  label: string;
   title: string;
   accent: string;
   note: string;
+  /* "window" sai pela direita, como uma captura do produto; "center" fica ao meio */
+  layout: "window" | "center";
   scene: ReactNode;
 }
 
-/* o relógio de uma cena: conta 0, 1, 2... enquanto ela está no ecrã */
+/* o relógio de uma cena: 0, 1, 2... enquanto ela está no ecrã */
 export function useBeat(ms: number) {
   const reduce = useReducedMotion();
   const [beat, setBeat] = useState(0);
@@ -25,20 +26,52 @@ export function useBeat(ms: number) {
   return reduce ? 99 : beat;
 }
 
-const DURATION = 7000;
+const DURATION = 6000;
+const SIZE = { window: [880, 820], center: [620, 520] } as const;
 
-/*
- * O palco da direita: cenas em ciclo, que se podem escolher, e que acompanham o rato.
- * Fundo azul tinta com luz e uma grelha em perspectiva.
- */
+/* a cena é desenhada num tamanho fixo e escalada ao painel: igual no portátil e no telemóvel */
+function Fit({ layout, children }: { layout: Act["layout"]; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const [width, height] = SIZE[layout];
+  const small = box.w < 600;
+  let scale = 0;
+  let left = 0;
+  let top = 0;
+  if (box.w) {
+    if (layout === "window") {
+      scale = small ? box.w / 620 : Math.min(1.3, Math.max(box.w / 760, box.h / 840));
+      left = box.w * (small ? 0.06 : 0.055);
+      top = small ? 14 : Math.max(24, box.h * 0.04);
+    } else {
+      scale = Math.min(1.25, box.w / width, box.h / (small ? 420 : height + 190));
+      left = (box.w - width * scale) / 2;
+      top = small ? (box.h - height * scale) / 2 : Math.max(0, (box.h - 170 - height * scale) / 2);
+    }
+  }
+
+  return (
+    <div ref={ref} className="absolute inset-0 overflow-hidden">
+      <div style={{ width, height, transform: `translate(${left}px, ${top}px) scale(${scale})`, transformOrigin: "0 0", visibility: scale ? "visible" : "hidden" }}>{children}</div>
+    </div>
+  );
+}
+
+/* painel claro de cantos curvos: três cenas em ciclo sem fim */
 export function Stage({ acts }: { acts: Act[] }) {
   const [index, setIndex] = useState(0);
   const reduce = useReducedMotion();
-  const px = useMotionValue(0);
-  const py = useMotionValue(0);
-  const rotateY = useSpring(useTransform(px, [-0.5, 0.5], [-7, 7]), { stiffness: 90, damping: 18 });
-  const rotateX = useSpring(useTransform(py, [-0.5, 0.5], [5, -5]), { stiffness: 90, damping: 18 });
-  const glowX = useSpring(useTransform(px, [-0.5, 0.5], [-90, 90]), { stiffness: 60, damping: 20 });
 
   useEffect(() => {
     if (reduce) return;
@@ -46,54 +79,31 @@ export function Stage({ acts }: { acts: Act[] }) {
     return () => clearTimeout(t);
   }, [index, reduce, acts.length]);
 
-  const move = (e: PointerEvent<HTMLElement>) => {
-    if (reduce || e.pointerType === "touch") return;
-    const box = e.currentTarget.getBoundingClientRect();
-    px.set((e.clientX - box.left) / box.width - 0.5);
-    py.set((e.clientY - box.top) / box.height - 0.5);
-  };
-  const rest = () => {
-    px.set(0);
-    py.set(0);
-  };
-
   const act = acts[index];
   return (
-    <aside onPointerMove={move} onPointerLeave={rest} className="relative hidden h-full min-h-[640px] flex-col overflow-hidden bg-[#0d1729] text-[#f3f1eb] lg:flex">
-      <motion.div aria-hidden style={{ x: glowX }} className="absolute -top-1/4 left-1/2 h-[80%] w-[90%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(96_128_180/0.28),transparent)]" />
-      <div aria-hidden className="absolute -bottom-40 right-[-20%] h-[60%] w-[70%] rounded-full bg-[radial-gradient(closest-side,rgb(162_123_85/0.22),transparent)]" />
-      {/* chão em perspectiva */}
-      <div aria-hidden className="absolute inset-x-[-40%] bottom-0 h-[52%] [mask-image:linear-gradient(to_top,black,transparent)] [perspective:500px]">
-        <motion.div animate={reduce ? undefined : { backgroundPositionY: ["0px", "56px"] }} transition={{ duration: 4, ease: "linear", repeat: Infinity }} className="h-full w-full origin-bottom bg-[linear-gradient(rgb(243_241_235/0.09)_1px,transparent_1px),linear-gradient(90deg,rgb(243_241_235/0.09)_1px,transparent_1px)] [background-size:56px_56px] [transform:rotateX(58deg)]" />
-      </div>
-
-      <header className="relative px-[8%] pt-12">
-        <motion.div key={index} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
-          <h2 className="max-w-[520px] text-[clamp(26px,2.6vw,40px)] font-semibold leading-[1.08] tracking-[-0.035em]">
-            {act.title} <span className="text-[#c59a70]">{act.accent}</span>
-          </h2>
-          <p className="mt-3 text-[14px] text-[#8b9099]">{act.note}</p>
+    <aside className="relative h-[152px] overflow-hidden rounded-[18px] bg-[#e9e7df] text-[#101c30] sm:h-64 lg:h-full lg:rounded-[24px]">
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div key={index} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.35, ease: EASE }} className="absolute inset-0">
+          <div aria-hidden className="absolute inset-0">
+            <Fit layout={act.layout}>{act.scene}</Fit>
+          </div>
+          {/* a cena desvanece para dar lugar à frase */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[38%] bg-[linear-gradient(to_top,#e9e7df_52%,transparent)] lg:block" />
+          <div className="absolute inset-x-10 bottom-16 hidden text-center lg:block">
+            <h2 className="mx-auto max-w-[520px] text-[clamp(24px,2.2vw,32px)] font-semibold leading-[1.14] tracking-[-0.035em]">
+              <span className="text-[#80603f]">{act.accent}</span> {act.title}
+            </h2>
+            <p className="mt-3 text-[14px] text-[#5e636b]">{act.note}</p>
+          </div>
         </motion.div>
-      </header>
-
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-8 py-6 [perspective:1400px]">
-        <motion.div style={{ rotateX, rotateY }} className="flex w-full justify-center">
-          <motion.div key={index} initial={{ opacity: 0, y: 28, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, ease: EASE }} aria-hidden className="flex w-full justify-center [@media(min-width:1280px)_and_(min-height:820px)]:[zoom:1.18] [@media(min-width:1700px)_and_(min-height:1000px)]:[zoom:1.4]">
-            {act.scene}
-          </motion.div>
-        </motion.div>
-      </div>
-
-      <nav aria-label="Ver o produto" className="relative grid gap-4 px-[8%] pb-10" style={{ gridTemplateColumns: `repeat(${acts.length}, minmax(0, 1fr))` }}>
+      </AnimatePresence>
+      <div className="absolute inset-x-0 bottom-6 hidden justify-center gap-2 lg:flex">
         {acts.map((a, i) => (
-          <button key={a.label} type="button" onClick={() => setIndex(i)} aria-current={i === index} className="group text-left">
-            <span className="block h-[2px] overflow-hidden rounded-full bg-[#f3f1eb]/15">
-              {i === index && <motion.span initial={{ width: reduce ? "100%" : "0%" }} animate={{ width: "100%" }} transition={{ duration: reduce ? 0 : DURATION / 1000, ease: "linear" }} className="block h-full bg-[#c59a70]" />}
-            </span>
-            <span className={`mt-3 block text-[12px] font-medium transition-colors ${i === index ? "text-[#f3f1eb]" : "text-[#8b9099] group-hover:text-[#f3f1eb]"}`}>{a.label}</span>
+          <button key={a.accent} type="button" aria-label={`${a.accent} ${a.title}`} aria-current={i === index} onClick={() => setIndex(i)} className="flex h-4 items-center">
+            <span className={`h-2 rounded-full transition-all duration-500 ${i === index ? "w-8 bg-[#101c30]" : "w-2 bg-[#101c30]/20"}`} />
           </button>
         ))}
-      </nav>
+      </div>
     </aside>
   );
 }

@@ -1,90 +1,44 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDownLeft, CalendarDays, House, Store, Wallet } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRightLeft, Banknote, CalendarDays, Check, CreditCard, House, Smartphone, Store, Wallet } from "lucide-react";
+import { Chip, MUTED, Rings, Window } from "@/components/growy/mock";
 import { EASE, useBeat, type Act } from "@/components/growy/stage";
 
-/* o lado de quem gere a Growy: o que entra, o que vem a seguir, quem chega. Exemplos, sem clientes reais. */
-const MUTED = "text-[#8f9298]";
-const kz = (v: number) => `${v.toLocaleString("pt-AO")} Kz`;
+/* gerir a Growy: o que há para fazer, o que entrou, quem activar. Exemplos, sem clientes reais. */
+const ICONS = [House, Store, Wallet, CalendarDays];
 
-function Window({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="w-full max-w-[580px] overflow-hidden rounded-2xl border border-white/10 bg-[#111214] text-[#f3f1eb] shadow-[0_60px_100px_-40px_rgb(0_0_0/0.9)]">
-      <div className="flex h-8 items-center gap-1.5 border-b border-white/[0.07] px-3">
-        {[0.35, 0.25, 0.18].map((o) => <span key={o} className="h-2.5 w-2.5 rounded-full bg-white" style={{ opacity: o }} />)}
-        <span className={`mx-auto pr-10 text-[10px] ${MUTED}`}>Growy Control</span>
-      </div>
-      <div className="flex">
-        <div className="flex w-11 shrink-0 flex-col items-center gap-4 border-r border-white/[0.07] py-4">
-          {[House, Store, Wallet, CalendarDays].map((Icon, i) => <Icon key={i} size={14} strokeWidth={1.6} className={i ? MUTED : ""} />)}
-        </div>
-        <div className="min-w-0 flex-1 p-4">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-const ENTRIES = [
-  { name: "Restaurante A", how: "Transferência", value: 90000 },
-  { name: "Restaurante B", how: "WiPay", value: 120000 },
-  { name: "Restaurante C", how: "Numerário", value: 90000 },
-  { name: "Restaurante D", how: "Transferência", value: 150000 },
-];
-
-function Money() {
-  const beat = useBeat(1300);
-  const count = Math.min(ENTRIES.length, beat + 1);
-  const total = 240000 + ENTRIES.slice(0, count).reduce((s, e) => s + e.value, 0);
-  return (
-    <Window>
-      <p className={`text-[11px] ${MUTED}`}>Entrou este mês</p>
-      <motion.p key={total} initial={{ opacity: 0.5, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mt-1 text-[34px] font-semibold tabular-nums tracking-[-0.045em] [text-shadow:0_0_28px_rgb(243_241_235/0.35)]">
-        {kz(total)}
-      </motion.p>
-      <svg viewBox="0 0 400 70" className="mt-2 w-full overflow-visible">
-        <motion.path d="M0,62 C50,62 60,50 110,50 C160,50 170,36 220,36 C270,36 280,24 320,24 C360,24 370,6 400,6" fill="none" stroke="#fbfaf6" strokeWidth="2.2" strokeLinecap="round" style={{ filter: "drop-shadow(0 0 6px rgb(243 241 235 / 0.6))" }} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 3.5, ease: EASE }} />
-      </svg>
-      <ul className="mt-3 h-[168px] space-y-1.5 overflow-hidden">
-        <AnimatePresence initial={false}>
-          {ENTRIES.slice(0, count).reverse().map((e) => (
-            <motion.li layout key={e.name} initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="flex items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f3f1eb] text-[#111214]"><ArrowDownLeft size={12} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11.5px] font-medium">{e.name}</span>
-                <span className={`block text-[10px] ${MUTED}`}>{e.how}</span>
-              </span>
-              <span className="text-[12px] font-semibold tabular-nums">+{kz(e.value)}</span>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
-    </Window>
-  );
-}
-
-function Agenda() {
-  const beat = useBeat(800);
-  const items = [
-    ["03", "jan", "Restaurante B", "Renovar contrato"],
-    ["07", "jan", "Restaurante E", "Activar após pagamento"],
-    ["12", "jan", "Restaurante A", "Visita de acompanhamento"],
-    ["21", "jan", "Restaurante D", "Renovar contrato"],
+function Overview() {
+  const beat = useBeat(600);
+  const rows = [
+    ["03", "jan", "Restaurante B", "A expirar"],
+    ["07", "jan", "Restaurante E", "Por activar"],
+    ["12", "jan", "Restaurante A", "Visita"],
+    ["21", "jan", "Restaurante D", "A expirar"],
+    ["24", "jan", "Restaurante C", "Visita"],
+    ["28", "jan", "Restaurante F", "A expirar"],
   ];
   return (
-    <Window>
-      <p className="text-[13px] font-semibold">Agenda</p>
-      <p className={`text-[11px] ${MUTED}`}>Quem contactar, por ordem</p>
-      <ul className="mt-3 min-h-[240px] space-y-2">
-        {items.slice(0, Math.min(items.length, beat + 1)).map(([day, month, name, what], i) => (
-          <motion.li key={name} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, ease: EASE }} className={`flex items-center gap-3 rounded-xl p-2 ${i === 0 ? "bg-[#f3f1eb] text-[#111214]" : "bg-white/[0.05]"}`}>
-            <span className={`flex h-10 w-10 flex-col items-center justify-center rounded-lg ${i === 0 ? "bg-[#111214] text-[#f3f1eb]" : "bg-white/[0.07]"}`}>
-              <span className="text-[13px] font-semibold leading-none">{day}</span>
-              <span className="text-[9px] opacity-60">{month}</span>
+    <Window icons={ICONS}>
+      <div className="grid grid-cols-3 gap-3">
+        {[["Activos", "8"], ["Por activar", "1"], ["A renovar", "2"]].map(([k, v]) => (
+          <div key={k} className="rounded-2xl border border-[#101c30]/[0.08] p-4">
+            <p className={`text-[13px] ${MUTED}`}>{k}</p>
+            <p className="mt-1.5 text-[30px] font-semibold tracking-[-0.04em]">{v}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-7 text-[18px] font-semibold tracking-[-0.02em]">Para fazer</p>
+      <ul className="mt-3 space-y-2.5">
+        {rows.slice(0, Math.min(rows.length, beat + 1)).map(([day, month, name, what]) => (
+          <motion.li key={name} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, ease: EASE }} className="flex items-center gap-4 rounded-2xl border border-[#101c30]/[0.08] p-3">
+            <span className="flex h-12 w-12 flex-col items-center justify-center rounded-xl bg-[#101c30]/[0.06]">
+              <span className="text-[16px] font-semibold leading-none">{day}</span>
+              <span className={`text-[11px] ${MUTED}`}>{month}</span>
             </span>
             <span>
-              <span className="block text-[12px] font-semibold">{name}</span>
-              <span className="block text-[10.5px] opacity-60">{what}</span>
+              <span className="block text-[15px] font-semibold">{name}</span>
+              <span className={`block text-[13px] ${MUTED}`}>{what}</span>
             </span>
           </motion.li>
         ))}
@@ -93,44 +47,54 @@ function Agenda() {
   );
 }
 
-function Portfolio() {
-  const beat = useBeat(600);
-  const parts = [["Activos", 8, 1], ["A expirar", 2, 0.6], ["Pendentes", 1, 0.3]] as const;
-  let start = 0;
+function Payments() {
+  const beat = useBeat(1200);
+  const total = 240000 + Math.min(4, beat) * 90000;
   return (
-    <Window>
-      <p className="text-[13px] font-semibold">Carteira</p>
-      <div className="mt-4 flex min-h-[250px] items-center gap-8">
-        <div className="relative h-40 w-40 shrink-0">
-          <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-            {parts.map(([label, n, opacity]) => {
-              const size = (n / 11) * 100;
-              const offset = start;
-              start += size;
-              return <motion.circle key={label} cx="60" cy="60" r="50" fill="none" stroke="#f3f1eb" strokeOpacity={opacity} strokeWidth="9" pathLength={100} strokeDashoffset={-offset} initial={{ strokeDasharray: "0 100" }} animate={{ strokeDasharray: `${size - 1.5} 100` }} transition={{ duration: 1.2, delay: offset / 80, ease: EASE }} />;
-            })}
-          </svg>
-          <p className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[30px] font-semibold leading-none">{Math.min(11, beat * 2)}</span>
-            <span className={`text-[10px] ${MUTED}`}>restaurantes</span>
-          </p>
-        </div>
-        <ul className="min-w-0 flex-1 space-y-3">
-          {parts.map(([label, n, opacity]) => (
-            <li key={label} className="flex items-center gap-2 text-[12px]">
-              <span className="h-2 w-2 rounded-full bg-[#f3f1eb]" style={{ opacity }} />
-              <span className={MUTED}>{label}</span>
-              <span className="ml-auto font-semibold">{n}</span>
-            </li>
-          ))}
-        </ul>
+    <Rings>
+      <div className="relative w-[250px] rounded-[28px] bg-[#101c30] p-8 text-center text-[#f3f1eb] shadow-[0_30px_50px_-30px_rgb(16_28_48/0.6)]">
+        <p className="text-[14px] text-[#8b9099]">Entrou este mês</p>
+        <motion.p key={total} initial={{ opacity: 0.4, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-[34px] font-semibold tabular-nums tracking-[-0.045em]">
+          {total.toLocaleString("pt-AO")}
+        </motion.p>
+        <p className="text-[14px] text-[#8b9099]">Kz</p>
       </div>
+      <Chip icon={ArrowRightLeft} label="Transferência" className="left-[10px] top-[110px]" delay={0.3} />
+      <Chip icon={Smartphone} label="WiPay" className="right-[30px] top-[80px]" delay={0.6} />
+      <Chip icon={Banknote} label="Numerário" className="bottom-[100px] left-[40px]" delay={0.9} />
+      <Chip icon={CreditCard} label="Kursinha" className="bottom-[70px] right-[20px]" delay={1.2} />
+    </Rings>
+  );
+}
+
+function Activation() {
+  const beat = useBeat(1100);
+  return (
+    <Window icons={ICONS}>
+      <p className="text-[22px] font-semibold tracking-[-0.03em]">Clientes</p>
+      <ul className="mt-5 space-y-3">
+        {["Restaurante A", "Restaurante B", "Restaurante C", "Restaurante D", "Restaurante E", "Restaurante F"].map((name, i) => {
+          const on = beat > i;
+          return (
+            <li key={name} className="flex items-center justify-between rounded-2xl border border-[#101c30]/[0.08] p-4">
+              <span>
+                <span className="block text-[16px] font-semibold">{name}</span>
+                <span className={`block text-[13px] ${MUTED}`}>{on ? "90 dias de acesso" : "Registo novo"}</span>
+              </span>
+              <motion.span animate={on ? { scale: [1, 1.12, 1] } : {}} className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium ${on ? "bg-[#101c30] text-[#f3f1eb]" : "border border-[#101c30]/15"}`}>
+                {on && <Check size={14} />}
+                {on ? "Activo" : "Pendente"}
+              </motion.span>
+            </li>
+          );
+        })}
+      </ul>
     </Window>
   );
 }
 
 export const CONTROL_ACTS: Act[] = [
-  { label: "Entradas", title: "Tudo o que está", accent: "a entrar.", note: "Cada pagamento aparece no momento em que é registado.", scene: <Money /> },
-  { label: "Agenda", title: "O próximo passo,", accent: "já marcado.", note: "Renovações e activações por ordem de urgência.", scene: <Agenda /> },
-  { label: "Carteira", title: "Quantos somos,", accent: "e como estão.", note: "Activos, a expirar e pendentes.", scene: <Portfolio /> },
+  { accent: "O que fazer hoje,", title: "logo à entrada", note: "Quem activar, quem renovar, quem contactar.", layout: "window", scene: <Overview /> },
+  { accent: "Cada pagamento", title: "no seu lugar", note: "O que entrou e por que método.", layout: "center", scene: <Payments /> },
+  { accent: "Activas o acesso", title: "quando o dinheiro chega", note: "Um clique e o restaurante abre.", layout: "window", scene: <Activation /> },
 ];

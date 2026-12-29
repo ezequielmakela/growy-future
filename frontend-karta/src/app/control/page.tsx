@@ -2,11 +2,11 @@
 
 import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Info, Plus } from "lucide-react";
+import { Eye, EyeOff, Plus } from "lucide-react";
 import { CountUp } from "@/components/growy/CountUp";
 import { cn } from "@/lib/utils";
 import { useControl, useData } from "./_control/context";
-import { percent } from "./_control/format";
+import { kz } from "./_control/format";
 import { Agenda, Entries } from "./_control/Insights";
 import { PeriodSwitch } from "./_control/PeriodSwitch";
 import { RevenueChart } from "./_control/RevenueChart";
@@ -46,11 +46,11 @@ export default function HomePage() {
   const stamp = metrics.stamp;
   const todo = ["grace", "expired", "pending", "expiring"].flatMap((s) => (clients.data ?? []).filter((c) => c.contract_status === s));
 
-  const stats = data && [
-    { label: "Pagamentos", ...data.payments },
-    { label: "Novos", ...data.new },
-    { label: "Renovações", ...data.renewals },
-    { label: "Churn", value: data.churn, change: null, format: percent, hint: "Dos que já tiveram contrato, quantos estão expirados ou suspensos." },
+  const count = (...states: string[]) => (clients.data ?? []).filter((c) => states.includes(c.contract_status)).length;
+  const tiles = [
+    { label: "Activos", value: count("active", "expiring"), note: "com acesso agora", href: "/control/clientes" },
+    { label: "Por activar", value: count("pending"), note: "registados, à espera", href: "/control/clientes/renovacoes" },
+    { label: "A renovar", value: count("expiring", "grace", "expired"), note: "a expirar ou já fora de prazo", href: "/control/clientes/renovacoes" },
   ];
 
   return (
@@ -68,16 +68,29 @@ export default function HomePage() {
 
       <ErrorBar message={metrics.error || clients.error} onRetry={() => { metrics.reload(); clients.reload(); }} />
 
-      {!data || !stats ? (
+      {!data ? (
         !metrics.error && <Loading />
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", metrics.loading && "opacity-60")}>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            {tiles.map((t) => (
+              <Link key={t.label} href={t.href} className="group">
+                <Card className="h-full p-4 transition-colors group-hover:border-(--muted) sm:p-5">
+                  <p className="text-[12px] text-(--muted) sm:text-[13px]">{t.label}</p>
+                  <p className="mt-3 text-[30px] font-semibold leading-none tracking-[-0.04em] sm:text-[36px]">{clients.data ? t.value : "–"}</p>
+                  <p className="mt-2 hidden text-[12px] text-(--muted) sm:block">{t.note}</p>
+                </Card>
+              </Link>
+            ))}
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            <Agenda clients={todo} />
           <section className="gc-hero rounded-3xl p-5 sm:p-7">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[13px] text-(--hero-muted)">Receita</p>
-                <p className="mt-2 text-[44px] font-semibold leading-none tracking-[-0.045em] sm:text-[56px]">
+                <p className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.045em] sm:text-[46px]">
                   <Money hidden={hidden} stamp={stamp} value={data.revenue.value} />
                 </p>
                 <p className="mt-3 flex h-6 items-center gap-2 text-[12px] text-(--hero-muted)">
@@ -97,6 +110,7 @@ export default function HomePage() {
                 ))}
               </div>
             </div>
+            <p className="mt-2 text-[12px] text-(--hero-muted)">Por mês, dos clientes com acesso: <span className="font-semibold text-(--hero-ink)">{hidden ? "••••" : kz(data.mrr)}</span></p>
             <RevenueChart key={`${data.period}-${mode}-${stamp}`} points={data.series} monthly={data.granularity === "month"} cumulative={mode === "total"} hidden={hidden} />
             {data.series.some((s) => s.previous) && (
               <div className="mt-3 flex gap-4 text-[11px] text-(--hero-muted)">
@@ -105,31 +119,6 @@ export default function HomePage() {
               </div>
             )}
           </section>
-
-            <Agenda clients={todo} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-            <Card className="col-span-2 p-5 xl:col-span-1">
-              <p className="flex items-center gap-1.5 text-[12px] text-(--muted)">
-                MRR
-                <span role="img" title="Receita por mês dos clientes com acesso: o último pagamento de cada um, dividido pelos meses que cobre." aria-label="Receita por mês dos clientes com acesso"><Info size={13} /></span>
-              </p>
-              <p className="mt-4 whitespace-nowrap text-[24px] font-semibold leading-none tracking-[-0.035em]">
-                <Money hidden={hidden} stamp={stamp} value={data.mrr} />
-              </p>
-            </Card>
-            {stats.map((s) => (
-              <Card key={s.label} className="p-5">
-                <p className="text-[12px] text-(--muted)">{s.label}</p>
-                <p title={"hint" in s ? s.hint : undefined} className="mt-4 flex items-baseline gap-2">
-                  <span className="text-[24px] font-semibold leading-none tracking-[-0.035em]">
-                    <CountUp key={stamp} value={s.value} format={"format" in s ? s.format : undefined} duration={1.3} />
-                  </span>
-                  <Change value={s.change} />
-                </p>
-              </Card>
-            ))}
           </div>
 
           <Entries hidden={hidden} />

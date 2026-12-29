@@ -4,8 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChefHat, Copy, Eye, EyeOff, LayoutDashboard, QrCode } from "lucide-react";
-import { AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
-import { FloatingInput } from "@/components/ui/floating-input";
+import { AuthField, AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { isBlocked, signOut, useSessionGuard, type Access } from "@/lib/access";
 import { API } from "@/lib/api";
@@ -171,8 +170,8 @@ export default function EntrarPage() {
         <>
           <Heading title="Boas-vindas à Growy">Entra com a tua conta.</Heading>
           <form onSubmit={submit} className="mt-8 space-y-5">
-            <FloatingInput label="Utilizador" required autoCapitalize="none" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-            <FloatingInput
+            <AuthField label="Utilizador" required autoCapitalize="none" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+            <AuthField
               label="Palavra-passe"
               required
               type={visible ? "text" : "password"}

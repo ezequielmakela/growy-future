@@ -1,81 +1,75 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { Check, ChefHat, Plus } from "lucide-react";
+import { LayoutGroup, motion } from "framer-motion";
+import { ChefHat, House, Plus, QrCode, Settings, Utensils } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Chip, Line, MUTED, Rings, Window } from "./mock";
 import { EASE, useBeat, type Act } from "./stage";
 
-/* o que o restaurante vive: o cliente pede, a cozinha recebe, o dono vê. Valores de exemplo. */
-const SHEET = "bg-[#f3f1eb] text-[#101c30] shadow-[0_50px_90px_-40px_rgb(0_0_0/0.8)]";
-const MUTED = "text-[#5e636b]";
+/* Gerência, Cozinha e Menu. Os valores são de exemplo. */
+const ICONS = [House, Utensils, QrCode, Settings];
 const kz = (v: number) => `${v.toLocaleString("pt-AO")} Kz`;
 
-const DISHES = [
-  { name: "Bitoque da casa", price: 6500 },
-  { name: "Sumo natural", price: 1500 },
-  { name: "Brownie", price: 2000 },
-];
-
-function Phone() {
-  const beat = useBeat(900);
-  const added = Math.min(DISHES.length, Math.max(0, beat - 1));
-  const total = DISHES.slice(0, added).reduce((s, d) => s + d.price, 0);
-  const sent = beat >= 6;
+function Management() {
+  const beat = useBeat(450);
+  const sales = Math.min(187500, 62000 + beat * 17900);
   return (
-    <div className={`${SHEET} w-[270px] rounded-[38px] border-[7px] border-[#05080f] p-4`}>
-      <div className="mx-auto h-1.5 w-16 rounded-full bg-[#101c30]/20" />
-      <p className="mt-4 text-[17px] font-semibold tracking-[-0.02em]">Menu</p>
-      <p className={`text-[11px] ${MUTED}`}>Mesa 4</p>
-      <ul className="mt-3 space-y-2">
-        {DISHES.map((d, i) => {
-          const on = i < added;
-          return (
-            <li key={d.name} className="flex items-center gap-3 rounded-2xl bg-[#101c30]/[0.05] p-2.5">
-              <span className="h-10 w-10 shrink-0 rounded-xl bg-[linear-gradient(140deg,#c59a70,#80603f)]" style={{ opacity: 1 - i * 0.22 }} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-semibold">{d.name}</span>
-                <span className={`block text-[11px] ${MUTED}`}>{kz(d.price)}</span>
-              </span>
-              <motion.span animate={on ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.45 }} className={`flex h-7 w-7 items-center justify-center rounded-full ${on ? "bg-[#101c30] text-[#f3f1eb]" : "border border-[#101c30]/20"}`}>
-                {on ? <Check size={13} /> : <Plus size={13} />}
-              </motion.span>
-            </li>
-          );
-        })}
+    <Window icons={ICONS}>
+      <div className="flex gap-2 text-[13px] font-medium">
+        <span className="rounded-full bg-[#101c30] px-4 py-2 text-[#f3f1eb]">Hoje</span>
+        <span className="rounded-full border border-[#101c30]/10 px-4 py-2">Este mês</span>
+      </div>
+      <p className={`mt-6 text-[14px] ${MUTED}`}>Total de vendas</p>
+      <p className="mt-1 text-[46px] font-semibold tabular-nums leading-none tracking-[-0.045em]">{kz(sales)}</p>
+      <div className="mt-6 grid grid-cols-3 gap-3">
+        {[["Pedidos", "42"], ["Média por pedido", "4 464 Kz"], ["Falta cobrar", "9 500 Kz"]].map(([k, v]) => (
+          <div key={k} className="rounded-2xl border border-[#101c30]/[0.08] p-4">
+            <p className={`text-[13px] ${MUTED}`}>{k}</p>
+            <p className="mt-1.5 text-[21px] font-semibold tracking-[-0.03em]">{v}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-6">
+        <Line d="M0,118 C60,118 80,80 140,84 C200,90 220,108 280,100 C350,90 360,42 430,46 C500,52 520,70 580,54 C630,40 650,22 700,18" previous="M0,126 C90,126 120,104 200,106 C290,110 340,78 420,82 C510,86 600,66 700,62" />
+      </div>
+      <p className="mt-7 text-[18px] font-semibold tracking-[-0.02em]">Mais vendidos</p>
+      <ul className="mt-2">
+        {[["Bitoque", "18", "81 000 Kz"], ["Hambúrguer da casa", "11", "55 000 Kz"], ["Sumo natural", "9", "13 500 Kz"], ["Brownie", "4", "10 000 Kz"]].map(([name, n, v]) => (
+          <li key={name} className="flex items-center gap-4 border-b border-[#101c30]/[0.07] py-3.5 text-[15px]">
+            <span className="flex-1 font-medium">{name}</span>
+            <span className={`w-10 text-right tabular-nums ${MUTED}`}>{n}</span>
+            <span className="w-28 text-right font-semibold tabular-nums">{v}</span>
+          </li>
+        ))}
       </ul>
-      <motion.div animate={sent ? { scale: [1, 0.95, 1] } : {}} className="mt-4 flex h-11 items-center justify-between rounded-full bg-[#101c30] px-4 text-[12px] font-medium text-[#f3f1eb]">
-        <span>{sent ? "Já está na cozinha" : "Enviar para a cozinha"}</span>
-        <span className="tabular-nums">{kz(total)}</span>
-      </motion.div>
-    </div>
+    </Window>
   );
 }
 
 const COLUMNS = ["Recebido", "Em preparo", "Pronto"];
+const TICKETS = [
+  { id: "Mesa 4", items: "Bitoque, sumo, brownie" },
+  { id: "Mesa 7", items: "2 hambúrgueres" },
+  { id: "Mesa 2", items: "Salada, água" },
+];
 
 function Kitchen() {
-  const beat = useBeat(1500);
-  const where = [Math.min(2, Math.max(0, beat)), Math.min(2, Math.max(0, beat - 2) + 1), 2];
-  const tickets = [
-    { id: "Mesa 4", items: "Bitoque, sumo, brownie" },
-    { id: "Mesa 7", items: "2 hambúrgueres" },
-    { id: "Mesa 2", items: "Salada, água" },
-  ];
+  const beat = useBeat(1100);
+  const where = [Math.min(2, beat), Math.min(2, Math.max(0, beat - 1)), Math.min(2, Math.max(0, beat - 2))];
   return (
-    <div className={`${SHEET} w-full max-w-[520px] rounded-3xl p-4`}>
-      <p className="flex items-center gap-2 text-[13px] font-semibold">
-        <ChefHat size={16} strokeWidth={1.7} /> Cozinha
-      </p>
+    <Window icons={[ChefHat, House, Utensils]}>
+      <p className="text-[22px] font-semibold tracking-[-0.03em]">Cozinha</p>
       <LayoutGroup>
-        <div className="mt-3 grid min-h-[250px] grid-cols-3 gap-2">
+        <div className="mt-5 grid h-[690px] grid-cols-3 gap-3">
           {COLUMNS.map((column, c) => (
-            <div key={column} className="rounded-2xl bg-[#101c30]/[0.05] p-2">
-              <p className={`px-1 pb-2 text-[11px] ${MUTED}`}>{column}</p>
-              <div className="space-y-2">
-                {tickets.map((t, i) =>
+            <div key={column} className="rounded-2xl bg-[#101c30]/[0.045] p-3">
+              <p className={`px-1 pb-3 text-[13px] ${MUTED}`}>{column}</p>
+              <div className="space-y-2.5">
+                {TICKETS.map((t, i) =>
                   where[i] !== c ? null : (
-                    <motion.div key={t.id} layoutId={t.id} transition={{ duration: 0.7, ease: EASE }} className={`rounded-xl p-2.5 ${c === 2 ? "bg-[#101c30] text-[#f3f1eb]" : "bg-white/80 shadow-[0_8px_18px_-12px_rgb(16_28_48/0.5)]"}`}>
-                      <p className="text-[12px] font-semibold">{t.id}</p>
-                      <p className="mt-0.5 text-[10.5px] leading-snug opacity-65">{t.items}</p>
+                    <motion.div key={t.id} layoutId={t.id} transition={{ duration: 0.6, ease: EASE }} className={`rounded-xl p-4 ${c === 2 ? "bg-[#101c30] text-[#f3f1eb]" : "bg-white shadow-[0_10px_20px_-14px_rgb(16_28_48/0.45)]"}`}>
+                      <p className="text-[17px] font-semibold">{t.id}</p>
+                      <p className="mt-1 text-[13px] opacity-65">{t.items}</p>
                     </motion.div>
                   ),
                 )}
@@ -84,39 +78,27 @@ function Kitchen() {
           ))}
         </div>
       </LayoutGroup>
-    </div>
+    </Window>
   );
 }
 
-function Results() {
-  const beat = useBeat(700);
-  const sales = [96000, 118000, 134500, 152000, 171500, 187500];
-  const value = sales[Math.min(sales.length - 1, beat)];
+function Menu() {
   return (
-    <div className={`${SHEET} w-full max-w-[460px] rounded-3xl p-5`}>
-      <p className={`text-[12px] ${MUTED}`}>Total de vendas, hoje</p>
-      <p className="mt-1 text-[36px] font-semibold tabular-nums tracking-[-0.045em]">{kz(value)}</p>
-      <svg viewBox="0 0 400 110" className="mt-3 w-full overflow-visible">
-        <path d="M0,96 C60,96 80,80 130,82 C190,85 220,60 280,62 C330,63 350,44 400,42" fill="none" stroke="#8b9099" strokeWidth="1.4" strokeDasharray="4 5" />
-        <motion.path d="M0,92 C40,92 50,66 90,66 C130,66 140,76 180,76 C220,76 230,34 280,34 C330,34 340,10 400,10" fill="none" stroke="#101c30" strokeWidth="2.6" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 2.6, ease: EASE }} />
-        <motion.circle cx="400" cy="10" r="5" fill="#a27b55" initial={{ scale: 0 }} animate={{ scale: [0, 1.6, 1] }} transition={{ delay: 2.4, duration: 0.6 }} />
-      </svg>
-      <div className="mt-4 divide-y divide-[#101c30]/10 border-t border-[#101c30]/10">
-        <AnimatePresence>
-          {[["Pedidos", "42"], ["Média por pedido", "4 464 Kz"], ["Prato mais vendido", "Bitoque"]].slice(0, Math.max(0, beat - 1)).map(([k, v]) => (
-            <motion.p key={k} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="flex justify-between py-2.5 text-[12.5px]">
-              <span>{k}</span>
-              <span className="font-semibold">{v}</span>
-            </motion.p>
-          ))}
-        </AnimatePresence>
+    <Rings>
+      <div className="relative rounded-[28px] bg-[#f9f8f4] p-8 text-center shadow-[0_30px_50px_-30px_rgb(16_28_48/0.4)]">
+        <QRCodeSVG value="https://growygrowth.com" size={170} bgColor="transparent" fgColor="#101c30" />
+        <p className="mt-5 text-[16px] font-semibold">Mesa 4</p>
       </div>
-    </div>
+      <Chip icon={Plus} label="Bitoque" className="left-[20px] top-[90px]" delay={0.3} />
+      <Chip icon={Plus} label="Sumo natural" className="right-[0px] top-[170px]" delay={0.6} />
+      <Chip icon={Plus} label="Brownie" className="bottom-[80px] left-[60px]" delay={0.9} />
+      <Chip icon={ChefHat} label="Já está na cozinha" className="bottom-[40px] right-[30px]" delay={1.6} />
+    </Rings>
   );
 }
 
 export const RESTAURANT_ACTS: Act[] = [
-  { label: "O cliente pede", title: "Três toques e o pedido", accent: "segue.", note: "Sem instalar nada, basta o QR da mesa.", scene: <Phone /> },
-  { label: "A cozinha recebe", title: "Cada pedido no", accent: "seu lugar.", note: "Ninguém grita, ninguém se esquece.", scene: <Kitchen /> },
-  { label: "Tu vês o resultado", title: "O teu dia num", accent: "só ecrã.", note: "Sabes se vendeste mais sem fazer contas.", scene: <Results /> },
+  { accent: "O teu dia", title: "num só ecrã", note: "Vendas, pedidos e o que falta cobrar.", layout: "window", scene: <Management /> },
+  { accent: "Cada pedido", title: "chega à cozinha", note: "Recebido, em preparo, pronto.", layout: "window", scene: <Kitchen /> },
+  { accent: "O cliente pede", title: "pelo QR da mesa", note: "Sem instalar nada.", layout: "center", scene: <Menu /> },
 ];

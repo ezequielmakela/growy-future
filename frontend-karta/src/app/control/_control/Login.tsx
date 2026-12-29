@@ -2,8 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { AuthFrame, Heading, SUBMIT } from "@/components/growy/AuthFrame";
-import { FloatingInput } from "@/components/ui/floating-input";
+import { AuthField, AuthFrame, Heading, SUBMIT } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { API } from "@/lib/api";
 import { setCsrf } from "@/lib/session";
@@ -38,8 +37,8 @@ export function Login({ notStaff, warning, onReady }: { notStaff: string; warnin
       <Heading title="Growy Control">Entra com a tua conta da equipa Growy.</Heading>
       {notStaff && <p role="alert" className="mt-5 rounded-2xl border border-[#d6d3ca] px-4 py-3 text-[13px]">A conta {notStaff} não tem acesso ao Control.</p>}
       <form onSubmit={submit} className="mt-8 space-y-5">
-        <FloatingInput label="Utilizador" required autoCapitalize="none" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-        <FloatingInput
+        <AuthField label="Utilizador" required autoCapitalize="none" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+        <AuthField
           label="Palavra-passe"
           required
           type={visible ? "text" : "password"}
