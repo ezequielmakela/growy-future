@@ -51,7 +51,18 @@ if path:
             print("ATENÇÃO: não encontrei o SessionMiddleware no settings.py. Envia-me a lista MIDDLEWARE.")
     if "CSRF_USE_SESSIONS" not in new:
         new = new.rstrip() + "\n\n# cada sessão (restaurante e Control) tem o seu token CSRF\nCSRF_USE_SESSIONS = True\n"
-    save(path, text, new, "sessões separadas")
+    extra = {
+        "SESSION_COOKIE_HTTPONLY": "True",
+        "SESSION_COOKIE_AGE": "60 * 60 * 24 * 14",
+        "SESSION_COOKIE_SECURE": "not DEBUG",
+        "CSRF_COOKIE_SECURE": "not DEBUG",
+        "SECURE_CONTENT_TYPE_NOSNIFF": "True",
+        "X_FRAME_OPTIONS": '"DENY"',
+    }
+    missing = [f"{key} = {value}" for key, value in extra.items() if not re.search(rf"^\s*{key}\s*=", new, re.M)]
+    if missing and re.search(r"^DEBUG\s*=", new, re.M):
+        new = new.rstrip() + "\n\n# cookies e cabeçalhos\n" + "\n".join(missing) + "\n"
+    save(path, text, new, "sessões separadas e cookies protegidos")
 
 path, text = read("karta/api/team.py")
 if path and "Papel inválido." not in text and "payload.role" in text and "HttpError" in text:

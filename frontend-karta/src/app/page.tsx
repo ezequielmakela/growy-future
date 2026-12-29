@@ -1,25 +1,30 @@
-import { Navbar } from "@/components/Navbar";
-import { Hero } from "@/components/Hero";
-import { MetricTicker } from "@/components/MetricTicker";
-import { SoftwareShowcase } from "@/components/SoftwareShowcase";
-import { MarginEngine } from "@/components/MarginEngine";
-import { SoftwareFaq } from "@/components/SoftwareFaq";
-import { CtaFinal } from "@/components/CtaFinal";
-import { Footer } from "@/components/Footer";
-import { MobileStickyCta } from "@/components/MobileStickyCta";
+import type { Metadata } from "next";
+import { Header } from "@/components/landing/Header";
+import { Hero } from "@/components/landing/Hero";
+import { Systems } from "@/components/landing/Systems";
+import { Calculator, Closing, Faq, Footer, Method, Statement, Values } from "@/components/landing/Sections";
+import "@/components/landing/landing.css";
 
-export default function GrowyOSLanding() {
+export const metadata: Metadata = {
+  title: "Growy | Controlo e rentabilidade para restaurantes",
+  description: "Pedidos, cozinha e vendas num só lugar, com uma equipa que te ajuda a controlar custos e a perceber a margem.",
+};
+
+export default function Home() {
   return (
-    <main className="min-h-screen bg-marfim text-tinta">
-      <Navbar />
-      <Hero />
-      <MetricTicker />
-      <SoftwareShowcase />
-      <MarginEngine />
-      <SoftwareFaq />
-      <CtaFinal />
+    <div className="lp">
+      <Header />
+      <main>
+        <Hero />
+        <Values />
+        <Statement />
+        <Systems />
+        <Method />
+        <Calculator />
+        <Faq />
+        <Closing />
+      </main>
       <Footer />
-      <MobileStickyCta />
-    </main>
+    </div>
   );
 }

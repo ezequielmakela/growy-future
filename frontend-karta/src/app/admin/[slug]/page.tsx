@@ -15,7 +15,7 @@ import { Overview } from "./_admin/Overview";
 import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FloatingInput, FloatingSelect } from "@/components/ui/floating-input";
+import { FloatingInput } from "@/components/ui/floating-input";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { signOut, useAccess, type Role } from "@/lib/access";
 import { API, mediaUrl } from "@/lib/api";
@@ -86,6 +86,9 @@ export default function AdminPage() {
   const [editing, setEditing] = useState<{ id: number | null; form: typeof EMPTY } | null>(null);
   const [removing, setRemoving] = useState<{ path: string; name: string } | null>(null);
   const [category, setCategory] = useState("");
+  const [only, setOnly] = useState(0);
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const [brand, setBrand] = useState({ primary: "#1b1b1d", background: "#f3f1eb", text: "#1b1b1d", logo: "" });
   const [tables, setTables] = useState(8);
   const ready = gate.status === "ok";
@@ -141,14 +144,29 @@ export default function AdminPage() {
     }
   };
 
+  /* a categoria cria-se sem sair do prato */
+  const addCategory = async () => {
+    const name = (newCategory ?? "").trim();
+    if (!name) return;
+    await run(async () => {
+      await api(`${slug}/categories`, "POST", { name, sort_order: categories.length + 1 });
+      const list = await api<CategorySimple[]>(`${slug}/categories`);
+      setCategories(list);
+      const made = list.find((c) => c.name === name);
+      if (made) set({ category_id: String(made.id) });
+      setNewCategory(null);
+    });
+  };
+
   const saveProduct = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const another = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another";
     const f = editing.form;
     if (!f.category_id) return setNotice("Escolhe uma categoria.");
     const body = { name: f.name.trim(), description: f.description.trim(), price: Number(f.price), cost_price: Number(f.cost_price) || 0, category_id: Number(f.category_id), image_url: f.image_url || null, is_star: f.is_star };
     const ok = await run(() => (editing.id ? api(`products/${editing.id}`, "PATCH", body) : api(`${slug}/products`, "POST", body)), "Produto guardado.");
-    if (ok) setEditing(null);
+    if (ok) setEditing(another ? { id: null, form: { ...EMPTY, category_id: f.category_id } } : null);
   };
 
   const pick = (e: ChangeEvent<HTMLInputElement>, done: (url: string) => void) => {
@@ -158,8 +176,12 @@ export default function AdminPage() {
   };
 
   const set = (patch: Partial<typeof EMPTY>) => setEditing((c) => c && { ...c, form: { ...c.form, ...patch } });
-  const openNew = () => (categories.length ? setEditing({ id: null, form: { ...EMPTY, category_id: String(categories[0].id) } }) : (setTab("categories"), setNotice("Cria primeiro uma categoria.")));
-  const openEdit = (p: Product) => setEditing({ id: p.id, form: { name: p.name, description: p.description || "", price: String(p.price), cost_price: String(p.cost_price ?? ""), image_url: p.image_url || "", category_id: String(p.category_id ?? ""), is_star: Boolean(p.is_star) } });
+  const openNew = () => {
+    setMore(false);
+    setNewCategory(categories.length ? null : "");
+    setEditing({ id: null, form: { ...EMPTY, category_id: String(only || categories[0]?.id || "") } });
+  };
+  const openEdit = (p: Product) => (setMore(true), setNewCategory(null), setEditing({ id: p.id, form: { name: p.name, description: p.description || "", price: String(p.price), cost_price: String(p.cost_price ?? ""), image_url: p.image_url || "", category_id: String(p.category_id ?? ""), is_star: Boolean(p.is_star) } }));
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const menuUrl = `${origin}/karta/${slug}`;
@@ -205,10 +227,17 @@ export default function AdminPage() {
                     <p className="text-[13px] text-(--muted)">{products.length} {products.length === 1 ? "produto" : "produtos"}</p>
                     <button type="button" onClick={openNew} className={primary}><Plus size={16} /> Novo produto</button>
                   </div>
+                  {categories.length > 1 && products.length > 0 && (
+                    <div className="-mx-1 flex gap-2 overflow-x-auto px-1">
+                      {[{ id: 0, name: "Todos" }, ...categories].map((c) => (
+                        <button key={c.id} type="button" onClick={() => setOnly(Number(c.id))} aria-pressed={only === Number(c.id)} className={`shrink-0 rounded-full border px-4 py-2 text-[13px] font-medium ${only === Number(c.id) ? "border-(--strong) bg-(--strong) text-(--on-strong)" : "border-(--line)"}`}>{c.name}</button>
+                      ))}
+                    </div>
+                  )}
                   <Card>
                     {products.length === 0 ? <Empty title="O cardápio está vazio">Cria o primeiro produto.</Empty> : (
                       <ul className="divide-y divide-(--line)">
-                        {products.map((p) => {
+                        {products.filter((p) => !only || Number(p.category_id) === only).map((p) => {
                           const m = margin(p);
                           return (
                             <li key={p.id} className="flex items-center gap-3 p-3">
@@ -312,28 +341,47 @@ export default function AdminPage() {
           <DialogHeader><DialogTitle>{editing?.id ? "Editar produto" : "Novo produto"}</DialogTitle></DialogHeader>
           {editing && (
             <form onSubmit={saveProduct} className="space-y-4">
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-(--line) p-3 text-[13px]">
+                <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-(--soft) text-(--muted)">
+                  {editing.form.image_url ? <Image src={mediaUrl(editing.form.image_url)} alt="" fill unoptimized sizes="56px" className="object-cover" /> : <Plus size={18} />}
+                </span>
+                {editing.form.image_url ? "Trocar fotografia" : "Fotografia do prato"}
+                <input type="file" accept={IMAGES.join(",")} className="sr-only" onChange={(e) => pick(e, (image_url) => set({ image_url }))} />
+              </label>
               <FloatingInput label="Nome" required maxLength={255} value={editing.form.name} onChange={(e) => set({ name: e.target.value })} />
-              <textarea aria-label="Descrição" placeholder="Descrição" rows={3} maxLength={500} value={editing.form.description} onChange={(e) => set({ description: e.target.value })} className="w-full resize-none rounded-xl border border-(--fi-border) bg-transparent p-3 text-base outline-none focus:border-(--fi-focus)" />
               <div className="grid grid-cols-2 gap-3">
                 <FloatingInput label="Preço (Kz)" required type="number" min={1} inputMode="numeric" value={editing.form.price} onChange={(e) => set({ price: e.target.value })} />
                 <FloatingInput label="Custo (Kz)" type="number" min={0} inputMode="numeric" value={editing.form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} />
               </div>
-              <FloatingSelect label="Categoria" required value={editing.form.category_id} onChange={(e) => set({ category_id: e.target.value })}>
-                <option value="">Escolher</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </FloatingSelect>
-              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-(--line) p-3 text-[13px]">
-                <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-(--soft)">
-                  {editing.form.image_url && <Image src={mediaUrl(editing.form.image_url)} alt="" fill unoptimized sizes="48px" className="object-cover" />}
-                </span>
-                {editing.form.image_url ? "Trocar fotografia" : "Juntar fotografia"}
-                <input type="file" accept={IMAGES.join(",")} className="sr-only" onChange={(e) => pick(e, (image_url) => set({ image_url }))} />
-              </label>
-              <label className="flex items-center gap-3 text-[13px]">
-                <input type="checkbox" checked={editing.form.is_star} onChange={(e) => set({ is_star: e.target.checked })} className="h-5 w-5 accent-(--strong)" />
-                Destacar no topo do menu
-              </label>
+              <div>
+                <p className="mb-2 text-[13px] text-(--muted)">Categoria</p>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c) => {
+                    const on = editing.form.category_id === String(c.id);
+                    return <button key={c.id} type="button" aria-pressed={on} onClick={() => set({ category_id: String(c.id) })} className={`rounded-full border px-4 py-2 text-[13px] font-medium ${on ? "border-(--strong) bg-(--strong) text-(--on-strong)" : "border-(--line)"}`}>{c.name}</button>;
+                  })}
+                  {newCategory === null && <button type="button" onClick={() => setNewCategory("")} className="flex items-center gap-1 rounded-full border border-dashed border-(--line) px-4 py-2 text-[13px]"><Plus size={14} /> Nova</button>}
+                </div>
+                {newCategory !== null && (
+                  <div className="mt-2 flex gap-2">
+                    <input autoFocus aria-label="Nome da categoria" placeholder="Ex.: Pratos principais" maxLength={80} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addCategory(); } }} className="h-11 min-w-0 flex-1 rounded-xl border border-(--fi-border) bg-transparent px-3 text-base outline-none focus:border-(--fi-focus)" />
+                    <button type="button" disabled={busy || !newCategory.trim()} onClick={() => void addCategory()} className={secondary}>Criar</button>
+                  </div>
+                )}
+              </div>
+              {more ? (
+                <>
+                  <textarea aria-label="Descrição" placeholder="Descrição (opcional)" rows={3} maxLength={500} value={editing.form.description} onChange={(e) => set({ description: e.target.value })} className="w-full resize-none rounded-xl border border-(--fi-border) bg-transparent p-3 text-base outline-none focus:border-(--fi-focus)" />
+                  <label className="flex items-center gap-3 text-[13px]">
+                    <input type="checkbox" checked={editing.form.is_star} onChange={(e) => set({ is_star: e.target.checked })} className="h-5 w-5 accent-(--strong)" />
+                    Destacar no topo do menu
+                  </label>
+                </>
+              ) : (
+                <button type="button" onClick={() => setMore(true)} className="text-[13px] font-medium underline underline-offset-4">Descrição e destaque</button>
+              )}
               <button disabled={busy} className={`${primary} w-full !h-12`}>{busy ? "A guardar..." : "Guardar"}</button>
+              {!editing.id && <button disabled={busy} value="another" className={`${secondary} w-full !h-12`}>Guardar e adicionar outro</button>}
             </form>
           )}
         </DialogContent>

@@ -1,0 +1,79 @@
+.lp { color-scheme: light; --ivory: #f3f1eb; min-height: 100dvh; background: var(--ivory); color: #101c30; overflow-x: clip; font-family: var(--font-inter, Inter), Inter, system-ui, sans-serif; }
+.lp h1, .lp h2, .lp h3 { text-wrap: balance; }
+.lp-wrap { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: 20px; }
+.lp-title { font-size: clamp(24px, 3.1vw, 38px); font-weight: 600; line-height: 1.1; letter-spacing: -0.04em; }
+.lp-lead { font-size: clamp(14px, 1.25vw, 15.5px); line-height: 1.65; color: #5e636b; }
+
+.lp-primary, .lp-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; transition: transform .3s, background-color .3s, border-color .3s; }
+.lp-primary { position: relative; overflow: hidden; isolation: isolate; background: #80603f; color: #fbfaf7; }
+.lp-primary:hover { background: #6b4f31; }
+.lp-secondary { border: 1px solid rgb(16 28 48 / .18); }
+.lp-secondary:hover { border-color: #101c30; }
+.lp-primary:active, .lp-secondary:active { transform: scale(.98); }
+
+.lp-primary::after {
+  content: ""; position: absolute; inset: 0; width: 46%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.42), transparent);
+  transform: translateX(-170%) skewX(-22deg);
+  animation: lp-shine 3s ease-in-out infinite; pointer-events: none;
+}
+@keyframes lp-shine {
+  0%, 66% { transform: translateX(-170%) skewX(-22deg); opacity: 0; }
+  73% { opacity: .75; }
+  100% { transform: translateX(195%) skewX(-22deg); opacity: 0; }
+}
+
+/* Fundo do Hero: canelado vertical + brilho azul/tinta vindo de baixo, a apagar para marfim em cima */
+.lp-hero { position: relative; overflow: hidden; }
+.lp-hero-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.lp-hero-bg::before {
+  content: ""; position: absolute; inset: 0;
+  background-image: repeating-linear-gradient(90deg,
+    rgba(16,28,48,.065) 0 2px,
+    rgba(243,241,235,.9) 2px 6px,
+    rgba(16,28,48,.02) 6px 10px,
+    transparent 10px 18px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.16) 36%, rgba(0,0,0,.9) 80%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.16) 36%, rgba(0,0,0,.9) 80%, #000 100%);
+}
+.lp-hero-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(to bottom, #f3f1eb 0%, rgba(243,241,235,.86) 24%, rgba(243,241,235,.24) 58%, transparent 84%),
+    radial-gradient(ellipse 92% 62% at 50% 108%,
+      rgba(16,28,48,.44) 0%,
+      rgba(21,36,61,.2) 38%,
+      rgba(139,144,153,.15) 60%,
+      rgba(162,123,85,.06) 76%,
+      transparent 100%);
+}
+
+.lp-word { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; white-space: pre; }
+.lp-word > span { display: inline-block; animation: lp-up .7s cubic-bezier(.22,1,.36,1) both; }
+@keyframes lp-up { from { transform: translateY(110%); } }
+.lp-rise { animation: lp-rise .8s cubic-bezier(.22,1,.36,1) both; }
+@keyframes lp-rise { from { opacity: 0; transform: translateY(24px); } }
+
+.lp-wait { opacity: 0; transform: translateY(24px); }
+.lp-wait[data-from="left"] { transform: translateX(-32px); }
+.lp-wait[data-from="right"] { transform: translateX(32px); }
+.lp-in { animation: lp-enter .7s cubic-bezier(.22,1,.36,1) var(--d) both; }
+.lp-in[data-from="left"] { animation-name: lp-enter-left; }
+.lp-in[data-from="right"] { animation-name: lp-enter-right; }
+@keyframes lp-enter { from { opacity: 0; transform: translateY(24px); } }
+@keyframes lp-enter-left { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes lp-enter-right { from { opacity: 0; transform: translateX(32px); } }
+
+.lp-marquee { overflow: hidden; }
+.lp-track { display: flex; width: max-content; animation: lp-slide 48s linear infinite; }
+@keyframes lp-slide { to { transform: translateX(-50%); } }
+
+.lp-range { accent-color: #80603f; height: 26px; cursor: pointer; }
+.lp-faq summary { cursor: pointer; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-word > span, .lp-rise, .lp-in, .lp-track, .lp-primary::after { animation: none; }
+  .lp-wait { opacity: 1; transform: none; }
+  .lp-primary::after { display: none; }
+}
