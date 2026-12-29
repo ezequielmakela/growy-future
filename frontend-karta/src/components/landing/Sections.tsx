@@ -3,31 +3,11 @@
 import Link from "next/link";
 import { Fragment, useRef, useState } from "react";
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
-import { Calculator as CalcIcon, ChefHat, CircleDollarSign, Plus, Shuffle, TrendingDown, Wallet } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { Button } from "./Button";
 import { CTA } from "./cta";
 import { Logo } from "@/app/control/_control/Logo";
 import { Reveal } from "./Reveal";
-
-const VALUES = ["Controlo", "Operação", "Rentabilidade", "Clareza", "Crescimento"];
-
-export function Values() {
-  return (
-    <div aria-label={VALUES.join(", ")} className="lp-marquee mt-16 border-y border-[#101c30]/10 py-4 sm:mt-20">
-      <div aria-hidden className="lp-track">
-        {[0, 1].map((copy) => (
-          <div key={copy} className="flex shrink-0">
-            {[...VALUES, ...VALUES].map((v, i) => (
-              <span key={i} className="flex items-center gap-12 pr-12 text-[15px] font-medium text-[#5e636b]">
-                {v}<span className="h-1 w-1 rounded-full bg-[#8b9099]" />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function Word({ word, progress, at, step, accent }: { word: string; progress: MotionValue<number>; at: number; step: number; accent: boolean }) {
   const opacity = useTransform(progress, [at, at + step], [0.16, 1]);
@@ -52,67 +32,12 @@ export function Statement() {
   );
 }
 
-const LEAKS = [
-  [CalcIcon, "Não saber o custo de cada prato"],
-  [CircleDollarSign, "Confundir vendas com lucro"],
-  [Shuffle, "Pedidos que se perdem entre a sala e a cozinha"],
-  [Wallet, "Não saber o que falta cobrar"],
-  [TrendingDown, "Decidir preços por achismo"],
-  [ChefHat, "Depender de quem está no turno"],
-] as const;
-
-export function Leaks() {
-  return (
-    <section className="lp-wrap py-16 sm:py-24">
-      <Reveal><h2 className="lp-title mx-auto max-w-[520px] text-center">O que sabota o lucro de um restaurante</h2></Reveal>
-      <ul className="mt-10 grid grid-cols-2 border-l border-t border-[#101c30]/10 md:grid-cols-3">
-        {LEAKS.map(([Icon, text], i) => (
-          <li key={text} className="border-b border-r border-[#101c30]/10">
-            <Reveal delay={(i % 3) * 90} className="flex flex-col items-center gap-4 px-4 py-8 text-center sm:py-10">
-              <Icon size={24} strokeWidth={1.4} />
-              <span className="max-w-[190px] text-[14px] leading-snug text-[#5e636b]">{text}</span>
-            </Reveal>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-const STEPS = [
-  ["Diagnóstico", "Olhamos para os custos, a operação e as vendas, e mostramos onde a margem se perde."],
-  ["Implementação", "Montamos o menu, a cozinha e o painel, e ensinamos a equipa a usar."],
-  ["Acompanhamento", "Seguimos os números contigo e ajustamos o que for preciso."],
-];
-
-export function Method() {
-  return (
-    <section id="metodo" className="lp-wrap scroll-mt-20 py-16 sm:py-24">
-      <Reveal>
-        <h2 className="lp-title max-w-[520px]">Não te deixamos sozinho com o software.</h2>
-        <p className="mt-3 text-[15px] text-[#5e636b]">Método Growy 360, em três passos.</p>
-      </Reveal>
-      <ol className="mt-10 grid md:grid-cols-3 md:gap-8">
-        {STEPS.map(([title, text], i) => (
-          <li key={title} className="border-t border-[#101c30]/15 py-6">
-            <Reveal delay={i * 100}>
-              <span className="text-[13px] tabular-nums text-[#8b9099]">0{i + 1}</span>
-              <h3 className="mt-6 text-[19px] font-semibold tracking-[-0.025em]">{title}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-[#5e636b]">{text}</p>
-            </Reveal>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 const kz = (v: number) => `${Math.round(v).toLocaleString("pt-AO")} Kz`;
 
 function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
   return (
     <label className="block">
-      <span className="block text-[14px] text-[#5e636b]">{label}</span>
+      <span className="block text-[14px] opacity-65">{label}</span>
       <span className="mt-1 block text-[24px] font-semibold tabular-nums tracking-[-0.04em]">{kz(value)}</span>
       <input type="range" min={0} max={max} step={50000} value={value} onChange={(e) => onChange(Number(e.target.value))} className="lp-range mt-3 w-full" />
     </label>
@@ -125,24 +50,28 @@ export function Calculator() {
   const gross = sales - cost;
   const margin = sales ? (gross / sales) * 100 : 0;
   return (
-    <section className="lp-wrap py-16 sm:py-24">
-      <Reveal>
-        <h2 className="lp-title max-w-[640px]">Faz a conta do teu mês.</h2>
-        <p className="mt-3 max-w-[480px] text-[15px] text-[#5e636b]">Move os dois valores e vê o que sobra antes das despesas.</p>
-      </Reveal>
-      <Reveal delay={100} className="mt-10 grid overflow-hidden rounded-[20px] border border-[#101c30]/10 bg-[#f9f8f4] lg:grid-cols-2">
-        <div className="space-y-8 p-6 sm:p-8">
-          <Slider label="Vendas do mês" value={sales} max={10000000} onChange={setSales} />
-          <Slider label="Custo dos produtos (CMV)" value={cost} max={6000000} onChange={setCost} />
-        </div>
-        <div aria-live="polite" className="flex flex-col justify-center border-t border-[#101c30]/10 p-6 sm:p-8 lg:border-l lg:border-t-0">
-          <p className="text-[14px] text-[#5e636b]">Lucro bruto</p>
-          <p className={`mt-1 text-[clamp(30px,3.6vw,40px)] font-semibold tabular-nums leading-none tracking-[-0.05em] ${gross < 0 ? "text-[#9b3b2f]" : ""}`}>{kz(gross)}</p>
-          <p className="mt-4 text-[15px]">Margem bruta <b>{margin.toFixed(0)}%</b></p>
-          <p className="mt-6 max-w-[360px] text-[14px] leading-relaxed text-[#5e636b]">Renda, salários e outras despesas ainda saem daqui. É isso que vemos contigo no diagnóstico.</p>
-          <Button href={CTA.href} className="mt-7 w-full sm:w-fit">{CTA.label}</Button>
-        </div>
-      </Reveal>
+    <section id="calculadora" className="scroll-mt-20 px-2 py-8 sm:px-4">
+      <div className="mx-auto max-w-[1400px] rounded-[32px] bg-[#101c30] px-4 py-14 text-[#f3f1eb] sm:px-8 sm:py-20">
+        <Reveal className="text-center">
+          <h2 className="lp-title mx-auto max-w-[640px]">Faz a conta do teu mês.</h2>
+          <p className="mx-auto mt-3 max-w-[480px] text-[16px] text-[#f3f1eb]/65">Move os dois valores e vê o que sobra antes das despesas.</p>
+        </Reveal>
+        <Reveal delay={100} className="mx-auto mt-10 max-w-[560px] space-y-3">
+          <div className="space-y-8 rounded-[20px] border border-[#f3f1eb]/10 bg-[#f3f1eb]/[0.05] p-6">
+            <Slider label="Vendas do mês" value={sales} max={10000000} onChange={setSales} />
+            <Slider label="Custo dos produtos (CMV)" value={cost} max={6000000} onChange={setCost} />
+          </div>
+          <div aria-live="polite" className="rounded-[20px] border border-[#f3f1eb]/10 bg-[#f3f1eb]/[0.05] p-6 text-center">
+            <p className="text-[14px] text-[#f3f1eb]/65">Lucro bruto</p>
+            <p className={`mt-2 text-[clamp(34px,5vw,48px)] font-semibold tabular-nums leading-none tracking-[-0.05em] ${gross < 0 ? "text-[#f0a596]" : ""}`}>{kz(gross)}</p>
+            <p className="mt-3 text-[15px]">Margem bruta <b>{margin.toFixed(0)}%</b></p>
+            <p className="mx-auto mt-4 max-w-[380px] text-[13px] leading-relaxed text-[#f3f1eb]/65">Renda, salários e outras despesas ainda saem daqui. É isso que vemos contigo no diagnóstico.</p>
+          </div>
+          <a href={CTA.href} className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#f3f1eb] text-[16px] font-semibold text-[#101c30] transition-colors hover:bg-white">
+            {CTA.label}<ArrowRight size={17} strokeWidth={1.8} />
+          </a>
+        </Reveal>
+      </div>
     </section>
   );
 }
@@ -159,7 +88,7 @@ export function Faq() {
   return (
     <section id="perguntas" className="mx-auto max-w-[720px] scroll-mt-24 px-5 py-16 sm:py-24">
       <Reveal><h2 className="lp-title text-center">Perguntas frequentes</h2></Reveal>
-      <div className="mt-10 border-t border-[#101c30]/10">
+      <div className="lp-card mt-10 rounded-[24px] px-5 [&>details:last-child]:border-b-0">
         {QUESTIONS.map(([q, a]) => (
           <details key={q} name="faq" className="lp-faq group border-b border-[#101c30]/10">
             <summary className="flex list-none items-center justify-between gap-4 py-4 text-[15px] font-medium">
@@ -193,7 +122,7 @@ export function Footer() {
           <span className="text-[#5e636b]">Growth Partner para restaurantes em Angola.</span>
         </div>
         <nav className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
-          <a href="#sistema">Sistema</a><a href="#metodo">Método</a><a href="#perguntas">Perguntas</a><Link href="/entrar">Entrar</Link>
+          <a href="#sistema">Sistema</a><a href="#calculadora">Calculadora</a><a href="#perguntas">Perguntas</a><Link href="/entrar">Entrar</Link>
         </nav>
       </div>
     </footer>

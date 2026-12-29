@@ -1,32 +1,39 @@
+import { ChefHat, LayoutDashboard, QrCode } from "lucide-react";
 import { CTA } from "./cta";
 import { Button } from "./Button";
-import { Words } from "./Reveal";
-import { Shot } from "./Shot";
+import { Dashboard, Scaled } from "./Screens";
 
+/* proporções: título 36 no telemóvel e 56 no computador, botões de 48/52, painel largo com moldura */
 export function Hero() {
   return (
-    <section className="relative">
-      <div aria-hidden className="lp-stripes" />
-      <div className="lp-wrap relative pt-28 sm:pt-36">
-        <h1 className="max-w-[560px] text-[32px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[48px]">
-          <Words text="Vendes todos os dias." />
-          <br />
-          <Words text="Sabes quanto ficas?" start={4} />
-        </h1>
-        <p className="lp-rise mt-4 max-w-[440px] text-[15px] leading-relaxed text-[#5e636b] sm:text-[16px]" style={{ animationDelay: "380ms" }}>
-          Pedidos, cozinha e vendas num só lugar, e uma equipa que te ajuda a controlar custos e a perceber a margem.
-        </p>
-        <div className="lp-rise mt-7 flex flex-col gap-2.5 sm:flex-row" style={{ animationDelay: "460ms" }}>
-          <Button href={CTA.href}>{CTA.label}</Button>
-          <a href="#sistema" className="lp-secondary h-11 px-5 text-[14px]">Ver o sistema</a>
-        </div>
+    <section className="lp-wrap pt-28 sm:pt-40">
+      <div className="lp-rise flex items-center gap-3 text-[14px] text-[#5e636b]">
+        <span className="flex -space-x-2">
+          {[QrCode, ChefHat, LayoutDashboard].map((Icon, i) => (
+            <span key={i} className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#f3f1eb] bg-[#101c30] text-[#f3f1eb]"><Icon size={14} strokeWidth={1.8} /></span>
+          ))}
+        </span>
+        Menu QR, cozinha e gerência
+      </div>
+      <h1 className="lp-rise mt-5 max-w-[640px] text-[36px] font-semibold leading-[1.1] tracking-[-0.04em] lg:text-[56px]" style={{ animationDelay: "60ms" }}>
+        Vendes todos os dias. Sabes quanto ficas?
+      </h1>
+      <p className="lp-rise mt-5 max-w-[500px] text-[16px] leading-[1.6] text-[#5e636b] lg:text-[18px]" style={{ animationDelay: "120ms" }}>
+        Pedidos, cozinha e vendas num só lugar, e uma equipa que te ajuda a controlar custos e a perceber a margem.
+      </p>
+      <div className="lp-rise mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: "180ms" }}>
+        <Button href={CTA.href}>{CTA.label}</Button>
+        <a href="#sistema" className="lp-secondary h-12 px-7 text-[16px] lg:h-[52px]">Ver o sistema</a>
+      </div>
 
-        <div className="lp-rise lp-fade relative mt-12 sm:mt-16" style={{ animationDelay: "560ms" }}>
-          <div className="rounded-[14px] border border-[#101c30]/10 bg-[#f9f8f4] p-1 shadow-[0_30px_60px_-40px_rgb(16_28_48/0.45)] sm:rounded-[20px] sm:p-2">
-            <Shot name="dashboard.png" alt="Painel de gerência da Growy" className="rounded-[11px] sm:rounded-[13px]" />
+      <div className="lp-rise lp-fade relative mt-10 lg:mt-16" style={{ animationDelay: "260ms" }}>
+        <div className="rounded-l-[20px] bg-[#101c30]/[0.06] p-1.5 max-sm:-mr-5 sm:rounded-[28px] sm:p-2.5">
+          <div className="overflow-hidden rounded-l-[15px] sm:rounded-[19px]">
+            <Scaled width={1100} height={690} min={0.5}><Dashboard /></Scaled>
           </div>
         </div>
       </div>
+      <p className="mt-3 text-right text-[12px] text-[#8b9099]">Valores de exemplo</p>
     </section>
   );
 }

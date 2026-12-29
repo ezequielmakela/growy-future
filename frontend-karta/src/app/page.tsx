@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Header } from "@/components/landing/Header";
 import { Hero } from "@/components/landing/Hero";
 import { Systems } from "@/components/landing/Systems";
-import { Calculator, Closing, Faq, Footer, Leaks, Method, Statement, Values } from "@/components/landing/Sections";
+import { Promises } from "@/components/landing/Promises";
+import { Calculator, Closing, Faq, Footer, Statement } from "@/components/landing/Sections";
 import "@/components/landing/landing.css";
 
 export const metadata: Metadata = {
@@ -16,11 +17,9 @@ export default function Home() {
       <Header />
       <main>
         <Hero />
-        <Values />
-        <Statement />
-        <Leaks />
+        <Promises />
         <Systems />
-        <Method />
+        <Statement />
         <Calculator />
         <Faq />
         <Closing />

@@ -8,7 +8,7 @@ import { CTA } from "./cta";
 
 const LINKS = [
   ["#sistema", "Sistema"],
-  ["#metodo", "Método"],
+  ["#calculadora", "Calculadora"],
   ["#perguntas", "Perguntas"],
 ] as const;
 
@@ -25,9 +25,9 @@ export function Header() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-2.5">
-      <div className={`mx-auto flex h-[52px] items-center justify-between rounded-full border pr-1.5 transition-all duration-500 ${small || open ? "max-w-[760px] border-[#101c30]/10 bg-[#f9f8f4] pl-5 shadow-[0_14px_30px_-24px_rgb(16_28_48/0.5)]" : "max-w-[1040px] border-transparent pl-2"}`}>
+      <div className={`mx-auto flex h-14 items-center justify-between rounded-full border pr-1.5 transition-all duration-500 ${small || open ? "max-w-[880px] border-[#101c30]/10 bg-[#f9f8f4] pl-5 shadow-[0_14px_30px_-24px_rgb(16_28_48/0.5)]" : "max-w-[1200px] border-transparent pl-2"}`}>
         <Link href="/" aria-label="Growy, início" className="flex items-center">
-          <Logo height={20} maxWidth={96} />
+          <Logo height={24} maxWidth={110} />
         </Link>
         <nav className="hidden items-center gap-7 text-[13px] font-medium text-[#5e636b] md:flex">
           {LINKS.map(([href, label]) => <a key={href} href={href} className="transition-colors hover:text-[#101c30]">{label}</a>)}
@@ -41,7 +41,7 @@ export function Header() {
         </div>
       </div>
       {open && (
-        <nav className="mx-auto mt-2 flex max-w-[760px] flex-col rounded-2xl border border-[#101c30]/10 bg-[#f9f8f4] p-2 md:hidden">
+        <nav className="mx-auto mt-2 flex max-w-[880px] flex-col rounded-2xl border border-[#101c30]/10 bg-[#f9f8f4] p-2 md:hidden">
           {LINKS.map(([href, label]) => <a key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-4 py-3 text-[15px] font-medium">{label}</a>)}
         </nav>
       )}

@@ -137,6 +137,26 @@ def suggest_pair(product, all_products):
     return None
 
 
+REPEAT_SECONDS = 20
+
+
+def recent_twin(restaurant, payload, customer):
+    """Pedido igual, da mesma mesa e acabado de entrar: é um reenvio, não um pedido novo."""
+    wanted = sorted((i.product_id, i.quantity, (i.notes or "")[:200]) for i in payload.items)
+    recent = Order.objects.filter(
+        restaurant=restaurant,
+        customer=customer,
+        table_number=str(payload.table_number).strip(),
+        status="received",
+        payment_status="pending",
+        created_at__gte=timezone.now() - timedelta(seconds=REPEAT_SECONDS),
+    ).prefetch_related("items")
+    for order in recent:
+        if sorted((i.product_id, i.quantity, i.notes or "") for i in order.items.all()) == wanted:
+            return order
+    return None
+
+
 @transaction.atomic
 def place_order(restaurant, payload):
     if contract_status(restaurant) not in ("active", "expiring", "grace"):
@@ -161,6 +181,12 @@ def place_order(restaurant, payload):
                 customer.card_token = secrets.token_urlsafe(16)
             customer.last_visit_at = timezone.now()
             customer.save()
+
+    # dois envios ao mesmo tempo esperam um pelo outro
+    Restaurant.objects.select_for_update().get(pk=restaurant.pk)
+    twin = recent_twin(restaurant, payload, customer)
+    if twin:
+        return twin
 
     order = Order.objects.create(
         restaurant=restaurant,
