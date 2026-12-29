@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useRef } from "react";
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "./Button";
 import { CTA } from "./cta";
 import { Logo } from "@/app/control/_control/Logo";
@@ -32,69 +32,27 @@ export function Statement() {
   );
 }
 
-const kz = (v: number) => `${Math.round(v).toLocaleString("pt-AO")} Kz`;
-
-function Slider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
-  return (
-    <label className="block">
-      <span className="block text-[14px] opacity-65">{label}</span>
-      <span className="mt-1 block text-[24px] font-semibold tabular-nums tracking-[-0.04em]">{kz(value)}</span>
-      <input type="range" min={0} max={max} step={50000} value={value} onChange={(e) => onChange(Number(e.target.value))} className="lp-range mt-3 w-full" />
-    </label>
-  );
-}
-
-export function Calculator() {
-  const [sales, setSales] = useState(2000000);
-  const [cost, setCost] = useState(800000);
-  const gross = sales - cost;
-  const margin = sales ? (gross / sales) * 100 : 0;
-  return (
-    <section id="calculadora" className="scroll-mt-20 px-2 py-8 sm:px-4">
-      <div className="mx-auto max-w-[1400px] rounded-[32px] bg-[#101c30] px-4 py-14 text-[#f3f1eb] sm:px-8 sm:py-20">
-        <Reveal className="text-center">
-          <h2 className="lp-title mx-auto max-w-[640px]">Faz a conta do teu mês.</h2>
-          <p className="mx-auto mt-3 max-w-[480px] text-[16px] text-[#f3f1eb]/65">Move os dois valores e vê o que sobra antes das despesas.</p>
-        </Reveal>
-        <Reveal delay={100} className="mx-auto mt-10 max-w-[560px] space-y-3">
-          <div className="space-y-8 rounded-[20px] border border-[#f3f1eb]/10 bg-[#f3f1eb]/[0.05] p-6">
-            <Slider label="Vendas do mês" value={sales} max={10000000} onChange={setSales} />
-            <Slider label="Custo dos produtos (CMV)" value={cost} max={6000000} onChange={setCost} />
-          </div>
-          <div aria-live="polite" className="rounded-[20px] border border-[#f3f1eb]/10 bg-[#f3f1eb]/[0.05] p-6 text-center">
-            <p className="text-[14px] text-[#f3f1eb]/65">Lucro bruto</p>
-            <p className={`mt-2 text-[clamp(34px,5vw,48px)] font-semibold tabular-nums leading-none tracking-[-0.05em] ${gross < 0 ? "text-[#f0a596]" : ""}`}>{kz(gross)}</p>
-            <p className="mt-3 text-[15px]">Margem bruta <b>{margin.toFixed(0)}%</b></p>
-            <p className="mx-auto mt-4 max-w-[380px] text-[13px] leading-relaxed text-[#f3f1eb]/65">Renda, salários e outras despesas ainda saem daqui. É isso que vemos contigo no diagnóstico.</p>
-          </div>
-          <a href={CTA.href} className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#f3f1eb] text-[16px] font-semibold text-[#101c30] transition-colors hover:bg-white">
-            {CTA.label}<ArrowRight size={17} strokeWidth={1.8} />
-          </a>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
 const QUESTIONS = [
-  ["O que acontece no diagnóstico?", "É uma conversa de 30 minutos sobre as vendas, os custos e a operação, para descobrir o que trava o resultado."],
-  ["Como me preparo?", "Traz uma ideia das vendas do mês, do que gastas em produtos e das despesas fixas. Não precisa de estar tudo organizado."],
+  ["Quanto tempo dura o diagnóstico?", "Cerca de 30 minutos, sobre as vendas, os custos e a operação."],
+  ["Quem realiza?", "A equipa da Growy, contigo."],
+  ["Como me preparar?", "Traz uma ideia das vendas do mês, do que gastas em produtos e das despesas fixas. Não precisa de estar tudo organizado."],
+  ["Posso levar alguém?", "Sim. Quanto mais perto da operação essa pessoa estiver, melhor."],
+  ["É personalizado?", "Sim. O que propomos parte do que encontrarmos no teu restaurante."],
   ["O cliente precisa de instalar uma app?", "Não. Lê o QR da mesa e o menu abre no telemóvel."],
   ["Substitui o software de faturação AGT?", "Não. O Growy OS trata do menu, da cozinha e da gestão. A faturação certificada continua no teu software."],
-  ["Quando posso usar o sistema?", "Crias a conta quando quiseres. O acesso abre depois de a Growy confirmar o pagamento."],
 ];
 
 export function Faq() {
   return (
-    <section id="perguntas" className="mx-auto max-w-[720px] scroll-mt-24 px-5 py-16 sm:py-24">
-      <Reveal><h2 className="lp-title text-center">Perguntas frequentes</h2></Reveal>
-      <div className="lp-card mt-10 rounded-[24px] px-5 [&>details:last-child]:border-b-0">
+    <section id="perguntas" className="mx-auto max-w-[868px] scroll-mt-24 px-6 py-20 sm:py-28">
+      <Reveal><h2 className="text-center text-[clamp(32px,4.4vw,52px)] font-semibold leading-[1.1] tracking-[-0.045em]">Perguntas frequentes</h2></Reveal>
+      <div className="mt-10 sm:mt-14">
         {QUESTIONS.map(([q, a]) => (
           <details key={q} name="faq" className="lp-faq group border-b border-[#101c30]/10">
-            <summary className="flex list-none items-center justify-between gap-4 py-4 text-[15px] font-medium">
-              {q}<Plus size={18} className="shrink-0 text-[#8b9099] transition-transform duration-300 group-open:rotate-45" />
+            <summary className="flex list-none items-center justify-between gap-4 py-5 text-[16px] font-medium sm:py-6 sm:text-[18px]">
+              {q}<Plus size={20} strokeWidth={2.2} className="shrink-0 transition-transform duration-300 group-open:rotate-45" />
             </summary>
-            <p className="max-w-[620px] pb-5 text-[14px] leading-relaxed text-[#5e636b]">{a}</p>
+            <p className="max-w-[640px] pb-6 text-[15px] leading-relaxed text-[#5e636b]">{a}</p>
           </details>
         ))}
       </div>

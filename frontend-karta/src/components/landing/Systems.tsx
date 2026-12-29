@@ -21,7 +21,7 @@ export function Systems() {
   const s = SYSTEMS[active];
 
   return (
-    <section id="sistema" ref={ref} className="relative h-[300vh]">
+    <section id="sistema" ref={ref} className="relative h-[260vh]">
       <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden pt-16">
         <div className="lp-wrap flex flex-col items-center gap-6 text-center lg:flex-row lg:justify-between lg:gap-16 lg:text-left">
           <div className="lg:max-w-[460px]">

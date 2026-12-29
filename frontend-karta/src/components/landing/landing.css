@@ -2,11 +2,13 @@
 .lp h1, .lp h2, .lp h3 { text-wrap: balance; }
 .lp-wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: 20px; }
 @media (max-width: 639px) { .lp-wrap { padding-inline: 24px; } }
-.lp-title { font-size: clamp(28px, 3.4vw, 40px); font-weight: 600; line-height: 1.15; letter-spacing: -0.035em; }
-.lp-primary, .lp-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; transition: transform .3s, background-color .3s, border-color .3s; }
+.lp-title { font-size: clamp(30px, 4.2vw, 52px); font-weight: 600; line-height: 1.15; letter-spacing: -0.035em; }
+.lp-primary, .lp-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 500; transition: transform .3s, background-color .3s, border-color .3s; }
 .lp-card { background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(16 28 48 / .04), 0 16px 32px -20px rgb(16 28 48 / .18); }
 .lp-secondary { background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(16 28 48 / .05); }
 .lp-secondary:hover { border-color: rgb(16 28 48 / .2); }
+.lp-inverse { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 500; background: #f3f1eb; color: #101c30; }
+.lp-inverse:hover { background: #fff; }
 .lp-primary { background: #101c30; color: #f3f1eb; }
 .lp-primary:hover { background: #1b2b47; }
 .lp-shine { position: relative; overflow: hidden; isolation: isolate; }
@@ -30,7 +32,6 @@
 @keyframes lp-enter-right { from { opacity: 0; transform: translateX(40px); } }
 
 
-.lp-range { accent-color: #f3f1eb; height: 28px; cursor: pointer; }
 .lp-faq summary { cursor: pointer; }
 .lp-faq summary::-webkit-details-marker { display: none; }
 

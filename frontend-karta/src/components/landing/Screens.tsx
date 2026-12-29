@@ -12,6 +12,8 @@ const MONTH: Sales = {
   orders: { value: 143, change: 9 },
   ticket: 8700,
   unpaid: 23500,
+  cancelled: 3,
+  top: "Bitoque",
   series: [31, 38, 35, 52, 61, 44, 29, 36, 40, 47, 58, 72, 55, 33, 39, 45, 50, 66, 80, 62, 37, 46, 54, 59, 75, 88, 70].map((v, i) => ({ date: `2026-12-${String(i + 1).padStart(2, "0")}`, value: v * 870 })),
 };
 
@@ -49,8 +51,8 @@ export function Dashboard() {
       </div>
       <div className="min-w-0 flex-1 rounded-tl-[24px] border-l border-t border-[#101c30]/[0.08] bg-[#f9f8f4] p-6">
         <div className="mb-4 flex gap-2 text-[13px] font-medium">
-          <span className="rounded-full border border-[#101c30]/10 px-4 py-2">Hoje</span>
-          <span className="rounded-full bg-[#101c30] px-4 py-2 text-[#f3f1eb]">Este mês</span>
+          <span className="rounded-full border border-[#101c30]/10 px-4 py-2 text-[#5e636b]">Hoje</span>
+          <span className="rounded-full border border-[#101c30]/15 bg-[#101c30]/[0.07] px-4 py-2 font-semibold">Este mês</span>
         </div>
         <SalesPanel data={MONTH} />
       </div>
@@ -70,8 +72,7 @@ function MenuScreen() {
     <>
       <Title small="Mesa 4" big="O nosso menu" />
       {[["Bitoque", "4 500 Kz"], ["Hambúrguer da casa", "5 000 Kz"], ["Sumo natural", "1 500 Kz"], ["Brownie", "2 500 Kz"]].map(([n, v]) => (
-        <div key={n} className="mb-3 flex items-center gap-3 rounded-2xl border border-[#101c30]/[0.08] p-3 text-left">
-          <span className="h-12 w-12 shrink-0 rounded-xl bg-[#101c30]/[0.06]" />
+        <div key={n} className="mb-3 flex items-center gap-3 rounded-2xl border border-[#101c30]/[0.08] p-4 text-left">
           <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{n}</b><span className="text-[13px] text-[#5e636b]">{v}</span></span>
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#101c30] text-[#f3f1eb]"><Plus size={15} strokeWidth={1.6} /></span>
         </div>

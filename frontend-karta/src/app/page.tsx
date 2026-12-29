@@ -3,7 +3,8 @@ import { Header } from "@/components/landing/Header";
 import { Hero } from "@/components/landing/Hero";
 import { Systems } from "@/components/landing/Systems";
 import { Promises } from "@/components/landing/Promises";
-import { Calculator, Closing, Faq, Footer, Statement } from "@/components/landing/Sections";
+import { Calculator } from "@/components/landing/Calculator";
+import { Closing, Faq, Footer, Statement } from "@/components/landing/Sections";
 import "@/components/landing/landing.css";
 
 export const metadata: Metadata = {

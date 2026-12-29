@@ -18,6 +18,7 @@ interface Figure {
   change: number | null;
 }
 interface Metrics {
+  cancelled?: Figure;
   period: Period;
   granularity: "day" | "month";
   sales: Figure;
@@ -74,7 +75,7 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
         <div className={cn("space-y-4 transition-opacity duration-300", stale && "opacity-60")}>
           <SalesPanel
             key={data.period}
-            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, series: data.series }}
+            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
           />
 
           <Card className="p-6">

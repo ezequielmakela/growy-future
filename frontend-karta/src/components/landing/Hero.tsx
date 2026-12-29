@@ -15,7 +15,7 @@ export function Hero() {
         </span>
         Menu QR, cozinha e gerência
       </div>
-      <h1 className="lp-rise mt-5 max-w-[640px] text-[36px] font-semibold leading-[1.1] tracking-[-0.04em] lg:text-[56px]" style={{ animationDelay: "60ms" }}>
+      <h1 className="lp-rise mt-5 max-w-[760px] text-[38px] font-semibold leading-[1.1] tracking-[-0.04em] lg:text-[64px]" style={{ animationDelay: "60ms" }}>
         Vendes todos os dias. Sabes quanto ficas?
       </h1>
       <p className="lp-rise mt-5 max-w-[500px] text-[16px] leading-[1.6] text-[#5e636b] lg:text-[18px]" style={{ animationDelay: "120ms" }}>
@@ -23,7 +23,7 @@ export function Hero() {
       </p>
       <div className="lp-rise mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: "180ms" }}>
         <Button href={CTA.href}>{CTA.label}</Button>
-        <a href="#sistema" className="lp-secondary h-12 px-7 text-[16px] lg:h-[52px]">Ver o sistema</a>
+        <a href="#sistema" className="lp-secondary h-12 px-7 text-[16px] lg:h-14 lg:text-[17px]">Ver o sistema</a>
       </div>
 
       <div className="lp-rise lp-fade relative mt-10 lg:mt-16" style={{ animationDelay: "260ms" }}>
@@ -33,7 +33,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-     
+      <p className="mt-3 text-right text-[12px] text-[#8b9099]">Valores de exemplo</p>
     </section>
   );
 }
