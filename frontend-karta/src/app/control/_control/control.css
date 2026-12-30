@@ -18,7 +18,7 @@
   --island-on: #34353a;
   --shadow-up: 0 24px 48px -24px rgb(27 27 29 / 0.28);
   --fi-border: #e7eaf0;
-  --fi-focus: #8d8f94;
+  --fi-focus: #101c30;
   --fi-label: #4a5568;
 }
 .gc-control[data-gc="dark"] {
@@ -37,7 +37,7 @@
   --island-on: #232428;
   --shadow-up: 0 28px 56px -24px rgb(0 0 0 / 0.9);
   --fi-border: #303237;
-  --fi-focus: #7d8087;
+  --fi-focus: #f5f7fa;
   --fi-label: #8f9298;
 }
 html:has(.gc-control[data-gc="light"]) { background: #f5f7fa; }

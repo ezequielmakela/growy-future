@@ -9,7 +9,8 @@
 }
 
 .inputGroup input,
-.inputGroup select {
+.inputGroup select,
+.inputGroup textarea {
   display: block;
   width: 100%;
   font-family: inherit;
@@ -54,6 +55,8 @@
   transition: all 0.3s ease;
 }
 
+.inputGroup textarea:focus ~ label,
+.inputGroup textarea:not(:placeholder-shown) ~ label,
 .inputGroup input:focus ~ label,
 .inputGroup input:not(:placeholder-shown) ~ label,
 .inputGroup select ~ label {
@@ -79,6 +82,8 @@
   box-shadow: 0 0 0 40px var(--fi-surface, #e8e8e8) inset;
 }
 
+.inputGroup textarea:focus,
+.inputGroup textarea:not(:placeholder-shown),
 .inputGroup input:focus,
 .inputGroup input:not(:placeholder-shown),
 .inputGroup select:focus {
@@ -100,4 +105,17 @@
   right: 6px;
   display: flex;
   align-items: center;
+}
+
+.inputGroup textarea {
+  resize: none;
+}
+
+/* ao passar o cursor, o contorno acorda */
+@media (hover: hover) {
+  .inputGroup input:hover:not(:focus),
+  .inputGroup select:hover:not(:focus),
+  .inputGroup textarea:hover:not(:focus) {
+    border-color: color-mix(in srgb, var(--fi-focus, #101c30) 45%, var(--fi-border, #e7eaf0));
+  }
 }

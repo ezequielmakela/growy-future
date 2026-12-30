@@ -15,7 +15,7 @@ import { Overview } from "./_admin/Overview";
 import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FloatingInput } from "@/components/ui/floating-input";
+import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { signOut, useAccess, type Role } from "@/lib/access";
 import { API, mediaUrl } from "@/lib/api";
@@ -364,14 +364,14 @@ export default function AdminPage() {
                 </div>
                 {newCategory !== null && (
                   <div className="mt-2 flex gap-2">
-                    <input autoFocus aria-label="Nome da categoria" placeholder="Ex.: Pratos principais" maxLength={80} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addCategory(); } }} className="h-11 min-w-0 flex-1 rounded-xl border border-(--fi-border) bg-transparent px-3 text-base outline-none focus:border-(--fi-focus)" />
+                    <FloatingInput label="Nome da categoria" autoFocus maxLength={80} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addCategory(); } }} />
                     <button type="button" disabled={busy || !newCategory.trim()} onClick={() => void addCategory()} className={secondary}>Criar</button>
                   </div>
                 )}
               </div>
               {more ? (
                 <>
-                  <textarea aria-label="Descrição" placeholder="Descrição (opcional)" rows={3} maxLength={500} value={editing.form.description} onChange={(e) => set({ description: e.target.value })} className="w-full resize-none rounded-xl border border-(--fi-border) bg-transparent p-3 text-base outline-none focus:border-(--fi-focus)" />
+                  <FloatingTextarea label="Descrição (opcional)" rows={3} maxLength={500} value={editing.form.description} onChange={(e) => set({ description: e.target.value })} />
                   <label className="flex items-center gap-3 text-[13px]">
                     <input type="checkbox" checked={editing.form.is_star} onChange={(e) => set({ is_star: e.target.checked })} className="h-5 w-5 accent-(--strong)" />
                     Destacar no topo do menu

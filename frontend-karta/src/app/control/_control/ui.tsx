@@ -4,11 +4,12 @@ import { useId, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { STATUS } from "./format";
+import "@/components/ui/buttons.css";
 
 export const EASE = [0.32, 0.72, 0, 1] as const;
 
-const BTN = "inline-flex items-center justify-center gap-2 rounded-full text-[13px] font-medium transition-[opacity,background-color,color,box-shadow,transform] duration-300 ease-[cubic-bezier(.32,.72,0,1)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
-export const primary = cn(BTN, "h-10 bg-(--strong) px-4 text-(--on-strong) hover:-translate-y-px hover:shadow-(--shadow-up)");
+const BTN = "gc-btn inline-flex items-center justify-center gap-2 rounded-full text-[13px] font-medium transition-[opacity,background-color,color,box-shadow,transform] duration-300 ease-[cubic-bezier(.32,.72,0,1)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+export const primary = cn(BTN, "h-10 bg-(--strong) px-4 text-(--on-strong)! hover:-translate-y-px hover:shadow-(--shadow-up)");
 export const secondary = cn(BTN, "h-10 border border-(--line) bg-(--card) px-4 text-(--ink) hover:bg-(--soft)");
 export const iconButton = cn(BTN, "h-10 w-10 shrink-0 text-(--muted) hover:bg-(--soft) hover:text-(--ink)");
 

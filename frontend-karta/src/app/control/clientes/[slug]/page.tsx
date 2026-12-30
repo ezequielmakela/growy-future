@@ -9,7 +9,8 @@ import { call, post } from "../../_control/api";
 import { ContractDialog } from "../../_control/ContractDialog";
 import { useControl, useData } from "../../_control/context";
 import { ACTIONS, eventNote, METHODS, ago, date, dateTime, daysUntil, kz, num, whatsappLink } from "../../_control/format";
-import { Badge, Card, CardTitle, Empty, ErrorBar, Loading, field, primary, secondary } from "../../_control/kit";
+import { Badge, Card, CardTitle, Empty, ErrorBar, Loading, primary, secondary } from "../../_control/kit";
+import { FloatingInput } from "@/components/ui/floating-input";
 import type { ClientDetail, ContractAction } from "../../_control/types";
 
 const ROLES: Record<string, string> = { owner: "Dono", manager: "Gerente", kitchen: "Cozinha" };
@@ -122,7 +123,7 @@ export default function ClientPage() {
             <Card className="p-5">
               <CardTitle title="Histórico e notas" />
               <form onSubmit={save} className="mt-3 flex gap-2">
-                <input aria-label="Nova nota" placeholder="Escrever uma nota para a equipa" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
+                <FloatingInput label="Nova nota" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
                 <button disabled={saving || !note.trim()} className={cn(secondary, "!h-11 shrink-0")}>Guardar</button>
               </form>
               <p role="alert" className="mt-2 text-[13px] empty:hidden">{noteError}</p>

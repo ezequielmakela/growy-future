@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { call, post } from "../../_control/api";
 import { useControl, useData } from "../../_control/context";
 import { METHODS, date, kz, parse } from "../../_control/format";
-import { Card, ErrorBar, Loading, PageHead, field, primary } from "../../_control/kit";
+import { Card, ErrorBar, Loading, PageHead, primary } from "../../_control/kit";
+import { FloatingInput, FloatingSelect } from "@/components/ui/floating-input";
 import type { Client } from "../../_control/types";
 
 const DAYS = 90;
@@ -18,14 +19,6 @@ function nextEnd(client: Client) {
   return new Date(Math.max(end, now) + DAYS * 864e5).toISOString();
 }
 
-function Label({ text, children }: { text: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-[12px] text-(--muted)">{text}</span>
-      {children}
-    </label>
-  );
-}
 
 function Form() {
   const router = useRouter();
@@ -70,16 +63,12 @@ function Form() {
 
   return (
     <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-      <Card className="space-y-5 p-5">
-        <Label text="Restaurante">
-          <select required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className={cn(field, "bg-(--card)")}>
+      <Card className="space-y-5 p-5 [--fi-surface:var(--card)]">
+        <FloatingSelect label="Restaurante" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })}>
             <option value="" disabled>Escolher</option>
             {clients.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-          </select>
-        </Label>
-        <Label text="Valor recebido (Kz)">
-          <input required inputMode="numeric" autoComplete="off" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "").slice(0, 9) })} placeholder="0" className={cn(field, "!h-14 !text-[22px] font-semibold tabular-nums")} />
-        </Label>
+        </FloatingSelect>
+        <FloatingInput label="Valor recebido (Kz)" required inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "").slice(0, 9) })} />
         <fieldset>
           <legend className="mb-1.5 text-[12px] text-(--muted)">Método</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -91,9 +80,7 @@ function Form() {
             ))}
           </div>
         </fieldset>
-        <Label text="Referência (opcional)">
-          <input maxLength={80} autoComplete="off" value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} className={field} />
-        </Label>
+        <FloatingInput label="Referência (opcional)" maxLength={80} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
       </Card>
 
       <Card className="h-fit p-5">

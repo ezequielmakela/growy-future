@@ -41,6 +41,7 @@ class Command(BaseCommand):
         user.save()
         Membership.objects.create(user=user, restaurant=r, role="manager")
         history(r)
+        recent(r)
         self.stdout.write(self.style.SUCCESS("Demo pronta."))
 
 
@@ -73,3 +74,33 @@ def history(r):
             restaurant=r, description="Renda e energia (exemplo)", amount=18000,
             date=timezone.localdate() - timedelta(days=m),
         )
+
+
+def recent(r):
+    """Duas semanas vivas e um dia a meio, para a demo se perceber num olhar."""
+    products = list(Product.objects.filter(restaurant=r))
+    now = timezone.now()
+
+    def order(n, when, status, paid):
+        items = [products[n % len(products)], products[(n * 3 + 1) % len(products)]]
+        o = Order.objects.create(
+            restaurant=r, table_number=str(n % 8 + 1), status=status,
+            payment_status="paid" if paid else "pending", paid_at=when if paid else None,
+            total_amount=sum(p.price for p in items),
+        )
+        Order.objects.filter(pk=o.pk).update(created_at=when)
+        for p in items:
+            OrderItem.objects.create(order=o, product=p, quantity=1, unit_price=p.price, unit_cost=p.cost_price)
+
+    n = 0
+    for day in range(1, 15):
+        for i in range(5 + (14 - day) // 3 + day % 3):
+            n += 1
+            order(n, now - timedelta(days=day, minutes=i * 23), "delivered", True)
+    # hoje: já pagos, por cobrar, e três ainda na cozinha
+    for i in range(15):
+        n += 1
+        order(n, now - timedelta(minutes=20 + i * 9), "delivered", i > 0)
+    for minutes, status in ((12, "preparing"), (6, "received"), (2, "received")):
+        n += 1
+        order(n, now - timedelta(minutes=minutes), status, False)

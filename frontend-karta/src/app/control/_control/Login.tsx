@@ -22,7 +22,7 @@ export function Login({ notStaff, warning, onReady }: { notStaff: string; warnin
     try {
       const res = await fetch(`${API}/api/control/auth/login`, { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json().catch(() => ({}));
-      if (res.status >= 500) return setError(await whyOffline());
+      if (res.status >= 500 || (res.status === 404 && !data.detail)) return setError(await whyOffline());
       if (!res.ok) return setError(typeof data.detail === "string" ? data.detail : "Utilizador ou palavra-passe incorrectos.");
       setCsrf(data.csrf || "", "control");
       if (!data.is_ops && !data.is_staff) return setError("Esta conta não tem acesso ao Growy Control.");

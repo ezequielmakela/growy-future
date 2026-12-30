@@ -1,16 +1,18 @@
 "use client";
 
-import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
+import { type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Logo } from "@/app/control/_control/Logo";
 import { type ArtName } from "@/components/growy/art";
 import { RESTAURANT_ACTS } from "./restaurant-story";
 import { EASE, Stage, type Act } from "./stage";
 import "@/app/control/_control/theme.css";
+import "@/components/ui/buttons.css";
+import { FloatingInput } from "@/components/ui/floating-input";
 
 export { EASE };
-export const SUBMIT = "group flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#101c30] text-[14px] font-medium text-[#f3f1eb] transition-[transform,opacity] duration-300 ease-[cubic-bezier(.32,.72,0,1)] hover:opacity-90 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50";
-export const OUTLINE = "flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-[#d6d3ca] text-[13px] font-medium text-[#101c30] transition-colors duration-300 hover:border-[#101c30]/40 disabled:opacity-50";
+export const SUBMIT = "gc-btn group flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#101c30] text-[14px] font-medium text-[#f3f1eb]! transition-[transform,opacity] duration-300 ease-[cubic-bezier(.32,.72,0,1)] hover:opacity-90 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50";
+export const OUTLINE = "gc-btn flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-[#d6d3ca] text-[13px] font-medium text-[#101c30] transition-colors duration-300 hover:border-[#101c30]/40 disabled:opacity-50";
 
 export interface Slide {
   lead: string;
@@ -19,16 +21,11 @@ export interface Slide {
   art: ArtName;
 }
 
-/* nome por cima do campo; 16px para o iPhone não fazer zoom */
+/* o nome do campo sobe para o contorno quando se escreve */
 export function AuthField({ label, trailing, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; trailing?: ReactNode }) {
-  const id = useId();
   return (
-    <div>
-      <label htmlFor={id} className="mb-2 block text-[14px] font-medium">{label}</label>
-      <div className="flex h-14 items-center rounded-[14px] border border-[#d6d3ca] pr-1.5 transition-colors focus-within:border-[#101c30]">
-        <input {...props} id={id} className="h-full min-w-0 flex-1 bg-transparent px-4 text-[16px] outline-none placeholder:text-[#8b9099]" />
-        {trailing}
-      </div>
+    <div style={{ "--fi-border": "#d6d3ca", "--fi-focus": "#101c30", "--fi-label": "#5e636b" } as CSSProperties}>
+      <FloatingInput {...props} label={label} trailing={trailing} />
     </div>
   );
 }

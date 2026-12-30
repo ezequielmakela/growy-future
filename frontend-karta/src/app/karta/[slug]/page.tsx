@@ -6,7 +6,7 @@ import type { Restaurant } from "@/types";
 async function getMenu(slug: string): Promise<Restaurant | null> {
   /* o endereço vem do utilizador: só letras, números e hífen chegam à API */
   if (!/^[a-z0-9-]{1,60}$/i.test(slug)) return null;
-  const API = process.env.NEXT_PUBLIC_API_URL || "https://api.growygrowth.com";
+  const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
   try {
     const res = await fetch(`${API}/api/karta/${slug}`, { cache: "no-store" });
     return res.ok ? ((await res.json()) as Restaurant) : null;
@@ -38,7 +38,7 @@ function MenuUnavailable() {
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="text-2xl font-semibold tracking-[-0.03em]">Menu indisponível</h1>
       <p className="max-w-xs text-sm text-[#66696f]">Tenta novamente dentro de momentos ou chama a equipa.</p>
-      <Link href="/" className="mt-2 inline-flex h-12 items-center rounded-full bg-[#1b1b1d] px-6 text-sm font-medium text-[#f3f1eb]">Voltar</Link>
+      <Link href="/" className="mt-2 inline-flex h-12 items-center rounded-full bg-[#1b1b1d] px-6 text-sm font-medium text-[#f3f1eb]!">Voltar</Link>
     </div>
   );
 }

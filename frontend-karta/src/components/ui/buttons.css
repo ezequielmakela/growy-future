@@ -1,0 +1,4 @@
+/* o mesmo gesto dos campos: o contorno acende ao passar o cursor e ao premir */
+.gc-btn { outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .3s ease, transform .3s ease, opacity .3s ease, background-color .3s ease; }
+@media (hover: hover) { .gc-btn:not(:disabled):hover { outline-color: color-mix(in srgb, var(--ink, #101c30) 38%, transparent); } }
+.gc-btn:not(:disabled):active, .gc-btn:focus-visible { outline-color: var(--ink, #101c30); }

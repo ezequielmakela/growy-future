@@ -6,11 +6,12 @@ import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-
 import { cn } from "@/lib/utils";
 import { STATUS } from "./format";
 import type { Status } from "./types";
+import "@/components/ui/buttons.css";
 
 export const EASE = [0.32, 0.72, 0, 1] as const;
 
-const BTN = "inline-flex items-center justify-center gap-2 rounded-full text-[13px] font-medium transition-[opacity,background-color,color,transform] duration-300 ease-[cubic-bezier(.32,.72,0,1)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40";
-export const primary = cn(BTN, "h-10 bg-(--strong) px-4 text-(--on-strong) hover:opacity-90");
+const BTN = "gc-btn inline-flex items-center justify-center gap-2 rounded-full text-[13px] font-medium transition-[opacity,background-color,color,transform] duration-300 ease-[cubic-bezier(.32,.72,0,1)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40";
+export const primary = cn(BTN, "h-10 bg-(--strong) px-4 text-(--on-strong)! hover:opacity-90");
 export const secondary = cn(BTN, "h-10 border border-(--line) px-4 text-(--ink) hover:bg-(--soft)");
 export const iconButton = cn(BTN, "h-10 w-10 shrink-0 text-(--muted) hover:bg-(--soft) hover:text-(--ink)");
 /* 16px no telemóvel para o iPhone não fazer zoom */

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Check, Minus, Plus, Search, ShoppingBag, Utensils, X } from "lucide-react";
+import { FloatingInput } from "@/components/ui/floating-input";
 import type { CartItem, Product, Restaurant } from "@/types";
 import { API, mediaUrl } from "@/lib/api";
 
@@ -17,7 +18,6 @@ const hex = (value: unknown, fallback: string) => (typeof value === "string" && 
 const SURFACE = "bg-[color-mix(in_srgb,var(--ink)_3%,var(--bg))] ring-1 ring-inset ring-[color-mix(in_srgb,var(--ink)_8%,transparent)]";
 const LINE = "border-[color-mix(in_srgb,var(--ink)_12%,transparent)]";
 const MUTED = "text-[color-mix(in_srgb,var(--ink)_62%,var(--bg))]";
-const FIELD = `h-[52px] w-full rounded-2xl border ${LINE} bg-transparent px-4 text-base outline-none focus:border-[var(--ink)]`;
 const PRIMARY = "flex h-14 w-full items-center justify-between rounded-full bg-[var(--ink)] px-6 text-sm font-semibold text-[var(--bg)] transition active:scale-[0.98] disabled:opacity-50";
 const ROUND = `flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${SURFACE}`;
 
@@ -347,7 +347,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
               </div>
               {selected.description && <p className={`mt-2 text-[15px] ${MUTED}`}>{selected.description}</p>}
               <p className="mt-3 text-xl font-semibold tabular-nums text-[var(--accent)]">{fmt(selected.price)}</p>
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Observação (ex.: sem cebola)" aria-label="Observação" className={`${FIELD} mt-5`} />
+              <FloatingInput label="Observação (ex.: sem cebola)" className="mt-5" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
               <Pairs title="Vai bem com" items={pairsFor([selected])} onAdd={(p) => change(p, 1)} />
               <div className="mt-5 flex items-center gap-3">
                 <Stepper value={qty} onMinus={() => setQty((q) => Math.max(1, q - 1))} onPlus={() => setQty((q) => Math.min(50, q + 1))} />
@@ -393,14 +393,14 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
                     <button type="button" onClick={() => setEditTable(true)} className={`h-10 px-2 text-[13px] ${MUTED}`}>Mudar</button>
                   </div>
                 ) : (
-                  <input required value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value.replace(/[^0-9A-Za-z\- ]/g, "") })} maxLength={10} placeholder="Número da mesa" aria-label="Número da mesa" className={FIELD} />
+                  <FloatingInput label="Número da mesa" required value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value.replace(/[^0-9A-Za-z\- ]/g, "") })} maxLength={10} />
                 )}
                 {!offers ? (
                   <button type="button" onClick={() => setOffers(true)} className={`h-10 w-full text-[13px] underline-offset-4 hover:underline ${MUTED}`}>Receber ofertas no WhatsApp (opcional)</button>
                 ) : (
                   <>
-                    <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" maxLength={80} placeholder="Nome" aria-label="Nome" className={FIELD} />
-                    <input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} type="tel" autoComplete="tel" maxLength={18} placeholder="WhatsApp" aria-label="WhatsApp" className={FIELD} />
+                    <FloatingInput label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" maxLength={80} />
+                    <FloatingInput label="WhatsApp" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} type="tel" autoComplete="tel" maxLength={18} />
                   </>
                 )}
                 {form.whatsapp && (

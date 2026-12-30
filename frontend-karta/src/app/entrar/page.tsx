@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChefHat, Copy, Eye, EyeOff, LayoutDashboard, QrCode } from "lucide-react";
-import { AuthField, AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
+import { AuthField, AuthFrame, EASE, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { isBlocked, signOut, useSessionGuard, type Access } from "@/lib/access";
 import { whyOffline } from "@/lib/offline";
@@ -20,9 +21,9 @@ const SLIDES: Slide[] = [
 ];
 
 const MODULES = [
-  { key: "admin", label: "Gerência", Icon: LayoutDashboard, roles: ["owner", "manager"] },
-  { key: "kds", label: "Cozinha", Icon: ChefHat, roles: ["owner", "manager", "kitchen"] },
-  { key: "karta", label: "Menu digital", Icon: QrCode, roles: ["owner", "manager", "kitchen"] },
+  { key: "admin", label: "Gerência", note: "Vendas, menu e mesas", Icon: LayoutDashboard, roles: ["owner", "manager"] },
+  { key: "kds", label: "Cozinha", note: "Os pedidos à medida que chegam", Icon: ChefHat, roles: ["owner", "manager", "kitchen"] },
+  { key: "karta", label: "Menu digital", note: "O que o cliente vê na mesa", Icon: QrCode, roles: ["owner", "manager", "kitchen"] },
 ];
 
 interface Session {
@@ -45,20 +46,20 @@ export default function EntrarPage() {
   const [copied, setCopied] = useState("");
   useSessionGuard();
 
-  const enter = (data: Session, signing = false) => {
+  const enter = async (data: Session, signing = false) => {
     setCsrf(data.csrf);
     /* a equipa interna não faz parte desta porta: aqui só entram restaurantes */
     if (data.is_ops && !data.restaurants?.length) {
       if (signing) setError("Esta conta não entra por aqui.");
       return;
     }
-    /* primeira vez do dono: ainda não há pratos, começa pelo onboarding */
+    /* primeira vez do dono: ainda não há pratos, vai directo ao onboarding (sem piscar esta lista) */
     const first = data.restaurants?.[0];
     if (signing && data.restaurants?.length === 1 && first && first.role === "owner" && !first.is_demo && !isBlocked(first.contract_status)) {
-      void fetch(`${API}/api/admin/${first.slug}/setup`, { credentials: "include", cache: "no-store" })
+      const setup: { dishes: number } | null = await fetch(`${API}/api/admin/${first.slug}/setup`, { credentials: "include", cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((s: { dishes: number } | null) => s?.dishes === 0 && router.replace(`/comecar/${first.slug}`))
-        .catch(() => {});
+        .catch(() => null);
+      if (setup?.dishes === 0) return router.replace(`/comecar/${first.slug}`);
     }
     setSession({ ...data, restaurants: data.restaurants ?? [] });
     setForm({ username: "", password: "" });
@@ -90,13 +91,13 @@ export default function EntrarPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) return setError("Muitas tentativas. Espera um minuto.");
-      if (res.status >= 500) return setError(await whyOffline());
+      if (res.status >= 500 || (res.status === 404 && !data.detail)) return setError(await whyOffline());
       if (!res.ok) {
         const msg = typeof data.detail === "string" ? data.detail : "Utilizador ou palavra-passe errados.";
         if (msg.toLowerCase().includes("pendente")) return setPending(true);
         return setError(msg);
       }
-      enter(data, true);
+      await enter(data, true);
     } catch {
       setError(await whyOffline());
     } finally {
@@ -149,12 +150,17 @@ export default function EntrarPage() {
                 ) : (
                   <>
                     <div className="space-y-2">
-                      {MODULES.filter((m) => m.roles.includes(r.role)).map(({ key, label, Icon }) => (
-                        <button key={key} type="button" onClick={() => router.push(`/${key}/${r.slug}`)} className="group flex h-14 w-full items-center gap-3 rounded-2xl border border-[#d6d3ca] px-4 text-left text-[14px] font-medium transition-colors hover:border-[#1b1b1d]/40 hover:bg-[#f9f8f4]">
-                          <Icon size={18} strokeWidth={1.6} />
-                          {label}
-                          <ArrowUpRight size={15} className="ml-auto text-[#66696f] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                        </button>
+                      {MODULES.filter((m) => m.roles.includes(r.role)).map(({ key, label, note, Icon }, i) => (
+                        <motion.button key={key} type="button" onClick={() => router.push(`/${key}/${r.slug}`)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07, duration: 0.45, ease: EASE }} className="gc-btn group flex w-full items-center gap-3.5 rounded-2xl border border-[#e7eaf0] p-3 text-left">
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#101c30] text-[#f5f7fa]">
+                            <Icon size={18} strokeWidth={1.6} />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-[14px] font-semibold">{label}</span>
+                            <span className="block truncate text-[12px] text-[#66696f]">{note}</span>
+                          </span>
+                          <ArrowUpRight size={15} className="ml-auto shrink-0 text-[#66696f] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </motion.button>
                       ))}
                     </div>
                     <button type="button" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/karta/${r.slug}`).then(() => setCopied(r.slug)).catch(() => setError("Não foi possível copiar."))} className="mt-2 flex h-9 w-full items-center justify-center gap-2 text-[12px] text-[#66696f] hover:text-[#1b1b1d]">

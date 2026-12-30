@@ -2,7 +2,7 @@
  * From Uiverse.io by Maximinodotpy - https://uiverse.io/Maximinodotpy/thin-sheep-13
  * MIT License, Copyright (c) Maximinodotpy (Maxim Maeder)
  */
-import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./floating-input.module.css";
@@ -37,6 +37,17 @@ export function FloatingSelect({ label, className, id, children, ...props }: Sel
       <span className={cn(styles.trailing, "pointer-events-none !right-4")}>
         <ChevronDown size={16} strokeWidth={1.6} />
       </span>
+    </div>
+  );
+}
+
+export function FloatingTextarea({ label, className, id, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+  const auto = useId();
+  const areaId = id ?? auto;
+  return (
+    <div className={cn(styles.inputGroup, className)}>
+      <textarea id={areaId} {...props} placeholder=" " />
+      <label htmlFor={areaId}>{label}</label>
     </div>
   );
 }
