@@ -16,7 +16,7 @@ export function Hero() {
         Menu QR, cozinha e gerência
       </div>
       <h1 className="mt-5 text-[36px] font-semibold leading-[1.1] tracking-[-0.04em] sm:text-[44px] lg:text-[54px]">
-        <Words text="Vende mais" />
+        <Words text="Venda mais" />
         <br />
         <Words text="e controle quanto fica" start={2} />
       </h1>
@@ -35,7 +35,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-      
+
     </section>
   );
 }
