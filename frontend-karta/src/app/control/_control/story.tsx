@@ -52,12 +52,12 @@ function Payments() {
   const total = 240000 + Math.min(4, beat) * 90000;
   return (
     <Rings>
-      <div className="relative w-[250px] rounded-[28px] bg-[#101c30] p-8 text-center text-[#f3f1eb] shadow-[0_30px_50px_-30px_rgb(16_28_48/0.6)]">
-        <p className="text-[14px] text-[#8b9099]">Entrou este mês</p>
+      <div className="relative w-[250px] rounded-[28px] bg-[#101c30] p-8 text-center text-[#f5f7fa] shadow-[0_30px_50px_-30px_rgb(16_28_48/0.6)]">
+        <p className="text-[14px] text-[#8a94a6]">Entrou este mês</p>
         <motion.p key={total} initial={{ opacity: 0.4, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 text-[34px] font-semibold tabular-nums tracking-[-0.045em]">
           {total.toLocaleString("pt-AO")}
         </motion.p>
-        <p className="text-[14px] text-[#8b9099]">Kz</p>
+        <p className="text-[14px] text-[#8a94a6]">Kz</p>
       </div>
       <Chip icon={ArrowRightLeft} label="Transferência" className="left-[10px] top-[110px]" delay={0.3} />
       <Chip icon={Smartphone} label="WiPay" className="right-[30px] top-[80px]" delay={0.6} />
@@ -81,7 +81,7 @@ function Activation() {
                 <span className="block text-[16px] font-semibold">{name}</span>
                 <span className={`block text-[13px] ${MUTED}`}>{on ? "90 dias de acesso" : "Registo novo"}</span>
               </span>
-              <motion.span animate={on ? { scale: [1, 1.12, 1] } : {}} className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium ${on ? "bg-[#101c30] text-[#f3f1eb]" : "border border-[#101c30]/15"}`}>
+              <motion.span animate={on ? { scale: [1, 1.12, 1] } : {}} className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium ${on ? "bg-[#101c30] text-[#f5f7fa]" : "border border-[#101c30]/15"}`}>
                 {on && <Check size={14} />}
                 {on ? "Activo" : "Pendente"}
               </motion.span>

@@ -7,6 +7,7 @@ import { ArrowRight, ArrowUpRight, ChefHat, Copy, Eye, EyeOff, LayoutDashboard, 
 import { AuthField, AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { isBlocked, signOut, useSessionGuard, type Access } from "@/lib/access";
+import { whyOffline } from "@/lib/offline";
 import { API } from "@/lib/api";
 import { setCsrf } from "@/lib/session";
 
@@ -89,6 +90,7 @@ export default function EntrarPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) return setError("Muitas tentativas. Espera um minuto.");
+      if (res.status >= 500) return setError(await whyOffline());
       if (!res.ok) {
         const msg = typeof data.detail === "string" ? data.detail : "Utilizador ou palavra-passe errados.";
         if (msg.toLowerCase().includes("pendente")) return setPending(true);
@@ -96,7 +98,7 @@ export default function EntrarPage() {
       }
       enter(data, true);
     } catch {
-      setError("Sem ligação ao servidor.");
+      setError(await whyOffline());
     } finally {
       setBusy(false);
     }

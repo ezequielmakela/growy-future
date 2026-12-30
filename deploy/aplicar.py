@@ -74,3 +74,32 @@ if path and "Papel inválido." not in text and "payload.role" in text and "HttpE
         flags=re.M,
     )
     save(path, text, new, "só gerente ou cozinha podem ser convidados")
+
+# cópias que ficaram de um zip extraído na pasta errada: saem do caminho, nada é apagado
+import shutil
+
+ROOT = Path(__file__).resolve().parent.parent
+JUNK = [
+    ("frontend-karta/frontend-karta", "src"),
+    ("frontend-karta/growy-os", "backend"),
+    ("frontend-karta/deploy", "aplicar.py"),
+    ("frontend-karta/src/components/landing/Shot.tsx", ""),
+    ("frontend-karta/src/components/landing/Promises.tsx.bak", ""),
+]
+for relative, mark in JUNK:
+    source = ROOT / relative
+    if not source.exists() or (mark and not (source / mark).exists()):
+        continue
+    target = ROOT / "_antigo" / relative
+    while target.exists():
+        target = target.with_name(target.name + "_")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(source), str(target))
+    print(f"arrumado: {relative} -> _antigo/")
+
+ignore = ROOT / ".gitignore"
+lines = ignore.read_text(encoding="utf-8").splitlines() if ignore.exists() else []
+missing = [rule for rule in ("_antigo/", "*.bak", ".env", ".env.*") if rule not in lines]
+if missing:
+    ignore.write_text("\n".join(lines + missing) + "\n", encoding="utf-8")
+    print("gitignore: " + ", ".join(missing))

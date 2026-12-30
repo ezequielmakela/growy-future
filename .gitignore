@@ -9,3 +9,6 @@ dist/
 .env
 db.sqlite3
 media/
+_antigo/
+*.bak
+.env.*

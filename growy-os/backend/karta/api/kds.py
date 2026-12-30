@@ -9,11 +9,19 @@ from ninja.security import django_auth
 
 from .. import services
 from ..access import item, panel
-from ..models import Membership, Order
+from ..models import ControlAudit, Membership, Order
 from ..schemas import PaymentIn, StatusIn
 from ..security import ANY_STAFF, MANAGE
 
 router = Router(auth=django_auth)
+
+
+def record(request, action, order):
+    """Fica escrito quem mexeu no dinheiro."""
+    ControlAudit.objects.create(
+        actor=request.user, action=action, restaurant_id=order.restaurant_id,
+        amount=order.total_amount, notes=f"pedido {order.pk}",
+    )
 
 VALID_TRANSITIONS = {
     "received": {"preparing", "delivered", "cancelled"},
@@ -80,8 +88,11 @@ def set_status(request, order_id: int, payload: StatusIn):
 
 @router.patch("/orders/{order_id}/payment")
 def set_paid(request, order_id: int, payload: PaymentIn):
-    item(request, Order, order_id, MANAGE)
+    before = item(request, Order, order_id, MANAGE)
+    already = before.payment_status == "paid"
     order = services.mark_paid(order_id)
+    if not already and order.payment_status == "paid":
+        record(request, "order_paid", order)
     return {"success": True, "payment_status": order.payment_status, "status": order.status}
 
 
@@ -91,4 +102,5 @@ def refund_order(request, order_id: int):
     if order.payment_status != "paid":
         raise HttpError(409, "Só pedidos pagos podem ser reembolsados.")
     services.refund(order_id)
+    record(request, "order_refunded", order)
     return {"success": True}

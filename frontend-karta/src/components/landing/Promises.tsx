@@ -1,32 +1,33 @@
 import { ArrowRight } from "lucide-react";
 import { Reveal } from "./Reveal";
+import { Rise } from "./Rise";
 
 const CARDS = [
-  ["qr", "O cliente pede sem instalar nada."],
-  ["sino", "A cozinha vê logo o pedido."],
-  ["chave", "Dono e gerente, cada um com o seu acesso."],
-  ["equipa", "Uma equipa contigo, não só software."],
+  ["dinheiro", "Vês o que entrou."],
+  ["barras", "Sabes se houve mais pedidos que ontem."],
+  ["campainha", "A cozinha vê logo o pedido."],
+  ["qr", "O cliente pede sozinho."],
 ];
 
 export function Promises() {
   return (
-    <section className="lp-wrap py-20 sm:py-28">
-      <Reveal className="text-center">
-        <h2 className="lp-title mx-auto max-w-[640px]">Não é só um menu digital.</h2>
-        <p className="mx-auto mt-4 max-w-[520px] text-[16px] leading-relaxed text-[#5e636b] lg:text-[18px]">Entramos no teu restaurante com o sistema e com as pessoas.</p>
-      </Reveal>
-      <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
-        {CARDS.map(([icon, text], i) => (
-          <Reveal key={icon} delay={i * 80} className="flex flex-col items-center rounded-[24px] border border-[#101c30]/[0.08] bg-[#fbfaf7] px-3 pb-7 pt-6 text-center lg:rounded-[28px] lg:px-6 lg:pb-10 lg:pt-9">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/3d/${icon}.webp`} alt="" width={140} height={140} loading="lazy" className="h-24 w-24 drop-shadow-[0_18px_18px_rgb(16_28_48/0.16)] lg:h-[140px] lg:w-[140px]" />
-            <h3 className="mt-5 max-w-[220px] text-[15px] font-medium leading-snug tracking-[-0.02em] lg:mt-7 lg:text-[19px]">{text}</h3>
-          </Reveal>
-        ))}
-      </div>
-      <div className="mt-10 text-center">
-        <a href="#calculadora" className="lp-primary h-12 px-7 text-[16px] lg:h-14 lg:text-[17px]">Fazer as contas<ArrowRight size={17} strokeWidth={1.8} /></a>
-        <p className="mt-3 text-[13px] text-[#5e636b]"><b className="text-[#101c30]">Sem instalar apps.</b> Basta a câmara do telemóvel.</p>
+    <section className="lp-white">
+      <div className="lp-wrap py-20 text-center sm:py-28">
+        <Rise text="O essencial, sem complicar." />
+        <p className="lp-sub">Feito para o dono perceber num olhar.</p>
+        <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+          {CARDS.map(([icon, text], i) => (
+            <Reveal key={icon} delay={i * 80} className="h-full">
+              <div className="lp-card flex h-full flex-col items-center rounded-2xl px-3 pb-7 pt-6 lg:px-6 lg:pb-9 lg:pt-8">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/3d/${icon}.webp`} alt="" width={120} height={120} loading="lazy" className="h-24 w-24 drop-shadow-[0_14px_14px_rgb(16_28_48/0.13)] lg:h-[120px] lg:w-[120px]" />
+                <h3 className="mt-5 max-w-[200px] text-[15px] font-medium leading-snug tracking-[-0.02em] lg:mt-6 lg:text-[17px]">{text}</h3>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+        <a href="#calculadora" className="lp-primary mt-10 h-12 px-6 text-[16px]">Fazer as contas<ArrowRight size={17} strokeWidth={1.8} /></a>
+        <p className="mt-3 text-[13px] text-[#4a5568]"><b className="text-[#101c30]">Sem instalar apps.</b> Basta a câmara do telemóvel.</p>
       </div>
     </section>
   );

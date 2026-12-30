@@ -7,42 +7,44 @@ import { Logo } from "@/app/control/_control/Logo";
 import { CTA } from "./cta";
 
 const LINKS = [
-  ["#sistema", "Sistema"],
-  ["#calculadora", "Calculadora"],
-  ["#perguntas", "Perguntas"],
+  ["/#sistema", "Sistema"],
+  ["/#calculadora", "Calculadora"],
+  ["/#diagnostico", "Diagnóstico"],
+  ["/#perguntas", "Perguntas"],
 ] as const;
 
+/* largura igual à do conteúdo; ganha fundo quando se começa a rolar */
 export function Header() {
-  const [small, setSmall] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const read = () => setSmall(window.scrollY > 24);
+    const read = () => setScrolled(window.scrollY > 16);
     read();
     window.addEventListener("scroll", read, { passive: true });
     return () => window.removeEventListener("scroll", read);
   }, []);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-2.5">
-      <div className={`mx-auto flex h-14 items-center lg:h-[72px] justify-between rounded-full border pr-1.5 transition-all duration-500 ${small || open ? "max-w-[880px] border-[#101c30]/10 bg-[#f9f8f4] pl-5 shadow-[0_14px_30px_-24px_rgb(16_28_48/0.5)]" : "max-w-[1192px] border-transparent pl-2"}`}>
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3">
+      <div className={`mx-auto flex h-14 max-w-[1192px] items-center justify-between rounded-full border pl-5 pr-2 transition-all duration-300 lg:h-16 ${scrolled || open ? "border-[#e7eaf0] bg-white shadow-[0_12px_30px_-26px_rgb(16_28_48/0.45)]" : "border-transparent"}`}>
         <Link href="/" aria-label="Growy, início" className="flex items-center">
           <Logo height={24} maxWidth={110} />
         </Link>
-        <nav className="hidden items-center gap-8 text-[15px] font-medium text-[#5e636b] md:flex">
-          {LINKS.map(([href, label]) => <a key={href} href={href} className="transition-colors hover:text-[#101c30]">{label}</a>)}
+        <nav className="hidden items-center gap-8 text-[15px] font-medium text-[#4a5568] md:flex">
+          {LINKS.map(([href, label]) => <Link key={href} href={href} className="transition-colors hover:text-[#101c30]">{label}</Link>)}
         </nav>
         <div className="flex items-center gap-1">
-          <Link href="/entrar" className="rounded-full px-3 py-2 text-[13px] font-medium lg:text-[15px]">Entrar</Link>
-          <a href={CTA.href} className="lp-primary h-9 px-4 text-[13px] lg:h-12 lg:px-6 lg:text-[15px] max-[380px]:!hidden">{CTA.label}</a>
-          <button type="button" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open} className="flex h-9 w-9 items-center justify-center rounded-full md:hidden">
+          <Link href="/entrar" className="rounded-full px-3 py-2 text-[14px] font-medium">Entrar</Link>
+          <a href={CTA.href} className="lp-primary h-10 px-5 text-[14px] max-[380px]:!hidden">{CTA.label}</a>
+          <button type="button" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open} className="flex h-10 w-10 items-center justify-center rounded-full md:hidden">
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </div>
       {open && (
-        <nav className="mx-auto mt-2 flex max-w-[880px] flex-col rounded-2xl border border-[#101c30]/10 bg-[#f9f8f4] p-2 md:hidden">
-          {LINKS.map(([href, label]) => <a key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-4 py-3 text-[15px] font-medium">{label}</a>)}
+        <nav className="mx-auto mt-2 flex max-w-[1192px] flex-col rounded-2xl border border-[#e7eaf0] bg-white p-2 md:hidden">
+          {LINKS.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-4 py-3 text-[15px] font-medium">{label}</Link>)}
         </nav>
       )}
     </header>

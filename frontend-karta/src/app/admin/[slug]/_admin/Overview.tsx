@@ -76,8 +76,7 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
           <SalesPanel
             key={data.period}
             data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
-          />
-
+          >
           <Card className="p-6">
             <CardTitle title="Mais vendidos" />
             {data.top.length === 0 ? (
@@ -96,6 +95,7 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
               </ul>
             )}
           </Card>
+          </SalesPanel>
         </div>
       )}
     </>

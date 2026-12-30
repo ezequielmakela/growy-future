@@ -6,6 +6,7 @@ import { ArrowRight, CalendarDays, Target, Utensils } from "lucide-react";
 import { Count } from "@/components/growy/SalesPanel";
 import { CTA } from "./cta";
 import { Reveal } from "./Reveal";
+import { Rise } from "./Rise";
 
 const TABS = [
   { id: "prato", label: "Prato", icon: Utensils },
@@ -15,12 +16,12 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 const kz = (v: number) => `${Math.round(v).toLocaleString("pt-AO")} Kz`;
-const box = "rounded-[20px] border border-[#f3f1eb]/10 bg-[#f3f1eb]/[0.05]";
+const box = "rounded-[20px] border border-[#ffffff]/10 bg-[#ffffff]/[0.05]";
 
 function Field({ label, value, unit, max, onChange }: { label: string; value: number; unit: string; max: number; onChange: (v: number) => void }) {
   return (
-    <label className={`${box} block px-5 py-4 text-center transition-colors focus-within:border-[#f3f1eb]/40`}>
-      <span className="block text-[13px] text-[#f3f1eb]/60">{label}</span>
+    <label className={`${box} block px-5 py-4 text-center transition-colors focus-within:border-[#ffffff]/40`}>
+      <span className="block text-[13px] text-[#ffffff]/60">{label}</span>
       <span className="mt-1 flex items-baseline justify-center gap-2">
         <input
           inputMode="numeric"
@@ -30,7 +31,7 @@ function Field({ label, value, unit, max, onChange }: { label: string; value: nu
           style={{ width: `${Math.max(1, (value ? value.toLocaleString("pt-AO") : "0").length) + 0.5}ch` }}
           className="min-w-0 bg-transparent text-center text-[30px] font-semibold tabular-nums tracking-[-0.04em] outline-none"
         />
-        <span className="text-[14px] font-medium text-[#f3f1eb]/60">{unit}</span>
+        <span className="text-[14px] font-medium text-[#ffffff]/60">{unit}</span>
       </span>
     </label>
   );
@@ -64,17 +65,17 @@ export function Calculator() {
   }[tab];
 
   return (
-    <section id="calculadora" className="scroll-mt-20 px-2 py-8 sm:px-4">
-      <div className="mx-auto max-w-[1400px] rounded-[32px] bg-[#101c30] px-4 py-16 text-[#f3f1eb] sm:px-8 sm:py-24">
+    <section id="calculadora" className="lp-white scroll-mt-20 px-2 py-6 sm:px-4">
+      <div className="mx-auto max-w-[1400px] rounded-[32px] bg-[#101c30] px-4 py-16 text-white sm:px-8 sm:py-20">
         <Reveal className="text-center">
-          <h2 className="lp-title mx-auto max-w-[640px]">Vê quanto ficas de verdade.</h2>
-          <p className="mx-auto mt-4 max-w-[480px] text-[16px] text-[#f3f1eb]/65">Toca num separador e escreve os teus números.</p>
+          <Rise text="Vê quanto ficas de verdade." className="lp-title mx-auto max-w-[640px]" />
+          <p className="mx-auto mt-4 max-w-[480px] text-[16px] text-[#ffffff]/65">Toca num separador e escreve os teus números.</p>
         </Reveal>
         <Reveal delay={100} className="mx-auto mt-10 max-w-[560px] space-y-3">
           <div role="tablist" aria-label="Tipo de conta" className={`${box} grid grid-cols-3 gap-1 p-1.5`}>
             {TABS.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`relative flex h-11 items-center justify-center gap-2 rounded-[14px] text-[14px] font-medium transition-colors ${tab === id ? "text-[#101c30]" : "text-[#f3f1eb]/70 hover:text-[#f3f1eb]"}`}>
-                {tab === id && <motion.span layoutId="calc-tab" transition={{ type: "spring", stiffness: 420, damping: 36 }} className="absolute inset-0 rounded-[14px] bg-[#f3f1eb]" />}
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`relative flex h-11 items-center justify-center gap-2 rounded-[14px] text-[14px] font-medium transition-colors ${tab === id ? "text-[#101c30]" : "text-[#ffffff]/70 hover:text-[#ffffff]"}`}>
+                {tab === id && <motion.span layoutId="calc-tab" transition={{ type: "spring", stiffness: 420, damping: 36 }} className="absolute inset-0 rounded-[14px] bg-[#ffffff]" />}
                 <span className="relative flex items-center gap-2"><Icon size={16} strokeWidth={1.7} />{label}</span>
               </button>
             ))}
@@ -89,15 +90,15 @@ export function Calculator() {
             <p className={`mt-2 text-center text-[clamp(34px,6vw,48px)] font-semibold leading-none tracking-[-0.05em] ${view.result < 0 ? "text-[#f0a596]" : ""}`}>
               <Count value={view.result} /> <span className="text-[0.45em] font-medium opacity-60">Kz</span>
             </p>
-            <dl className="mt-6 space-y-2.5 border-t border-[#f3f1eb]/10 pt-4 text-[13px]">
+            <dl className="mt-6 space-y-2.5 border-t border-[#ffffff]/10 pt-4 text-[13px]">
               {view.rows.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4"><dt className="text-[#f3f1eb]/60">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
+                <div key={label} className="flex justify-between gap-4"><dt className="text-[#ffffff]/60">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
               ))}
             </dl>
           </div>
 
           <a href={CTA.href} className="lp-inverse h-14 w-full text-[17px]">{CTA.label}<ArrowRight size={17} strokeWidth={1.8} /></a>
-          <p className="text-center text-[12px] text-[#f3f1eb]/50">Conta simples, sem impostos.</p>
+          <p className="text-center text-[12px] text-[#ffffff]/50">Conta simples, sem impostos.</p>
         </Reveal>
       </div>
     </section>

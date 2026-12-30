@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { AuthField, AuthFrame, Heading, SUBMIT } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
+import { whyOffline } from "@/lib/offline";
 import { API } from "@/lib/api";
 import { setCsrf } from "@/lib/session";
 import { CONTROL_ACTS } from "./story";
@@ -21,12 +22,13 @@ export function Login({ notStaff, warning, onReady }: { notStaff: string; warnin
     try {
       const res = await fetch(`${API}/api/control/auth/login`, { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await res.json().catch(() => ({}));
+      if (res.status >= 500) return setError(await whyOffline());
       if (!res.ok) return setError(typeof data.detail === "string" ? data.detail : "Utilizador ou palavra-passe incorrectos.");
       setCsrf(data.csrf || "", "control");
       if (!data.is_ops && !data.is_staff) return setError("Esta conta não tem acesso ao Growy Control.");
       onReady(data.username || form.username);
     } catch {
-      setError("Sem ligação ao servidor.");
+      setError(await whyOffline());
     } finally {
       setBusy(false);
     }

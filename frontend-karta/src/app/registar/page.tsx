@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
 import { AuthField, AuthFrame, Heading, OUTLINE, SUBMIT, type Slide } from "@/components/growy/AuthFrame";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
+import { whyOffline } from "@/lib/offline";
 import { API } from "@/lib/api";
 
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "244900000000";
@@ -38,12 +39,13 @@ export default function RegistarPage() {
         body: JSON.stringify({ ...form, restaurant: form.restaurant.trim(), whatsapp }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status >= 500) return setError(await whyOffline());
       if (res.status === 429) return setError("Muitas tentativas. Tenta mais tarde.");
       if (!res.ok) return setError(typeof data.detail === "string" ? data.detail : "Confirma os dados.");
       setForm((f) => ({ ...f, password: "" })); // a palavra-passe não fica em memória
       setDone(true);
     } catch {
-      setError("Sem ligação ao servidor.");
+      setError(await whyOffline());
     } finally {
       setBusy(false);
     }

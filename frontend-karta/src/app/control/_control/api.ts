@@ -1,3 +1,4 @@
+import { whyOffline } from "@/lib/offline";
 import { API } from "@/lib/api";
 import { authFetch } from "@/lib/session";
 
@@ -12,8 +13,9 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await authFetch(`${API}/api/control/${path}`, { cache: "no-store", ...init });
   } catch {
-    throw new ApiError("Sem ligação ao servidor.", 0);
+    throw new ApiError(await whyOffline(), 0);
   }
+  if (res.status >= 500) throw new ApiError(await whyOffline(), res.status);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(typeof data.detail === "string" ? data.detail : `O pedido falhou (${res.status}).`, res.status);
   return data as T;

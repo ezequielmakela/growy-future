@@ -14,7 +14,7 @@ const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 const hex = (value: unknown, fallback: string) => (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback);
 
 /* tudo se deriva das 3 cores do restaurante, por isso também funciona em marcas escuras */
-const SURFACE = "bg-[color-mix(in_srgb,var(--ink)_5%,var(--bg))]";
+const SURFACE = "bg-[color-mix(in_srgb,var(--ink)_3%,var(--bg))] ring-1 ring-inset ring-[color-mix(in_srgb,var(--ink)_8%,transparent)]";
 const LINE = "border-[color-mix(in_srgb,var(--ink)_12%,transparent)]";
 const MUTED = "text-[color-mix(in_srgb,var(--ink)_62%,var(--bg))]";
 const FIELD = `h-[52px] w-full rounded-2xl border ${LINE} bg-transparent px-4 text-base outline-none focus:border-[var(--ink)]`;
@@ -131,9 +131,9 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const branding = (restaurant.branding ?? {}) as NonNullable<Restaurant["branding"]> & { logo_url?: string };
   const colors = {
     fontFamily: "var(--font-inter, Inter), ui-sans-serif, system-ui, sans-serif",
-    "--bg": hex(branding.background_color, "#f3f1eb"),
-    "--ink": hex(branding.text_color, "#1b1b1d"),
-    "--accent": hex(branding.primary_color, "#1b1b1d"),
+    "--bg": hex(branding.background_color?.toLowerCase() === "#f3f1eb" ? undefined : branding.background_color, "#ffffff"),
+    "--ink": hex(branding.text_color, "#101c30"),
+    "--accent": hex(branding.primary_color, "#101c30"),
   } as CSSProperties;
   const storageKey = `growy:cart:${restaurant.slug}`;
 
@@ -298,7 +298,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
       <motion.div key={needle ? "search" : active} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: EASE }} className="mx-auto max-w-2xl px-5 pt-1">
         {home && star && (
           <section aria-label="Os favoritos da casa" className="mb-6">
-            <button type="button" onClick={() => open(star)} className="relative block aspect-[4/5] max-h-[52svh] w-full overflow-hidden rounded-[28px] bg-[#1b1b1d] text-left text-white">
+            <button type="button" onClick={() => open(star)} className="relative block aspect-[4/5] max-h-[52svh] w-full overflow-hidden rounded-[28px] bg-[#101c30] text-left text-white">
               <AnimatePresence initial={false}>
                 <motion.span key={star.id} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8, ease: EASE }} className="absolute inset-0">
                   <Photo src={star.image_url} alt={star.name} sizes="600px" />

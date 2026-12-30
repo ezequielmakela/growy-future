@@ -4,9 +4,21 @@ Os pedidos a /api/control/ usam o seu próprio cookie; entrar ou sair de um lado
 """
 
 from django.conf import settings
+from django.db import connection
+from django.http import JsonResponse
 
 CONTROL_PREFIX = "/api/control/"
 CONTROL_COOKIE = "growy_control_session"
+
+
+def health():
+    """Diz o que está em baixo: se isto não responde, é o servidor; se responde 503, é a base de dados."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        return JsonResponse({"ok": False}, status=503)
+    return JsonResponse({"ok": True})
 
 
 class AppSessionMiddleware:
@@ -16,6 +28,8 @@ class AppSessionMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path_info.rstrip("/") == "/api/saude":
+            return health()
         if not request.path_info.startswith(CONTROL_PREFIX):
             return self.get_response(request)
 

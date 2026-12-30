@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/control/_control/control.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -202,7 +203,7 @@ export default function KDSPage() {
   };
 
   return (
-    <div data-gc={theme} className="gc-root flex min-h-dvh flex-col gap-2 bg-(--bg) p-2 text-(--ink) md:h-dvh md:gap-3 md:p-3">
+    <div data-gc={theme} className="gc-root gc-control flex min-h-dvh flex-col gap-2 bg-(--bg) p-2 text-(--ink) md:h-dvh md:gap-3 md:p-3">
       <header className="flex h-12 shrink-0 items-center gap-1 px-2">
         <Logo height={26} maxWidth={110} />
         <div className="ml-2 mr-auto min-w-0">

@@ -186,7 +186,12 @@ def metrics(request, slug: str, period: str = "month"):
 
     current = between(start, today)
     now = summary(current)
-    then = summary(between(previous_start, previous_end)) if previous_start else None
+    earlier_rows = between(previous_start, previous_end) if previous_start else []
+    if period == "today":
+        # ontem até à mesma hora: um dia a meio não se compara com um dia inteiro
+        hour = timezone.localtime().time()
+        earlier_rows = [r for r in earlier_rows if r[0].time() <= hour]
+    then = summary(earlier_rows) if previous_start else None
 
     def card(key):
         change = None

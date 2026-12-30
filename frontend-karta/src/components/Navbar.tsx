@@ -120,7 +120,7 @@ export function Navbar() {
             style={{ backgroundColor: "#101C30", color: "#F3F1EB" }}
             className="btn-shine hidden rounded-full px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-95 active:scale-95 md:inline-flex"
           >
-            Criar conta
+            Criar conta grátis
           </Link>
 
           <button
@@ -181,7 +181,7 @@ export function Navbar() {
                 style={{ backgroundColor: "#101C30", color: "#F3F1EB" }}
                 className="btn-shine flex h-[50px] items-center justify-center gap-2 rounded-full text-sm font-semibold"
               >
-                Criar conta <ArrowRight size={15} />
+                Criar conta grátis<ArrowRight size={15} />
               </Link>
               <Link
                 href="/entrar"

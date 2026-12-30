@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, useInView, useReducedMotion } from "framer-motion";
-import { CalendarCheck, CircleX, Receipt, Star, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ChevronDown, CircleX, Receipt, Star, Wallet, type LucideIcon } from "lucide-react";
 
 /*
- * O que o dono quer saber, por esta ordem: faturei mais? tive mais pedidos? o que se passou?
- * É o mesmo componente no Admin e na landing.
+ * O dono quer saber: entrou? houve mais pedidos? Uma frase, dois números, um gráfico.
+ * O resto fica em "Ver detalhes". É o mesmo componente no Admin e na landing.
  */
 export interface Sales {
   period: "today" | "month";
@@ -38,42 +38,45 @@ export function Count({ value }: { value: number }) {
   return <span ref={ref} className="tabular-nums">{num(shown)}</span>;
 }
 
-const card = "rounded-[20px] border border-(--line) bg-(--card)";
+/* o resumo automático: contas simples, sem IA */
+export function summary(data: Sales) {
+  const today = data.period === "today";
+  const when = today ? "Hoje" : "Este mês";
+  if (!data.sales.value) return data.unpaid ? `${when} ainda não há pagamentos. Falta cobrar ${num(data.unpaid)} Kz.` : `${when} ainda não entrou dinheiro.`;
+  const change = data.sales.change;
+  const versus = today ? "que ontem à mesma hora" : "que nos mesmos dias do mês passado";
+  const compare = change === null ? "" : change === 0 ? `, o mesmo ${today ? "que ontem à mesma hora" : "que há um mês"}` : `, ${num(Math.abs(change))}% ${change > 0 ? "mais" : "menos"} ${versus}`;
+  return `${when} entraram ${num(data.sales.value)} Kz${compare}.${data.unpaid ? ` Falta cobrar ${num(data.unpaid)} Kz.` : ""}`;
+}
 
-function Big({ label, value, unit, change, versus, icon, compact }: { label: string; value: number; unit?: string; change: number | null; versus: string; icon: string; compact: boolean }) {
+const card = "rounded-2xl border border-(--line)";
+
+function Big({ label, value, unit, change, icon, compact }: { label: string; value: number; unit?: string; change: number | null; icon: string; compact: boolean }) {
   const up = (change ?? 0) >= 0;
   return (
     <div className={`flex items-center justify-between gap-3 ${compact ? "py-3" : "py-4 @2xl:px-6 @2xl:first:pl-1"}`}>
       <div className="min-w-0">
         <p className="text-[13px] text-(--muted)">{label}</p>
-        <p className={`mt-1.5 whitespace-nowrap font-semibold leading-none tracking-[-0.045em] ${compact ? "text-[30px]" : "text-[36px]"}`}>
-          {unit && <span className="mr-1.5 text-[0.62em] font-medium text-(--muted)">{unit}</span>}
+        <p className={`mt-1.5 whitespace-nowrap font-semibold leading-none tracking-[-0.045em] ${compact ? "text-[28px]" : "text-[34px]"}`}>
+          {unit && <span className="mr-1.5 text-[0.6em] font-medium text-(--muted)">{unit}</span>}
           <Count value={value} />
         </p>
-        <p className="mt-2.5 text-[12px] text-(--muted)">
-          {change === null ? "Ainda sem comparação" : (
-            <>
-              <b className={up ? "text-[#1d6b45]" : "text-[#a33a2b]"}>{up ? "↗ subiu" : "↘ desceu"} {num(Math.abs(change))}%</b> {versus}
-            </>
-          )}
-        </p>
+        {change !== null && <p className={`mt-2 text-[12px] font-semibold ${up ? "text-[#1d6b45]" : "text-[#a33a2b]"}`}>{up ? "↗ subiu" : "↘ desceu"} {num(Math.abs(change))}%</p>}
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icon} alt="" width={96} height={96} className={`shrink-0 drop-shadow-[0_12px_14px_rgb(16_28_48/0.18)] ${compact ? "h-16 w-16" : "h-24 w-24"}`} />
+      <img src={icon} alt="" width={88} height={88} className={`shrink-0 drop-shadow-[0_10px_12px_rgb(16_28_48/0.14)] ${compact ? "h-14 w-14" : "h-[88px] w-[88px]"}`} />
     </div>
   );
 }
 
-export function SalesPanel({ data, compact = false }: { data: Sales; compact?: boolean }) {
+export function SalesPanel({ data, compact = false, children }: { data: Sales; compact?: boolean; children?: ReactNode }) {
   const today = data.period === "today";
-  const versus = compact ? "" : today ? "vs. ontem inteiro" : "vs. mesmos dias";
   const points = data.series.filter((p) => !p.future);
   const max = Math.max(1, ...points.map((p) => p.value));
   const [picked, setPicked] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
   const shown = points[picked ?? points.length - 1];
   const best = points.reduce<(typeof points)[number] | undefined>((a, p) => (p.value > (a?.value ?? 0) ? p : a), undefined);
-  const before = data.sales.change === null || data.sales.change <= -100 ? null : data.sales.value / (1 + data.sales.change / 100);
-  const top = Math.max(1, data.sales.value, before ?? 0);
 
   const facts: [LucideIcon, string, string][] = [
     [Receipt, "Média por pedido", `${num(data.ticket)} Kz`],
@@ -85,52 +88,49 @@ export function SalesPanel({ data, compact = false }: { data: Sales; compact?: b
 
   return (
     <div className="@container text-left text-(--ink)">
+      {!compact && <p className="mb-2 text-[17px] font-medium leading-snug tracking-[-0.02em] text-balance">{summary(data)}</p>}
       <div className={`grid divide-(--line) ${compact ? "divide-y" : "divide-y @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"}`}>
-        <Big label={`Faturamento ${today ? "de hoje" : "do mês"}`} unit="Kz" value={data.sales.value} change={data.sales.change} versus={versus} icon="/3d/dinheiro.webp" compact={compact} />
-        <Big label={`Pedidos ${today ? "de hoje" : "do mês"}`} value={data.orders.value} change={data.orders.change} versus={versus} icon="/3d/pedidos.webp" compact={compact} />
+        <Big label={`Faturamento ${today ? "de hoje" : "do mês"}`} unit="Kz" value={data.sales.value} change={data.sales.change} icon="/3d/dinheiro.webp" compact={compact} />
+        <Big label={`Pedidos ${today ? "de hoje" : "do mês"}`} value={data.orders.value} change={data.orders.change} icon="/3d/pedidos.webp" compact={compact} />
       </div>
 
-      {!compact && (
-        <div className={`${card} mt-3 grid grid-cols-2 gap-x-4 gap-y-5 p-5 @2xl:grid-cols-5`}>
-          {facts.map(([Icon, label, value]) => (
-            <div key={label} className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[12px] text-(--muted)"><Icon size={14} strokeWidth={1.6} className="shrink-0" />{label}</p>
-              <p className="mt-2 truncate text-[16px] font-semibold tracking-[-0.025em]">{value}</p>
-            </div>
-          ))}
+      {points.length > 0 && (
+        <div className={`${card} mt-3 ${compact ? "p-4" : "p-5"}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[13px] font-semibold">{today ? "Últimos dias" : "Dia a dia"}</p>
+            {shown && <p className="text-[12px] text-(--muted)">{day(shown.date)}: <b className="text-(--ink)">{num(shown.value)} Kz</b></p>}
+          </div>
+          <div className={`mt-4 flex items-end gap-[3px] border-b border-(--line) ${compact ? "h-16" : "h-32"}`} onPointerLeave={() => setPicked(null)}>
+            {points.map((p, i) => (
+              <button key={p.date} type="button" aria-label={`${day(p.date)}: ${num(p.value)} Kz`} onPointerEnter={() => setPicked(i)} onClick={() => setPicked(i)} className="flex h-full min-w-0 flex-1 items-end">
+                <span className={`block w-full rounded-t-[3px] ${p === shown ? "bg-(--ink)" : "bg-(--ink)/15"}`} style={{ height: `${Math.max(p.value ? 4 : 1, (p.value / max) * 100)}%` }} />
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
-      <div className={`mt-3 grid gap-3 ${before !== null && !compact ? "@2xl:grid-cols-[2fr_3fr]" : ""}`}>
-        {before !== null && !compact && (
-          <div className={`${card} flex flex-col p-5`}>
-            <p className="text-[13px] font-semibold">{today ? "Hoje e ontem" : "Este mês e o anterior"}</p>
-            <div className="mt-4 flex flex-1 flex-col justify-center gap-4">
-              {([[today ? "Hoje" : "Este mês", data.sales.value, true], [today ? "Ontem" : "Mês anterior", before, false]] as const).map(([label, value, now]) => (
-                <div key={label}>
-                  <p className="flex justify-between gap-2 text-[12px]"><span className="text-(--muted)">{label}</span><b className="tabular-nums">{num(value)} Kz</b></p>
-                  <span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-(--ink)/[0.06]"><span className={`block h-full rounded-full transition-[width] duration-700 ${now ? "bg-(--ink)" : "bg-(--ink)/25"}`} style={{ width: `${(value / top) * 100}%` }} /></span>
-                </div>
-              ))}
+      {!compact && (
+        <>
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-3 flex h-10 items-center gap-2 rounded-full border border-(--line) px-4 text-[13px] font-medium">
+            {open ? "Esconder detalhes" : "Ver detalhes"}
+            <ChevronDown size={15} strokeWidth={1.8} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && (
+            <div className="mt-3 space-y-3">
+              <div className={`${card} grid grid-cols-2 gap-x-4 gap-y-5 p-5 @2xl:grid-cols-5`}>
+                {facts.map(([Icon, label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-[12px] text-(--muted)"><Icon size={14} strokeWidth={1.6} className="shrink-0" />{label}</p>
+                    <p className="mt-2 truncate text-[16px] font-semibold tracking-[-0.025em]">{value}</p>
+                  </div>
+                ))}
+              </div>
+              {children}
             </div>
-          </div>
-        )}
-        {points.length > 0 && (
-          <div className={`${card} p-5`}>
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[13px] font-semibold">{today ? "Últimos dias" : "Dia a dia"}</p>
-              {shown && <p className="text-[12px] text-(--muted)">{day(shown.date)}: <b className="text-(--ink)">{num(shown.value)} Kz</b></p>}
-            </div>
-            <div className={`mt-4 flex items-end gap-[3px] border-b border-(--line) ${compact ? "h-14" : "h-28"}`} onPointerLeave={() => setPicked(null)}>
-              {points.map((p, i) => (
-                <button key={p.date} type="button" aria-label={`${day(p.date)}: ${num(p.value)} Kz`} onPointerEnter={() => setPicked(i)} onClick={() => setPicked(i)} className="flex h-full min-w-0 flex-1 items-end">
-                  <span className={`block w-full rounded-t-[3px] ${p === shown ? "bg-(--ink)" : "bg-(--ink)/20"}`} style={{ height: `${Math.max(p.value ? 4 : 1, (p.value / max) * 100)}%` }} />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

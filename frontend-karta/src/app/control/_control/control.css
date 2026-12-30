@@ -4,22 +4,22 @@
  */
 .gc-control[data-gc="light"] {
   color-scheme: light;
-  --bg: #eae8e1;
-  --shell: #f3f1eb;
-  --card: #f8f7f2;
-  --soft: #e3e1d8;
-  --line: #e0ded5;
-  --ink: #1b1b1d;
-  --muted: #66686d;
-  --strong: #1b1b1d;
-  --on-strong: #f3f1eb;
-  --ghost: #d9d6cc;
-  --island: #1b1b1d;
+  --bg: #f5f7fa;
+  --shell: #ffffff;
+  --card: #ffffff;
+  --soft: #f0f3f7;
+  --line: #e7eaf0;
+  --ink: #101c30;
+  --muted: #4a5568;
+  --strong: #101c30;
+  --on-strong: #f5f7fa;
+  --ghost: #dce1e9;
+  --island: #101c30;
   --island-on: #34353a;
   --shadow-up: 0 24px 48px -24px rgb(27 27 29 / 0.28);
-  --fi-border: #d6d3ca;
+  --fi-border: #e7eaf0;
   --fi-focus: #8d8f94;
-  --fi-label: #66686d;
+  --fi-label: #4a5568;
 }
 .gc-control[data-gc="dark"] {
   color-scheme: dark;
@@ -28,9 +28,9 @@
   --card: #151619;
   --soft: #1f2024;
   --line: #222327;
-  --ink: #f3f1eb;
+  --ink: #f5f7fa;
   --muted: #8f9298;
-  --strong: #f3f1eb;
+  --strong: #f5f7fa;
   --on-strong: #151619;
   --ghost: #2d2f34;
   --island: #050506;
@@ -40,7 +40,7 @@
   --fi-focus: #7d8087;
   --fi-label: #8f9298;
 }
-html:has(.gc-control[data-gc="light"]) { background: #eae8e1; }
+html:has(.gc-control[data-gc="light"]) { background: #f5f7fa; }
 html:has(.gc-control[data-gc="dark"]) { background: #0b0b0c; }
 
 /* barras que crescem a partir da base */
@@ -53,11 +53,11 @@ html:has(.gc-control[data-gc="dark"]) { background: #0b0b0c; }
 
 /* o único destaque: o painel da receita e a linha que brilha */
 .gc-hero {
-  --hero-ink: #f3f1eb;
+  --hero-ink: #f5f7fa;
   --hero-muted: #9a9ca2;
   color: var(--hero-ink);
   border: 1px solid rgb(255 255 255 / 0.08);
-  background: #131416;
+  background: #101c30;
 }
 .gc-hero .gc-glow { filter: drop-shadow(0 0 5px rgb(243 241 235 / 0.55)); }
 .gc-hero .gc-dot { box-shadow: 0 0 0 5px rgb(243 241 235 / 0.14); }

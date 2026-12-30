@@ -450,7 +450,7 @@ def restaurant_detail(request, slug: str):
         .order_by("-received_at", "-pk")[:50]
     )
     history = (
-        ControlAudit.objects.filter(restaurant=restaurant)
+        ControlAudit.objects.filter(restaurant=restaurant).exclude(action__startswith="order_")
         .select_related("actor", "restaurant")
         .order_by("-when", "-pk")[:50]
     )
@@ -593,7 +593,7 @@ def create_payment(request, payload: PaymentIn):
 def audit(request, page: int = 1):
     _require_staff(request)
     query = (
-        ControlAudit.objects.select_related("actor", "restaurant")
+        ControlAudit.objects.select_related("actor", "restaurant").exclude(action__startswith="order_")
         .filter(Q(restaurant__isnull=True) | Q(restaurant__is_demo=False))
         .order_by("-when", "-pk")
     )

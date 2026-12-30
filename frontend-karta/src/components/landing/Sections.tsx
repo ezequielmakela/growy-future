@@ -1,36 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useRef } from "react";
-import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { Plus } from "lucide-react";
 import { Button } from "./Button";
 import { CTA } from "./cta";
-import { Logo } from "@/app/control/_control/Logo";
-import { Reveal } from "./Reveal";
-
-function Word({ word, progress, at, step, accent }: { word: string; progress: MotionValue<number>; at: number; step: number; accent: boolean }) {
-  const opacity = useTransform(progress, [at, at + step], [0.16, 1]);
-  return <motion.span style={{ opacity }} className={accent ? "text-[#101c30]" : "text-[#5e636b]"}>{word} </motion.span>;
-}
-
-export function Statement() {
-  const ref = useRef<HTMLParagraphElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.9", "end 0.45"] });
-  const words = "Faturamento é ego. Lucro é rei.".split(" ");
-  return (
-    <section className="lp-wrap py-20 sm:py-28">
-      <p ref={ref} className="mx-auto max-w-[640px] text-center text-[clamp(30px,4vw,44px)] font-semibold leading-[1.12] tracking-[-0.045em]">
-        {words.map((w, i) => (
-          <Fragment key={i}>
-            {i === 3 && <br />}
-            <Word word={w} progress={scrollYProgress} at={i / words.length} step={1 / words.length} accent={i > 2} />
-          </Fragment>
-        ))}
-      </p>
-    </section>
-  );
-}
+import { Rise } from "./Rise";
 
 const QUESTIONS = [
   ["Quanto tempo dura o diagnóstico?", "Cerca de 30 minutos, sobre as vendas, os custos e a operação."],
@@ -44,17 +18,19 @@ const QUESTIONS = [
 
 export function Faq() {
   return (
-    <section id="perguntas" className="mx-auto max-w-[868px] scroll-mt-24 px-6 py-20 sm:py-28">
-      <Reveal><h2 className="text-center text-[clamp(32px,4.4vw,52px)] font-semibold leading-[1.1] tracking-[-0.045em]">Perguntas frequentes</h2></Reveal>
-      <div className="mt-10 sm:mt-14">
-        {QUESTIONS.map(([q, a]) => (
-          <details key={q} name="faq" className="lp-faq group border-b border-[#101c30]/10">
-            <summary className="flex list-none items-center justify-between gap-4 py-5 text-[16px] font-medium sm:py-6 sm:text-[18px]">
-              {q}<Plus size={20} strokeWidth={2.2} className="shrink-0 transition-transform duration-300 group-open:rotate-45" />
-            </summary>
-            <p className="max-w-[640px] pb-6 text-[15px] leading-relaxed text-[#5e636b]">{a}</p>
-          </details>
-        ))}
+    <section id="perguntas" className="lp-white scroll-mt-20">
+      <div className="mx-auto max-w-[868px] px-6 py-20 sm:py-28">
+        <Rise text="Perguntas frequentes" className="lp-title text-center" />
+        <div className="mt-10 sm:mt-14">
+          {QUESTIONS.map(([q, a]) => (
+            <details key={q} name="faq" className="lp-faq group border-b border-[#e7eaf0]">
+              <summary className="flex list-none items-center justify-between gap-4 py-5 text-[16px] font-medium sm:text-[17px]">
+                {q}<Plus size={20} strokeWidth={2} className="shrink-0 transition-transform duration-300 group-open:rotate-45" />
+              </summary>
+              <p className="max-w-[640px] pb-5 text-[15px] leading-relaxed text-[#4a5568]">{a}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -62,26 +38,37 @@ export function Faq() {
 
 export function Closing() {
   return (
-    <section className="lp-wrap border-t border-[#101c30]/10 py-20 text-center sm:py-24">
-      <Reveal>
-        <h2 className="lp-title mx-auto max-w-[520px]">Sabe quanto ficas, antes do fim do mês.</h2>
+    <section className="lp-white">
+      <div className="lp-wrap border-t border-[#e7eaf0] py-20 text-center sm:py-24">
+        <Rise text="Sabe o que entrou, todos os dias." className="lp-title mx-auto max-w-[520px]" />
         <Button href={CTA.href} className="mt-8">{CTA.label}</Button>
-      </Reveal>
+      </div>
     </section>
   );
 }
 
+const COLUMNS: [string, [string, string][]][] = [
+  ["Sistema", [["/sistema/menu-qr", "Menu QR"], ["/sistema/cozinha", "Cozinha"], ["/sistema/gerencia", "Gerência"]]],
+  ["Para quem", [["/para/restaurantes", "Restaurantes"], ["/para/pizzarias", "Pizzarias"], ["/para/hamburguerias", "Hamburguerias"], ["/para/cafetarias", "Cafetarias"]]],
+  ["Growy", [["/#diagnostico", "Diagnóstico"], ["/#calculadora", "Calculadora"], ["/#perguntas", "Perguntas"], ["/entrar", "Entrar"]]],
+  ["Legal", [["/legal/termos", "Termos de uso"], ["/legal/privacidade", "Privacidade"]]],
+];
+
 export function Footer() {
   return (
-    <footer className="border-t border-[#101c30]/10 py-10">
-      <div className="lp-wrap flex flex-col gap-6 text-[13px] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Logo height={20} maxWidth={96} />
-          <span className="text-[#5e636b]">Growth Partner para restaurantes em Angola.</span>
-        </div>
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
-          <a href="#sistema">Sistema</a><a href="#calculadora">Calculadora</a><a href="#perguntas">Perguntas</a><Link href="/entrar">Entrar</Link>
+    <footer className="bg-[#101c30] text-white">
+      <div className="lp-wrap py-14 sm:py-20">
+        <nav aria-label="Rodapé" className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
+          {COLUMNS.map(([title, links]) => (
+            <div key={title}>
+              <p className="text-[15px] font-semibold">{title}</p>
+              <ul className="mt-4 space-y-3 text-[14px]">
+                {links.map(([href, label]) => <li key={href}><Link href={href} className="text-white/65 transition-colors hover:text-white">{label}</Link></li>)}
+              </ul>
+            </div>
+          ))}
         </nav>
+        <p className="mt-14 border-t border-white/10 pt-6 text-[13px] text-white/55">Growy. Growth Partner para restaurantes em Angola.</p>
       </div>
     </footer>
   );

@@ -6,12 +6,10 @@
 .island {
   position: relative;
   display: inline-flex;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
-  padding: 6px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: var(--island);
 }
 .island input {
   position: absolute;
@@ -22,36 +20,37 @@
   position: relative;
   z-index: 1;
   padding: 8px 16px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  color: #9b9da3;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: all 0.3s ease;
+  transition: color 0.3s, transform 0.3s;
 }
 .island label:hover {
-  color: #f3f1eb;
+  color: var(--ink);
 }
 .island label:active {
-  transform: scale(0.92);
+  transform: scale(0.95);
 }
 .island input:checked + label {
-  color: #f3f1eb;
-  transform: translateY(-1px);
+  color: var(--ink);
+  font-weight: 600;
 }
 .island input:focus-visible + label {
-  outline: 2px solid #9b9da3;
-  outline-offset: -2px;
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
 }
 .indicator {
   position: absolute;
-  top: 6px;
+  top: 0;
   left: 0;
-  height: calc(100% - 12px);
+  height: 100%;
   border-radius: 999px;
-  background: var(--island-on);
+  background: var(--soft);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (prefers-reduced-motion: reduce) {

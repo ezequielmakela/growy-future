@@ -89,7 +89,7 @@ export default function AdminPage() {
   const [only, setOnly] = useState(0);
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const [brand, setBrand] = useState({ primary: "#1b1b1d", background: "#f3f1eb", text: "#1b1b1d", logo: "" });
+  const [brand, setBrand] = useState({ primary: "#101c30", background: "#f5f7fa", text: "#101c30", logo: "" });
   const [tables, setTables] = useState(8);
   const ready = gate.status === "ok";
 
@@ -112,7 +112,7 @@ export default function AdminPage() {
       .then((r) => {
         setRestaurant(r);
         const b = (r.branding ?? {}) as NonNullable<Restaurant["branding"]> & { logo_url?: string };
-        setBrand({ primary: b.primary_color || "#1b1b1d", background: b.background_color || "#f3f1eb", text: b.text_color || "#1b1b1d", logo: b.logo_url || "" });
+        setBrand({ primary: b.primary_color || "#101c30", background: b.background_color || "#f5f7fa", text: b.text_color || "#101c30", logo: b.logo_url || "" });
       })
       .catch((e: Error) => setNotice(e.message));
     void load();
@@ -289,8 +289,8 @@ export default function AdminPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-3">
                     {Array.from({ length: tables }, (_, i) => String(i + 1).padStart(2, "0")).map((code) => (
-                      <div key={code} className="break-inside-avoid rounded-2xl border border-[#dfddd4] bg-[#f9f8f4] p-4 text-center text-[#1b1b1d]">
-                        <QRCodeSVG value={`${menuUrl}?table=${code}`} size={200} marginSize={0} bgColor="transparent" fgColor="#1b1b1d" className="h-auto w-full" />
+                      <div key={code} className="break-inside-avoid rounded-2xl border border-[#e7eaf0] bg-[#ffffff] p-4 text-center text-[#101c30]">
+                        <QRCodeSVG value={`${menuUrl}?table=${code}`} size={200} marginSize={0} bgColor="transparent" fgColor="#101c30" className="h-auto w-full" />
                         <p className="mt-3 text-[13px] font-semibold">Mesa {code}</p>
                       </div>
                     ))}
