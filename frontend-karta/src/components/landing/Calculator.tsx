@@ -68,8 +68,8 @@ export function Calculator() {
     <section id="calculadora" className="lp-white scroll-mt-20 px-2 py-6 sm:px-4">
       <div className="mx-auto max-w-[1400px] rounded-[32px] bg-[#101c30] px-4 py-16 text-white sm:px-8 sm:py-20">
         <Reveal className="text-center">
-          <Rise text="Vê quanto ficas de verdade." className="lp-title mx-auto max-w-[640px]" />
-          <p className="mx-auto mt-4 max-w-[480px] text-[16px] text-[#ffffff]/65">Toca num separador e escreve os teus números.</p>
+          <Rise text="Vê quanto fica de verdade." className="lp-title mx-auto max-w-[640px]" />
+          <p className="mx-auto mt-4 max-w-[480px] text-[16px] text-[#ffffff]/65">Toca num separador e escreva os teus números.</p>
         </Reveal>
         <Reveal delay={100} className="mx-auto mt-10 max-w-[560px] space-y-3">
           <div role="tablist" aria-label="Tipo de conta" className={`${box} grid grid-cols-3 gap-1 p-1.5`}>
@@ -98,7 +98,6 @@ export function Calculator() {
           </div>
 
           <a href={CTA.href} className="lp-inverse h-14 w-full text-[17px]">{CTA.label}<ArrowRight size={17} strokeWidth={1.8} /></a>
-          <p className="text-center text-[12px] text-[#ffffff]/50">Conta simples, sem impostos.</p>
         </Reveal>
       </div>
     </section>

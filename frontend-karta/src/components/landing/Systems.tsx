@@ -5,9 +5,9 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-
 import { Phone, type ScreenName } from "./Screens";
 
 const SYSTEMS: { id: ScreenName; name: string; title: string; text: string }[] = [
-  { id: "menu", name: "Menu QR", title: "O cliente pede da mesa.", text: "Lê o código, escolhe e envia. Sem instalar nada." },
+  { id: "menu", name: "Menu QR", title: "O cliente pede da mesa.", text: "Lê o código, escolhe e envia, sem instalar nada." },
   { id: "cozinha", name: "Cozinha", title: "A cozinha vê logo o pedido.", text: "Cada mesa aparece no ecrã da cozinha, do recebido ao pronto." },
-  { id: "gerencia", name: "Gerência", title: "Vês se vendeste mais.", text: "Uma frase diz-te o que entrou e se foi mais ou menos. Sem fazer contas." },
+  { id: "gerencia", name: "Gerência", title: "Vês se vendeste mais.", text: "Uma frase diz-te o que entrou e se foi mais ou menos, sem fazer contas." },
 ];
 
 const ease = [0.32, 0.72, 0, 1] as const;

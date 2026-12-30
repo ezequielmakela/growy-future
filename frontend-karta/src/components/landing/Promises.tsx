@@ -27,7 +27,7 @@ export function Promises() {
           ))}
         </div>
         <a href="#calculadora" className="lp-primary mt-10 h-12 px-6 text-[16px]">Fazer as contas<ArrowRight size={17} strokeWidth={1.8} /></a>
-        <p className="mt-3 text-[13px] text-[#4a5568]"><b className="text-[#101c30]">Sem instalar apps.</b> Basta a câmara do telemóvel.</p>
+        <p className="mt-3 text-[13px] text-[#4a5568]"><b className="text-[#101c30]">Sem instalar apps,</b> basta a câmara do telemóvel.</p>
       </div>
     </section>
   );
