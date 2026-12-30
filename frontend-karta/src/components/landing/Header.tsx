@@ -27,18 +27,18 @@ export function Header() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3">
-      <div className={`mx-auto flex h-14 max-w-[1192px] items-center justify-between rounded-full border pl-5 pr-2 transition-all duration-300 lg:h-16 ${scrolled || open ? "border-[#e7eaf0] bg-white shadow-[0_12px_30px_-26px_rgb(16_28_48/0.45)]" : "border-transparent"}`}>
+      <div className={`mx-auto flex h-12 max-w-[1192px] items-center justify-between rounded-full border pl-4 pr-1.5 transition-all duration-300 lg:h-[52px] ${scrolled || open ? "border-[#e7eaf0] bg-white shadow-[0_12px_30px_-26px_rgb(16_28_48/0.45)]" : "border-transparent"}`}>
         <Link href="/" aria-label="Growy, início" className="flex items-center">
-          <Logo height={24} maxWidth={110} />
+          <Logo height={20} maxWidth={92} />
         </Link>
-        <nav className="hidden items-center gap-8 text-[15px] font-medium text-[#4a5568] md:flex">
+        <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-[#4a5568] md:flex">
           {LINKS.map(([href, label]) => <Link key={href} href={href} className="transition-colors hover:text-[#101c30]">{label}</Link>)}
         </nav>
         <div className="flex items-center gap-1">
-          <Link href="/entrar" className="rounded-full px-3 py-2 text-[14px] font-medium">Entrar</Link>
-          <a href={CTA.href} className="lp-primary h-10 px-5 text-[14px] max-[380px]:!hidden">{CTA.label}</a>
-          <button type="button" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open} className="flex h-10 w-10 items-center justify-center rounded-full md:hidden">
-            {open ? <X size={18} /> : <Menu size={18} />}
+          <Link href="/entrar" className="rounded-full px-3 py-1.5 text-[13px] font-medium">Entrar</Link>
+          <a href={CTA.href} className="lp-primary h-9 px-4 text-[13px] max-[380px]:!hidden">{CTA.label}</a>
+          <button type="button" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open} className="flex h-9 w-9 items-center justify-center rounded-full md:hidden">
+            {open ? <X size={17} /> : <Menu size={17} />}
           </button>
         </div>
       </div>

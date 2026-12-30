@@ -197,9 +197,9 @@ export default function EntrarPage() {
               {busy ? <NewtonsCradle size={28} color="#f3f1eb" label="A entrar" /> : <>Entrar <ArrowRight size={16} /></>}
             </button>
           </form>
-          <button type="button" onClick={() => void request("demo")} disabled={busy} className={`${OUTLINE} mt-3`}>Experimentar a demo</button>
+          <button type="button" onClick={() => void request("demo")} disabled={busy} className={`${OUTLINE} mt-3`}>Experimentar a conta demo</button>
           <p className="mt-4 text-center text-[13px] text-[#66696f]">
-            Ainda não tens conta? <Link href="/registar" className="font-medium text-[#1b1b1d] hover:underline">Criar conta</Link>
+            Ainda não tens conta? <Link href="/registar" className="font-medium text-[#1b1b1d] hover:underline">Assumir o controlo agora</Link>
           </p>
         </>
       )}

@@ -16,16 +16,16 @@ export function Hero() {
         Menu QR, cozinha e gerência
       </div>
       <h1 className="mt-5 text-[36px] font-semibold leading-[1.1] tracking-[-0.04em] sm:text-[44px] lg:text-[54px]">
-        <Words text="Vende mais." />
+        <Words text="Vende mais" />
         <br />
-        <Words text="E sabe quanto fica." start={2} />
+        <Words text="e controle quanto fica" start={2} />
       </h1>
       <p className="lp-rise mt-5 max-w-[480px] text-[16px] leading-[1.6] text-[#4a5568] lg:text-[17px]" style={{ animationDelay: "200ms" }}>
-        Vês o que entrou, o que falta cobrar e quanto sobra depois do custo de cada prato. Assim sabes o que vale a pena vender mais.
+       Saiba exatamente o que entrou, o que falta cobrar e quanto lucro real sobra depois dos custos, pare de perder dinheiro na operação sem perceber.
       </p>
       <div className="lp-rise mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: "260ms" }}>
         <Button href={CTA.href}>{CTA.label}</Button>
-        <a href="#sistema" className="lp-secondary h-12 px-6 text-[16px]">Ver o sistema</a>
+        <a href="#sistema" className="lp-secondary h-12 px-6 text-[16px]">Ver o sistema em ação</a>
       </div>
 
       <div className="lp-rise lp-fade relative mt-12 lg:mt-16" style={{ animationDelay: "320ms" }}>
@@ -35,7 +35,7 @@ export function Hero() {
           </div>
         </div>
       </div>
-      <p className="mt-3 text-right text-[12px] text-[#8a94a6]">Valores de exemplo</p>
+      
     </section>
   );
 }
