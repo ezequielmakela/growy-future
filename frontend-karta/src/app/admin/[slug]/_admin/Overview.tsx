@@ -25,6 +25,7 @@ interface Metrics {
   orders: Figure;
   ticket: Figure;
   unpaid: Figure;
+  margin?: { value: number; base: number; complete: boolean };
   series: Point[];
   top: { name: string; image_url: string | null; quantity: number; total: number }[];
 }
@@ -33,6 +34,7 @@ function useMetrics(slug: string, period: Period, stamp: number) {
   const [data, setData] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [read, setRead] = useState({ stamp, at: "" });
   useEffect(() => {
     let active = true;
     const load = async () => {
@@ -42,6 +44,7 @@ function useMetrics(slug: string, period: Period, stamp: number) {
         if (!res.ok) throw new Error(typeof body?.detail === "string" ? body.detail : "Não foi possível ler as vendas.");
         if (active) {
           setData(body);
+          setRead({ stamp, at: new Date().toLocaleTimeString("pt-AO", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) });
           setError("");
         }
       } catch (e) {
@@ -55,18 +58,19 @@ function useMetrics(slug: string, period: Period, stamp: number) {
       clearInterval(t);
     };
   }, [slug, period, stamp, retry]);
-  return { data, error, reload: () => setRetry((r) => r + 1) };
+  return { data, error, read, reload: () => setRetry((r) => r + 1) };
 }
 
 export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
   const [period, setPeriod] = useState<Period>("today");
-  const { data, error, reload } = useMetrics(slug, period, stamp);
+  const { data, error, read, reload } = useMetrics(slug, period, stamp);
   const stale = !!data && data.period !== period;
 
   return (
     <>
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <PeriodSwitch value={period} onChange={setPeriod} only={["today", "month"]} />
+        {read.at && <p role="status" className="text-[12px] tabular-nums text-(--muted)">Actualizado às {read.at}</p>}
       </div>
       <ErrorBar message={error} onRetry={reload} />
       {!data ? (
@@ -75,7 +79,8 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
         <div className={cn("space-y-4 transition-opacity duration-300", stale && "opacity-60")}>
           <SalesPanel
             key={data.period}
-            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
+            replay={read.stamp}
+            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, margin: data.margin, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
           >
           <Card className="p-6">
             <CardTitle title="Mais vendidos" />

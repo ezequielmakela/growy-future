@@ -5,6 +5,7 @@ import { Systems } from "@/components/landing/Systems";
 import { Promises } from "@/components/landing/Promises";
 import { Calculator } from "@/components/landing/Calculator";
 import { Cloche } from "@/components/landing/Cloche";
+import { Diagnosis } from "@/components/landing/Diagnosis";
 import { Closing, Faq, Footer } from "@/components/landing/Sections";
 import "@/components/landing/landing.css";
 
@@ -23,6 +24,7 @@ export default function Home() {
         <Cloche />
         <Systems />
         <Calculator />
+        <Diagnosis />
         <Faq />
         <Closing />
       </main>

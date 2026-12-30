@@ -14,6 +14,7 @@ export interface Sales {
   orders: { value: number; change: number | null };
   ticket: number;
   unpaid: number;
+  margin?: { value: number; base: number; complete: boolean };
   cancelled?: number;
   top?: string;
   series: { date: string; value: number; future?: boolean }[];
@@ -51,7 +52,7 @@ export function summary(data: Sales) {
 
 const card = "rounded-2xl border border-(--line)";
 
-function Big({ label, value, unit, change, icon, compact }: { label: string; value: number; unit?: string; change: number | null; icon: string; compact: boolean }) {
+function Big({ label, value, unit, change, icon, compact, replay }: { label: string; value: number; unit?: string; change: number | null; icon: string; compact: boolean; replay: number }) {
   const up = (change ?? 0) >= 0;
   return (
     <div className={`flex items-center justify-between gap-3 ${compact ? "py-3" : "py-4 @2xl:px-6 @2xl:first:pl-1"}`}>
@@ -59,7 +60,7 @@ function Big({ label, value, unit, change, icon, compact }: { label: string; val
         <p className="text-[13px] text-(--muted)">{label}</p>
         <p className={`mt-1.5 whitespace-nowrap font-semibold leading-none tracking-[-0.045em] ${compact ? "text-[28px]" : "text-[34px]"}`}>
           {unit && <span className="mr-1.5 text-[0.6em] font-medium text-(--muted)">{unit}</span>}
-          <Count value={value} />
+          <Count key={replay} value={value} />
         </p>
         {change !== null && <p className={`mt-2 text-[12px] font-semibold ${up ? "text-[#1d6b45]" : "text-[#a33a2b]"}`}>{up ? "↗ subiu" : "↘ desceu"} {num(Math.abs(change))}%</p>}
       </div>
@@ -69,7 +70,7 @@ function Big({ label, value, unit, change, icon, compact }: { label: string; val
   );
 }
 
-export function SalesPanel({ data, compact = false, children }: { data: Sales; compact?: boolean; children?: ReactNode }) {
+export function SalesPanel({ data, compact = false, replay = 0, children }: { data: Sales; compact?: boolean; replay?: number; children?: ReactNode }) {
   const today = data.period === "today";
   const points = data.series.filter((p) => !p.future);
   const max = Math.max(1, ...points.map((p) => p.value));
@@ -90,9 +91,29 @@ export function SalesPanel({ data, compact = false, children }: { data: Sales; c
     <div className="@container text-left text-(--ink)">
       {!compact && <p className="mb-2 text-[17px] font-medium leading-snug tracking-[-0.02em] text-balance">{summary(data)}</p>}
       <div className={`grid divide-(--line) ${compact ? "divide-y" : "divide-y @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"}`}>
-        <Big label={`Faturamento ${today ? "de hoje" : "do mês"}`} unit="Kz" value={data.sales.value} change={data.sales.change} icon="/3d/dinheiro.webp" compact={compact} />
-        <Big label={`Pedidos ${today ? "de hoje" : "do mês"}`} value={data.orders.value} change={data.orders.change} icon="/3d/pedidos.webp" compact={compact} />
+        <Big label={`Faturamento ${today ? "de hoje" : "do mês"}`} unit="Kz" value={data.sales.value} change={data.sales.change} icon="/3d/dinheiro.webp" compact={compact} replay={replay} />
+        <Big label={`Pedidos ${today ? "de hoje" : "do mês"}`} value={data.orders.value} change={data.orders.change} icon="/3d/pedidos.webp" compact={compact} replay={replay} />
       </div>
+
+      {/* faturamento é ego: isto é o que fica depois de pagar os pratos */}
+      {data.margin && data.sales.value > 0 && (
+        <div className={`${card} mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 bg-(--ink)/[0.03] ${compact ? "p-4" : "px-5 py-4"}`}>
+          {data.margin.base > 0 ? (
+            <>
+              <p className="text-[13px] font-semibold">
+                Sobra depois do custo dos pratos
+                {!data.margin.complete && <span className="block text-[12px] font-normal text-(--muted)">Só nos pratos com custo preenchido: {num(data.margin.base)} Kz vendidos.</span>}
+              </p>
+              <p className={`font-semibold tracking-[-0.04em] ${compact ? "text-[22px]" : "text-[26px]"}`}>
+                <span className="mr-1.5 text-[0.6em] font-medium text-(--muted)">Kz</span>
+                <Count key={replay} value={data.margin.value} />
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] text-(--muted)">Preenche o custo dos pratos no Menu para veres quanto te sobra.</p>
+          )}
+        </div>
+      )}
 
       {points.length > 0 && (
         <div className={`${card} mt-3 ${compact ? "p-4" : "p-5"}`}>

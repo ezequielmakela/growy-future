@@ -122,8 +122,9 @@ export default function AdminPage() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await load();
     setStamp((s) => s + 1);
+    /* a seta roda o suficiente para se ver */
+    await Promise.all([load(), new Promise((r) => setTimeout(r, 600))]);
     setRefreshing(false);
   };
 

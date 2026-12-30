@@ -12,6 +12,7 @@ const MONTH: Sales = {
   orders: { value: 143, change: 9 },
   ticket: 8700,
   unpaid: 23500,
+  margin: { value: 742000, base: 1245000, complete: true },
   cancelled: 3,
   top: "Bitoque",
   series: [31, 38, 35, 52, 61, 44, 29, 36, 40, 47, 58, 72, 55, 33, 39, 45, 50, 66, 80, 62, 37, 46, 54, 59, 75, 88, 70].map((v, i) => ({ date: `2026-12-${String(i + 1).padStart(2, "0")}`, value: v * 870 })),

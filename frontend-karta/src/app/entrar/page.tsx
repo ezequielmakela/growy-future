@@ -199,7 +199,7 @@ export default function EntrarPage() {
           </form>
           <button type="button" onClick={() => void request("demo")} disabled={busy} className={`${OUTLINE} mt-3`}>Experimentar a demo</button>
           <p className="mt-4 text-center text-[13px] text-[#66696f]">
-            Ainda não tens conta? <Link href="/registar" className="font-medium text-[#1b1b1d] hover:underline">Criar conta grátis</Link>
+            Ainda não tens conta? <Link href="/registar" className="font-medium text-[#1b1b1d] hover:underline">Criar conta</Link>
           </p>
         </>
       )}

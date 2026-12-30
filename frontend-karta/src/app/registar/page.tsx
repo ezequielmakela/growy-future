@@ -88,7 +88,7 @@ export default function RegistarPage() {
             />
             <p role="alert" className="text-center text-[13px] font-medium empty:hidden">{error}</p>
             <button disabled={busy} className={SUBMIT}>
-              {busy ? <NewtonsCradle size={28} color="#f3f1eb" label="A criar" /> : <>Criar conta  grátis<ArrowRight size={16} /></>}
+              {busy ? <NewtonsCradle size={28} color="#f3f1eb" label="A criar" /> : <>Criar conta <ArrowRight size={16} /></>}
             </button>
           </form>
           <p className="mt-5 text-center text-[13px] text-[#66696f]">

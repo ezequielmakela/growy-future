@@ -248,7 +248,19 @@ def metrics(request, slug: str, period: str = "month"):
         .order_by("-qty")[:5]
     )
 
+    # o que sobra depois do custo dos pratos: só o que já foi pago e tem custo preenchido
+    items = OrderItem.objects.filter(
+        order__restaurant=restaurant, order__created_at__gte=day_range(start)[0], order__payment_status="paid"
+    ).exclude(order__status="cancelled")
+    line = Sum(F("quantity") * F("unit_price"), output_field=DecimalField())
+    everything = float(items.aggregate(v=line)["v"] or 0)
+    costed = items.filter(unit_cost__gt=0).aggregate(
+        revenue=line, cost=Sum(F("quantity") * F("unit_cost"), output_field=DecimalField())
+    )
+    base = float(costed["revenue"] or 0)
+
     return {
+        "margin": {"value": base - float(costed["cost"] or 0), "base": base, "complete": base >= everything},
         "period": period,
         "granularity": "month" if monthly else "day",
         **{k: card(k) for k in ("sales", "orders", "ticket", "unpaid", "cancelled")},
