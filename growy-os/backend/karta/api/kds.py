@@ -38,14 +38,22 @@ def list_orders(request, slug: str):
     hide_money = Membership.objects.filter(
         user=request.auth, restaurant=restaurant, role=Membership.Role.KITCHEN
     ).exists()
+    # a cozinha só vê o que tem para fazer e o que acabou de sair: nada de histórico do dia
+    kitchen_queue = Q(status__in=["received", "preparing"], created_at__gte=services.day_start() - timedelta(days=1)) | Q(
+        status="delivered", created_at__gte=timezone.now() - timedelta(minutes=45)
+    )
     orders = (
         Order.objects.filter(restaurant=restaurant)
         .filter(
-            Q(payment_status="pending", status__in=["received", "preparing"])
-            # entregue e por cobrar não pode desaparecer ao fim de umas horas
-            | Q(payment_status="pending", status="delivered", created_at__gte=services.day_start() - timedelta(days=1))
-            | Q(status="delivered", created_at__gte=timezone.now() - timedelta(hours=6))
-            | Q(payment_status="paid", created_at__gte=services.day_start())
+            kitchen_queue
+            if hide_money
+            else (
+                Q(payment_status="pending", status__in=["received", "preparing"])
+                # entregue e por cobrar não pode desaparecer ao fim de umas horas
+                | Q(payment_status="pending", status="delivered", created_at__gte=services.day_start() - timedelta(days=1))
+                | Q(status="delivered", created_at__gte=timezone.now() - timedelta(hours=6))
+                | Q(payment_status="paid", created_at__gte=services.day_start())
+            )
         )
         .exclude(status="cancelled")
         .exclude(payment_status="refunded")
@@ -58,7 +66,7 @@ def list_orders(request, slug: str):
             "order_code": o.order_code,
             "table_number": o.table_number,
             "status": o.status,
-            "payment_status": o.payment_status,
+            "payment_status": "pending" if hide_money else o.payment_status,
             "total_amount": None if hide_money else float(o.total_amount),
             "created_at": o.created_at.isoformat(),
             "items": [
@@ -83,6 +91,8 @@ def set_status(request, order_id: int, payload: StatusIn):
             raise HttpError(409, "Este pedido está pago. Usa reembolsar.")
         order.status = payload.status
         order.save(update_fields=["status"])
+        if payload.status == "cancelled":
+            record(request, "order_cancelled", order)
     return {"success": True, "status": order.status}
 
 

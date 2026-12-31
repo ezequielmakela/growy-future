@@ -3,9 +3,8 @@
 import "@/app/control/_control/control.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { LayoutDashboard, LogOut, Maximize, Moon, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
+import { LogOut, Maximize, Moon, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
 import type { Order } from "@/types";
 import { Logo } from "@/app/control/_control/Logo";
 import { Badge, iconButton, primary, secondary } from "@/app/control/_control/ui";
@@ -216,7 +215,6 @@ export default function KDSPage() {
         <button type="button" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? "Desligar o som" : "Ligar o som"} className={iconButton}>{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
         <button type="button" onClick={fullscreen} aria-label="Ecrã inteiro" className={`${iconButton} max-md:!hidden`}><Maximize size={18} /></button>
         <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
-        {gate.access.role !== "kitchen" && <Link href={`/admin/${slug}`} aria-label="Gerência" className={iconButton}><LayoutDashboard size={18} /></Link>}
         <button type="button" onClick={() => signOut().catch((e: Error) => setNotice(e.message))} aria-label="Terminar sessão" className={iconButton}><LogOut size={18} /></button>
       </header>
 
@@ -234,7 +232,7 @@ export default function KDSPage() {
       <div className={`grid shrink-0 ${manages ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-full border border-(--line) bg-(--shell) p-1 md:hidden`}>
         {columns.map((c) => (
           <button key={c.key} type="button" onClick={() => setColumn(c.key)} aria-pressed={column === c.key} className={`h-9 rounded-full text-[11.5px] font-medium ${column === c.key ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
-            {c.short} {byColumn(c.key).length}
+            {c.short}{manages && ` ${byColumn(c.key).length}`}
           </button>
         ))}
       </div>
@@ -251,7 +249,7 @@ export default function KDSPage() {
               <section key={c.key} aria-label={c.label} className={`min-h-0 flex-col rounded-[20px] border border-(--line) bg-(--shell) md:flex ${column === c.key ? "flex" : "hidden"}`}>
                 <div className="hidden items-center justify-between px-4 py-3 md:flex">
                   <h2 className="text-[13px] font-semibold">{c.label}</h2>
-                  <span className="rounded-full bg-(--soft) px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">{list.length}</span>
+                  {manages && <span className="rounded-full bg-(--soft) px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">{list.length}</span>}
                 </div>
                 <div data-lenis-prevent className="gc-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
                   {list.length === 0 && <p className="py-14 text-center text-[13px] text-(--muted)">Sem pedidos</p>}

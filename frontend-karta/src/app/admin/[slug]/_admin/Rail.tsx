@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ExternalLink, LogOut, PanelLeftClose, PanelLeftOpen, ChefHat, Users, type LucideIcon } from "lucide-react";
+import { ChevronDown, ExternalLink, LogOut, PanelLeftClose, PanelLeftOpen, ChefHat, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Logo } from "@/app/control/_control/Logo";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +20,7 @@ const PIN = "growy:admin-menu";
 const SMOOTH = "duration-[420ms] ease-[cubic-bezier(.32,.72,0,1)]";
 const ITEM = "flex h-10 w-full items-center gap-3 rounded-xl px-[11px] text-[13px] font-medium transition-colors duration-300";
 
-export function Rail({ groups, current, onGo, slug, owner, name, onLogout }: { groups: Group[]; current: string; onGo: (id: string) => void; slug: string; owner: boolean; name: string; onLogout: () => void }) {
+export function Rail({ groups, current, onGo, slug, owner, money, name, onLogout }: { groups: Group[]; current: string; onGo: (id: string) => void; slug: string; owner: boolean; money: boolean; name: string; onLogout: () => void }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const home = groups.find((g) => g.items.some((i) => i.id === current))?.label ?? "";
@@ -35,6 +35,7 @@ export function Rail({ groups, current, onGo, slug, owner, name, onLogout }: { g
   const reveal = cn("whitespace-nowrap transition-[opacity,transform]", SMOOTH, open ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0");
   const quiet = "text-(--muted) hover:bg-(--soft) hover:text-(--ink)";
   const links = [
+    ...(money ? [{ href: `/konta/${slug}`, label: "Konta", icon: Wallet }] : []),
     { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(owner ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),

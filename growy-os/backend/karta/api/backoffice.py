@@ -2,7 +2,8 @@ import os
 import re
 import uuid
 from collections import defaultdict
-from datetime import timedelta
+import calendar
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db.models import DecimalField, F, Sum
@@ -14,9 +15,9 @@ from ninja.files import UploadedFile
 from ninja.security import django_auth
 from PIL import Image, ImageOps
 
-from .. import reports
+from .. import konta, reports
 from ..access import item, panel
-from ..models import Category, Membership, Order, OrderItem, Product
+from ..models import Category, ControlAudit, Expense, Membership, Order, OrderItem, Product
 from ..schemas import BrandingIn, CategoryIn, DashboardStatsOut, ProductIn, ProductPatch
 from ..security import MANAGE
 from ..services import day_range, day_start, merge_branding
@@ -35,6 +36,79 @@ def sees_money(request, restaurant):
     if user.is_staff or restaurant.is_demo:
         return True
     return Membership.objects.filter(user=user, restaurant=restaurant, role="owner").exists()
+
+
+def note(request, restaurant_id, action, text, amount=None):
+    """Fica escrito quem mexeu: o dono vê isto no Konta."""
+    ControlAudit.objects.create(actor=request.auth, action=action, restaurant_id=restaurant_id, amount=amount, notes=text)
+
+
+def owner_panel(request, slug, write=False):
+    restaurant = panel(request, slug, MANAGE, write=write)
+    if not sees_money(request, restaurant):
+        raise HttpError(403, "O Konta é só do dono.")
+    return restaurant
+
+
+def month_of(text):
+    try:
+        return date.fromisoformat(f"{text}-01") if text else None
+    except ValueError:
+        raise HttpError(400, "Mês inválido.")
+
+
+class ExpenseIn(Schema):
+    description: str
+    amount: float
+    date: date
+
+
+@router.get("/{slug}/konta")
+def konta_overview(request, slug: str, month: str = ""):
+    return konta.overview(owner_panel(request, slug), month_of(month))
+
+
+@router.post("/{slug}/expenses")
+def add_expense(request, slug: str, payload: ExpenseIn):
+    restaurant = owner_panel(request, slug, write=True)
+    description = payload.description.strip()[:255]
+    if not description:
+        raise HttpError(400, "Escreve o que foi.")
+    if not 0 < payload.amount < 10_000_000_000:
+        raise HttpError(400, "Valor inválido.")
+    if payload.date > timezone.localdate() + timedelta(days=31):
+        raise HttpError(400, "Data demasiado à frente.")
+    expense = Expense.objects.create(restaurant=restaurant, description=description, amount=round(payload.amount, 2), date=payload.date)
+    return {"success": True, "id": expense.pk}
+
+
+@router.post("/{slug}/expenses/repeat")
+def repeat_expenses(request, slug: str, month: str):
+    """Renda e salários repetem-se: copia as do mês anterior, uma única vez."""
+    restaurant = owner_panel(request, slug, write=True)
+    target = month_of(month)
+    if not target or not 2020 <= target.year or target > timezone.localdate():
+        raise HttpError(400, "Mês inválido.")
+    mine = Expense.objects.filter(restaurant=restaurant)
+    if mine.filter(date__gte=target, date__lt=konta.add_months(target, 1)).exists():
+        raise HttpError(409, "Este mês já tem despesas.")
+    last = calendar.monthrange(target.year, target.month)[1]
+    copies = [
+        Expense(restaurant=restaurant, description=e.description, amount=e.amount, category=e.category, date=target.replace(day=min(e.date.day, last)))
+        for e in mine.filter(date__gte=konta.add_months(target, -1), date__lt=target)
+    ]
+    Expense.objects.bulk_create(copies)
+    return {"success": True, "copied": len(copies)}
+
+
+@router.delete("/expenses/{expense_id}")
+def delete_expense(request, expense_id: int):
+    expense = item(request, Expense, expense_id, MANAGE, write=True)
+    if not sees_money(request, expense.restaurant):
+        raise HttpError(403, "O Konta é só do dono.")
+    note(request, expense.restaurant_id, "local_expense", f"{expense.description} ({expense.date:%d/%m})", expense.amount)
+    expense.delete()
+    return {"success": True}
 
 
 def check_image_url(url):
@@ -348,10 +422,13 @@ def update_product(request, product_id: int, payload: ProductPatch):
     if data.get("category_id"):
         product.category = category_of(product.restaurant, data["category_id"])
     data.pop("category_id", None)
+    before = float(product.price)
     for key, value in data.items():
         if value is not None:
             setattr(product, key, value)
     product.save()
+    if float(product.price) != before:
+        note(request, product.restaurant_id, "local_price", f"{product.name}: {reports.kz(before)} → {reports.kz(float(product.price))}")
     return {"success": True}
 
 
@@ -360,6 +437,7 @@ def delete_product(request, product_id: int):
     product = item(request, Product, product_id, MANAGE, write=True)
     product.is_active = False
     product.save(update_fields=["is_active"])
+    note(request, product.restaurant_id, "local_removed", product.name)
     return {"success": True}
 
 
@@ -392,6 +470,8 @@ def delete_category(request, cat_id: int):
     c = item(request, Category, cat_id, MANAGE, write=True)
     c.is_active = False
     c.save(update_fields=["is_active"])
+    for name in c.products.filter(is_active=True).values_list("name", flat=True):
+        note(request, c.restaurant_id, "local_removed", name)
     c.products.update(is_active=False)
     return {"success": True}
 

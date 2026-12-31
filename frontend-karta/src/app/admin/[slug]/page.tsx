@@ -5,14 +5,13 @@ import { useParams, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChefHat, ExternalLink, House, LogOut, Moon, Pencil, Plus, Printer, QrCode, RefreshCw, Settings, Star, Sun, Trash2, Users, Utensils } from "lucide-react";
+import { ChefHat, ExternalLink, House, LogOut, Moon, Pencil, Plus, Printer, QrCode, RefreshCw, Settings, Star, Sun, Trash2, Users, Utensils, Wallet, Menu as MenuIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { CategorySimple, Product, Restaurant } from "@/types";
 import { Logo } from "@/app/control/_control/Logo";
 import { Card, EASE, Empty, Segmented, iconButton, primary, secondary } from "@/app/control/_control/kit";
 import "@/app/control/_control/control.css";
 import { Overview } from "./_admin/Overview";
-import { Dishes } from "./_admin/Dishes";
 import { SendSummary } from "./_admin/SendSummary";
 import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
@@ -27,12 +26,12 @@ const ROLES: readonly Role[] = ["owner", "manager"];
 /* cada entrada de um submenu abre o seu próprio ecrã */
 const GROUPS: (Group & { id: string })[] = [
   { id: "home", label: "Início", icon: House, items: [{ id: "overview", label: "Visão geral" }] },
-  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "profit", label: "O que rende" }, { id: "categories", label: "Categorias" }] },
+  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "categories", label: "Categorias" }] },
   { id: "room", label: "Salão", icon: QrCode, items: [{ id: "qr", label: "QR das mesas" }] },
   { id: "settings", label: "Definições", icon: Settings, items: [{ id: "brand", label: "Marca" }] },
 ];
 const TABS = GROUPS.flatMap((g) => g.items);
-type Tab = "overview" | "profit" | "menu" | "categories" | "qr" | "brand";
+type Tab = "overview" | "menu" | "categories" | "qr" | "brand";
 
 const num = (v: number) => new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 0 }).format(v);
 const kz = (v?: number) => `${num(Number(v) || 0)} Kz`;
@@ -75,11 +74,12 @@ export default function AdminPage() {
   const [theme, toggleTheme] = useTheme("growy:admin-theme", "light");
   /* cada secção tem o seu endereço: voltar e actualizar a página funcionam */
   const view = useSearchParams().get("v");
-  const asked: Tab = (TABS.find((t) => t.id === view)?.id as Tab) ?? "overview";
+  const tab: Tab = (TABS.find((t) => t.id === view)?.id as Tab) ?? "overview";
   const setTab = (next: Tab) => window.history.pushState(null, "", next === "overview" ? window.location.pathname : `?v=${next}`);
   const [stamp, setStamp] = useState(0);
   const [saved, setSaved] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategorySimple[]>([]);
@@ -97,8 +97,6 @@ export default function AdminPage() {
   const ready = gate.status === "ok";
   /* custo e margem: só o dono (quem decide é o servidor) */
   const money = (restaurant as { money?: boolean } | null)?.money === true;
-  const tab: Tab = asked === "profit" && !money ? "overview" : asked;
-  const groups = money ? GROUPS : GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "profit") }));
 
   const load = useCallback(async () => {
     try {
@@ -195,16 +193,17 @@ export default function AdminPage() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const menuUrl = `${origin}/karta/${slug}`;
   const links = [
+    ...(money ? [{ href: `/konta/${slug}`, label: "Konta", icon: Wallet }] : []),
     { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(gate.access.role === "owner" ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
   ];
-  const group = groups.find((g) => g.items.some((i) => i.id === tab))!;
+  const group = GROUPS.find((g) => g.items.some((i) => i.id === tab))!;
   const logout = () => void signOut().catch((e: Error) => setNotice(e.message));
 
   return (
     <div data-gc={theme} className="gc-root gc-control flex h-dvh overflow-hidden bg-(--bg) text-(--ink) antialiased print:h-auto print:overflow-visible print:bg-white">
-      <Rail groups={groups} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} name={gate.access.name} onLogout={logout} />
+      <Rail groups={GROUPS} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} money={money} name={gate.access.name} onLogout={logout} />
 
       <div className="flex min-w-0 flex-1 flex-col p-2 md:py-3 md:pl-4 md:pr-3 print:p-0">
         <header className="mb-2 flex h-11 shrink-0 items-center gap-1 px-1 md:mb-3 print:hidden">
@@ -213,12 +212,19 @@ export default function AdminPage() {
             <span className="truncate font-medium">{TABS.find((t) => t.id === tab)!.label}</span>
           </h1>
           <button type="button" onClick={refresh} disabled={refreshing} aria-label="Actualizar" className={iconButton}><RefreshCw size={17} strokeWidth={1.6} className={refreshing ? "animate-spin" : ""} /></button>
-          <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={iconButton}>{theme === "light" ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} aria-label={l.label} className={`${iconButton} md:!hidden`}><l.icon size={18} /></Link>
-          ))}
-          <button type="button" onClick={logout} aria-label="Terminar sessão" className={`${iconButton} md:!hidden`}><LogOut size={18} /></button>
+          <button type="button" onClick={toggleTheme} aria-label="Mudar o tema" className={`${iconButton} max-md:!hidden`}>{theme === "light" ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>
+          <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} className={`${secondary} !h-9 md:!hidden`}><MenuIcon size={16} /> Mais</button>
         </header>
+        {menu && (
+          <nav aria-label="Mais" className="mb-2 shrink-0 rounded-2xl border border-(--line) bg-(--card) p-1.5 md:hidden">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className="flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] font-medium"><l.icon size={17} strokeWidth={1.6} /> {l.label}</Link>
+            ))}
+            <button type="button" onClick={() => { toggleTheme(); setMenu(false); }} className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium">{theme === "light" ? <Moon size={17} strokeWidth={1.6} /> : <Sun size={17} strokeWidth={1.6} />} {theme === "light" ? "Tema escuro" : "Tema claro"}</button>
+            <button type="button" onClick={logout} className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium"><LogOut size={17} strokeWidth={1.6} /> Terminar sessão</button>
+          </nav>
+        )}
+
 
         <main data-lenis-prevent className="gc-scroll min-h-0 flex-1 overflow-y-auto rounded-[24px] border border-(--line) bg-(--shell) [--fi-surface:var(--shell)] print:overflow-visible print:border-0 print:bg-white">
           {loading ? (
@@ -229,7 +235,6 @@ export default function AdminPage() {
                 <div className="flex md:hidden"><Segmented value={tab} options={group.items.map((i) => [i.id as Tab, i.label])} onChange={setTab} /></div>
               )}
               {tab === "overview" && <><SendSummary slug={slug} /><Overview slug={slug} stamp={stamp} /></>}
-              {tab === "profit" && <Dishes slug={slug} stamp={stamp + saved} onEdit={(id) => { const p = products.find((x) => x.id === id); if (p) openEdit(p); }} />}
 
               {tab === "menu" && (
                 <>
@@ -339,7 +344,7 @@ export default function AdminPage() {
       </div>
 
       <nav aria-label="Principal" className="fixed inset-x-2 bottom-2 z-40 grid grid-cols-4 rounded-full border border-(--line) bg-(--card) p-1 shadow-(--shadow-up) md:hidden print:hidden">
-        {groups.map((g) => (
+        {GROUPS.map((g) => (
           <button key={g.id} type="button" onClick={() => setTab(g.items[0].id as Tab)} aria-label={g.label} aria-current={g === group ? "page" : undefined} className={`flex h-11 items-center justify-center rounded-full ${g === group ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
             <g.icon size={18} strokeWidth={1.6} />
           </button>
