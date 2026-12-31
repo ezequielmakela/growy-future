@@ -12,6 +12,7 @@ import { Logo } from "@/app/control/_control/Logo";
 import { Card, EASE, Empty, Segmented, iconButton, primary, secondary } from "@/app/control/_control/kit";
 import "@/app/control/_control/control.css";
 import { Overview } from "./_admin/Overview";
+import { Dishes } from "./_admin/Dishes";
 import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,12 +26,12 @@ const ROLES: readonly Role[] = ["owner", "manager"];
 /* cada entrada de um submenu abre o seu próprio ecrã */
 const GROUPS: (Group & { id: string })[] = [
   { id: "home", label: "Início", icon: House, items: [{ id: "overview", label: "Visão geral" }] },
-  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "categories", label: "Categorias" }] },
+  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "profit", label: "O que rende" }, { id: "categories", label: "Categorias" }] },
   { id: "room", label: "Salão", icon: QrCode, items: [{ id: "qr", label: "QR das mesas" }] },
   { id: "settings", label: "Definições", icon: Settings, items: [{ id: "brand", label: "Marca" }] },
 ];
 const TABS = GROUPS.flatMap((g) => g.items);
-type Tab = "overview" | "menu" | "categories" | "qr" | "brand";
+type Tab = "overview" | "profit" | "menu" | "categories" | "qr" | "brand";
 
 const num = (v: number) => new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 0 }).format(v);
 const kz = (v?: number) => `${num(Number(v) || 0)} Kz`;
@@ -76,6 +77,7 @@ export default function AdminPage() {
   const tab: Tab = (TABS.find((t) => t.id === view)?.id as Tab) ?? "overview";
   const setTab = (next: Tab) => window.history.pushState(null, "", next === "overview" ? window.location.pathname : `?v=${next}`);
   const [stamp, setStamp] = useState(0);
+  const [saved, setSaved] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -134,6 +136,7 @@ export default function AdminPage() {
     setBusy(true);
     try {
       await task();
+      setSaved((n) => n + 1);
       if (done) setNotice(done);
       await load();
       return true;
@@ -221,6 +224,7 @@ export default function AdminPage() {
                 <div className="flex md:hidden"><Segmented value={tab} options={group.items.map((i) => [i.id as Tab, i.label])} onChange={setTab} /></div>
               )}
               {tab === "overview" && <Overview slug={slug} stamp={stamp} />}
+              {tab === "profit" && <Dishes slug={slug} stamp={stamp + saved} onEdit={(id) => { const p = products.find((x) => x.id === id); if (p) openEdit(p); }} />}
 
               {tab === "menu" && (
                 <>

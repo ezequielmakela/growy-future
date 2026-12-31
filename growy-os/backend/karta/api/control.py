@@ -23,7 +23,7 @@ from ninja.security import django_auth
 from ninja.throttling import AnonRateThrottle
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .. import services
+from .. import reports as money, services
 from ..models import ControlAudit, Membership, Order, Payment, Product, Restaurant
 from ..schemas import LoginIn
 from . import auth as accounts
@@ -466,6 +466,14 @@ def restaurant_detail(request, slug: str):
             for m in team
         ],
     }
+
+
+@router.get("/restaurants/{slug}/summary")
+def day_summary(request, slug: str, day: str = "today"):
+    _require_staff(request)
+    if day not in ("today", "yesterday"):
+        raise HttpError(400, "Dia inválido.")
+    return money.summary(_restaurant(slug), timezone.localdate() - timedelta(days=day == "yesterday"))
 
 
 @router.post("/restaurants/{slug}/notes")

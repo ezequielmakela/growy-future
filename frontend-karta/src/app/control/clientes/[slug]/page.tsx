@@ -7,6 +7,7 @@ import { ArrowUpRight, MessageCircle, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { call, post } from "../../_control/api";
 import { ContractDialog } from "../../_control/ContractDialog";
+import { DaySummary } from "../../_control/DaySummary";
 import { useControl, useData } from "../../_control/context";
 import { ACTIONS, eventNote, METHODS, ago, date, dateTime, daysUntil, kz, num, whatsappLink } from "../../_control/format";
 import { Badge, Card, CardTitle, Empty, ErrorBar, Loading, primary, secondary } from "../../_control/kit";
@@ -141,6 +142,7 @@ export default function ClientPage() {
           </div>
 
           <div className="space-y-4">
+            <DaySummary slug={c.slug} />
             <Card className="p-5">
               <CardTitle title="Dados" />
               <dl className="mt-2 divide-y divide-(--line) text-[13px]">

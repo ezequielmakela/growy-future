@@ -14,6 +14,7 @@ from ninja.files import UploadedFile
 from ninja.security import django_auth
 from PIL import Image, ImageOps
 
+from .. import reports
 from ..access import item, panel
 from ..models import Category, Order, OrderItem, Product
 from ..schemas import BrandingIn, CategoryIn, DashboardStatsOut, ProductIn, ProductPatch
@@ -271,6 +272,14 @@ def metrics(request, slug: str, period: str = "month"):
             for t in top
         ],
     }
+
+
+@router.get("/{slug}/dishes")
+def dish_report(request, slug: str, days: int = 30):
+    restaurant = panel(request, slug, MANAGE)
+    if days not in (7, 30, 90):
+        raise HttpError(400, "Período inválido.")
+    return reports.dishes(restaurant, days)
 
 
 @router.get("/{slug}/products")
