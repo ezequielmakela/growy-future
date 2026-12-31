@@ -292,7 +292,7 @@ export default function KontaPage() {
       </div>
 
       {removing && (
-        <Confirm title={`Apagar "${removing.description}"?`} action="Apagar" onCancel={() => setRemoving(null)} onConfirm={() => { const x = removing; setRemoving(null); void run(() => api(`expenses/${x.id}`, "DELETE"), "Despesa apagada."); }}>
+        <Confirm title={`Apagar "${removing.description}"?`} action="Apagar" onCancel={() => setRemoving(null)} onConfirm={() => { const x = removing; setRemoving(null); void run(() => api(`${slug}/expenses/${x.id}`, "DELETE"), "Despesa apagada."); }}>
           {kz(removing.amount)} deixa de contar no lucro. Fica escrito em Alterações.
         </Confirm>
       )}
