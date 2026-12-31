@@ -82,7 +82,6 @@ MIDDLEWARE = [
 
     "corsheaders.middleware.CorsMiddleware",
 
-    # Tem de vir antes do SessionMiddleware.
     "karta.middleware.AppSessionMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
