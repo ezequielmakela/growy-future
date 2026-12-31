@@ -40,7 +40,7 @@ export function Closing() {
   return (
     <section className="lp-white">
       <div className="lp-wrap border-t border-[#e7eaf0] py-20 text-center sm:py-24">
-        <Rise text="Sabe quanto te fica, todos os dias." className="lp-title mx-auto max-w-[520px]" />
+        <Rise text="Saiba quanto fica, todos os dias." className="lp-title mx-auto max-w-[520px]" />
         <Button href={CTA.href} className="mt-8">{CTA.label}</Button>
       </div>
     </section>
@@ -68,7 +68,7 @@ export function Footer() {
             </div>
           ))}
         </nav>
-        <p className="mt-14 border-t border-white/10 pt-6 text-[13px] text-white/55">Growy. Growth Partner para restaurantes em Angola.</p>
+        <p className="mt-14 border-t border-white/10 pt-6 text-[13px] text-white/55"><b>Growth Partner para gastronomia em Angola.</b></p>
       </div>
     </footer>
   );
