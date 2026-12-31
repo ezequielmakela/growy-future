@@ -27,8 +27,8 @@ export function Dishes({ slug, stamp, onEdit }: { slug: string; stamp: number; o
   useEffect(() => {
     let on = true;
     setError("");
-    api(`${slug}/dishes?days=${days}`)
-      .then((r: Report) => on && setData(r))
+    api<Report>(`${slug}/dishes?days=${days}`)
+      .then((r) => on && setData(r))
       .catch((e: Error) => on && setError(e.message));
     return () => { on = false; };
   }, [slug, days, stamp]);

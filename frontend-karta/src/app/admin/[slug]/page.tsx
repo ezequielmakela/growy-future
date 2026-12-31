@@ -13,6 +13,7 @@ import { Card, EASE, Empty, Segmented, iconButton, primary, secondary } from "@/
 import "@/app/control/_control/control.css";
 import { Overview } from "./_admin/Overview";
 import { Dishes } from "./_admin/Dishes";
+import { SendSummary } from "./_admin/SendSummary";
 import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -74,7 +75,7 @@ export default function AdminPage() {
   const [theme, toggleTheme] = useTheme("growy:admin-theme", "light");
   /* cada secção tem o seu endereço: voltar e actualizar a página funcionam */
   const view = useSearchParams().get("v");
-  const tab: Tab = (TABS.find((t) => t.id === view)?.id as Tab) ?? "overview";
+  const asked: Tab = (TABS.find((t) => t.id === view)?.id as Tab) ?? "overview";
   const setTab = (next: Tab) => window.history.pushState(null, "", next === "overview" ? window.location.pathname : `?v=${next}`);
   const [stamp, setStamp] = useState(0);
   const [saved, setSaved] = useState(0);
@@ -94,6 +95,10 @@ export default function AdminPage() {
   const [brand, setBrand] = useState({ primary: "#101c30", background: "#f5f7fa", text: "#101c30", logo: "" });
   const [tables, setTables] = useState(8);
   const ready = gate.status === "ok";
+  /* custo e margem: só o dono (quem decide é o servidor) */
+  const money = (restaurant as { money?: boolean } | null)?.money === true;
+  const tab: Tab = asked === "profit" && !money ? "overview" : asked;
+  const groups = money ? GROUPS : GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.id !== "profit") }));
 
   const load = useCallback(async () => {
     try {
@@ -168,7 +173,7 @@ export default function AdminPage() {
     const another = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another";
     const f = editing.form;
     if (!f.category_id) return setNotice("Escolhe uma categoria.");
-    const body = { name: f.name.trim(), description: f.description.trim(), price: Number(f.price), cost_price: Number(f.cost_price) || 0, category_id: Number(f.category_id), image_url: f.image_url || null, is_star: f.is_star };
+    const body = { name: f.name.trim(), description: f.description.trim(), price: Number(f.price), ...(money && { cost_price: Number(f.cost_price) || 0 }), category_id: Number(f.category_id), image_url: f.image_url || null, is_star: f.is_star };
     const ok = await run(() => (editing.id ? api(`products/${editing.id}`, "PATCH", body) : api(`${slug}/products`, "POST", body)), "Produto guardado.");
     if (ok) setEditing(another ? { id: null, form: { ...EMPTY, category_id: f.category_id } } : null);
   };
@@ -194,12 +199,12 @@ export default function AdminPage() {
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(gate.access.role === "owner" ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
   ];
-  const group = GROUPS.find((g) => g.items.some((i) => i.id === tab))!;
+  const group = groups.find((g) => g.items.some((i) => i.id === tab))!;
   const logout = () => void signOut().catch((e: Error) => setNotice(e.message));
 
   return (
     <div data-gc={theme} className="gc-root gc-control flex h-dvh overflow-hidden bg-(--bg) text-(--ink) antialiased print:h-auto print:overflow-visible print:bg-white">
-      <Rail groups={GROUPS} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} name={gate.access.name} onLogout={logout} />
+      <Rail groups={groups} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} name={gate.access.name} onLogout={logout} />
 
       <div className="flex min-w-0 flex-1 flex-col p-2 md:py-3 md:pl-4 md:pr-3 print:p-0">
         <header className="mb-2 flex h-11 shrink-0 items-center gap-1 px-1 md:mb-3 print:hidden">
@@ -223,7 +228,7 @@ export default function AdminPage() {
               {group.items.length > 1 && (
                 <div className="flex md:hidden"><Segmented value={tab} options={group.items.map((i) => [i.id as Tab, i.label])} onChange={setTab} /></div>
               )}
-              {tab === "overview" && <Overview slug={slug} stamp={stamp} />}
+              {tab === "overview" && <><SendSummary slug={slug} /><Overview slug={slug} stamp={stamp} /></>}
               {tab === "profit" && <Dishes slug={slug} stamp={stamp + saved} onEdit={(id) => { const p = products.find((x) => x.id === id); if (p) openEdit(p); }} />}
 
               {tab === "menu" && (
@@ -251,8 +256,8 @@ export default function AdminPage() {
                               </span>
                               <div className="min-w-0 flex-1">
                                 <p className="flex items-center gap-1.5 text-[14px] font-semibold"><span className="truncate">{p.name}</span>{p.is_star && <Star size={12} className="shrink-0 fill-current" />}</p>
-                                <p className="truncate text-[12.5px] text-(--muted)">{kz(p.price)} · custo {kz(p.cost_price)}</p>
-                                <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${m.warn ? "border-(--ink)" : "border-(--line) text-(--muted)"}`}>{m.label}</span>
+                                <p className="truncate text-[12.5px] text-(--muted)">{kz(p.price)} {money && ` · custo ${kz(p.cost_price)}`}</p>
+                                {money && <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${m.warn ? "border-(--ink)" : "border-(--line) text-(--muted)"}`}>{m.label}</span>}
                               </div>
                               <button type="button" onClick={() => openEdit(p)} aria-label={`Editar ${p.name}`} className={iconButton}><Pencil size={16} /></button>
                               <button type="button" onClick={() => setRemoving({ path: `products/${p.id}`, name: p.name })} aria-label={`Remover ${p.name}`} className={iconButton}><Trash2 size={16} /></button>
@@ -334,7 +339,7 @@ export default function AdminPage() {
       </div>
 
       <nav aria-label="Principal" className="fixed inset-x-2 bottom-2 z-40 grid grid-cols-4 rounded-full border border-(--line) bg-(--card) p-1 shadow-(--shadow-up) md:hidden print:hidden">
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <button key={g.id} type="button" onClick={() => setTab(g.items[0].id as Tab)} aria-label={g.label} aria-current={g === group ? "page" : undefined} className={`flex h-11 items-center justify-center rounded-full ${g === group ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
             <g.icon size={18} strokeWidth={1.6} />
           </button>
@@ -354,9 +359,9 @@ export default function AdminPage() {
                 <input type="file" accept={IMAGES.join(",")} className="sr-only" onChange={(e) => pick(e, (image_url) => set({ image_url }))} />
               </label>
               <FloatingInput label="Nome" required maxLength={255} value={editing.form.name} onChange={(e) => set({ name: e.target.value })} />
-              <div className="grid grid-cols-2 gap-3">
+              <div className={`grid gap-3 ${money ? "grid-cols-2" : ""}`}>
                 <FloatingInput label="Preço (Kz)" required type="number" min={1} inputMode="numeric" value={editing.form.price} onChange={(e) => set({ price: e.target.value })} />
-                <FloatingInput label="Custo (Kz)" type="number" min={0} inputMode="numeric" value={editing.form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} />
+                {money && <FloatingInput label="Custo (Kz)" type="number" min={0} inputMode="numeric" value={editing.form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} />}
               </div>
               <div>
                 <p className="mb-2 text-[13px] text-(--muted)">Categoria</p>

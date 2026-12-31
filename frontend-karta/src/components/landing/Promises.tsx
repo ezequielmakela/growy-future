@@ -13,7 +13,7 @@ export function Promises() {
   return (
     <section className="lp-white">
       <div className="lp-wrap py-20 text-center sm:py-28">
-        <Rise text="Vende mais, controla o que fica." />
+        <Rise text="Vende mais. Controla o que fica." />
         <p className="lp-sub">Feito para o dono perceber num olhar.</p>
         <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
           {CARDS.map(([icon, text], i) => (
@@ -27,7 +27,7 @@ export function Promises() {
           ))}
         </div>
         <a href="#calculadora" className="lp-primary mt-10 h-12 px-6 text-[16px]">Fazer as contas<ArrowRight size={17} strokeWidth={1.8} /></a>
-        <p className="mt-3 text-[13px] text-[#4a5568]"><b className="text-[#101c30]">Sem instalar apps,</b> basta a câmara do telemóvel.</p>
+        <p className="mt-3 text-[13px] text-[#4a5568]"><b className="text-[#101c30]">Sem instalar apps.</b> Basta a câmara do telemóvel.</p>
       </div>
     </section>
   );

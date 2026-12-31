@@ -67,7 +67,7 @@ def _phone(raw):
     return f"244{digits}" if len(digits) == 9 and digits.startswith("9") else digits
 
 
-def summary(restaurant, day):
+def summary(restaurant, day, money=True):
     start, end = day_range(day)
     orders = (
         Order.objects.filter(restaurant=restaurant, created_at__gte=start, created_at__lt=end)
@@ -94,14 +94,14 @@ def summary(restaurant, day):
         lines.append(f"Entrou: {kz(sum(paid))} ({len(paid)} {'pedido pago' if len(paid) == 1 else 'pedidos pagos'})")
         if unpaid:
             lines.append(f"Falta cobrar: {kz(unpaid)}")
-        if costed:
+        if costed and money:
             partial = "" if costed >= sum(paid) else ", só nos pratos com custo"
             lines.append(f"Sobra depois do custo dos pratos{partial}: {kz(earned)}")
         if top:
             name, qty = max(top.items(), key=lambda t: t[1])
             lines.append(f"Mais vendido: {name} ({qty})")
 
-    month = dishes(restaurant)["dishes"]
+    month = dishes(restaurant)["dishes"] if money else []
     missing = sum(1 for d in month if d["group"] == "no_cost")
     thin = next((d for d in month if d["group"] == "thin"), None)
     if unpaid:

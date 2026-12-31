@@ -16,7 +16,7 @@ from PIL import Image, ImageOps
 
 from .. import reports
 from ..access import item, panel
-from ..models import Category, Order, OrderItem, Product
+from ..models import Category, Membership, Order, OrderItem, Product
 from ..schemas import BrandingIn, CategoryIn, DashboardStatsOut, ProductIn, ProductPatch
 from ..security import MANAGE
 from ..services import day_range, day_start, merge_branding
@@ -27,6 +27,14 @@ MAX_IMAGE = 4 * 1024 * 1024
 MAX_PIXELS = 24_000_000
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
+
+
+def sees_money(request, restaurant):
+    """Custo, margem e lucro são do dono (e da equipa Growy). O gerente opera, não vê o que sobra."""
+    user = request.auth
+    if user.is_staff or restaurant.is_demo:
+        return True
+    return Membership.objects.filter(user=user, restaurant=restaurant, role="owner").exists()
 
 
 def check_image_url(url):
@@ -48,7 +56,7 @@ def check_product(data):
 @router.get("/{slug}/restaurant")
 def get_restaurant(request, slug: str):
     r = panel(request, slug, MANAGE)
-    return {"name": r.name, "slug": r.slug, "branding": merge_branding(r)}
+    return {"name": r.name, "slug": r.slug, "branding": merge_branding(r), "money": sees_money(request, r)}
 
 
 @router.get("/{slug}/setup")
@@ -260,8 +268,10 @@ def metrics(request, slug: str, period: str = "month"):
     )
     base = float(costed["revenue"] or 0)
 
+    margin = {"value": base - float(costed["cost"] or 0), "base": base, "complete": base >= everything}
+
     return {
-        "margin": {"value": base - float(costed["cost"] or 0), "base": base, "complete": base >= everything},
+        **({"margin": margin} if sees_money(request, restaurant) else {}),
         "period": period,
         "granularity": "month" if monthly else "day",
         **{k: card(k) for k in ("sales", "orders", "ticket", "unpaid", "cancelled")},
@@ -277,19 +287,32 @@ def metrics(request, slug: str, period: str = "month"):
 @router.get("/{slug}/dishes")
 def dish_report(request, slug: str, days: int = 30):
     restaurant = panel(request, slug, MANAGE)
+    if not sees_money(request, restaurant):
+        raise HttpError(403, "Só o dono vê a margem dos pratos.")
     if days not in (7, 30, 90):
         raise HttpError(400, "Período inválido.")
     return reports.dishes(restaurant, days)
+
+
+@router.get("/{slug}/summary")
+def owner_summary(request, slug: str, day: str = "today"):
+    """O que o gerente manda ao dono: entradas e pendentes, sem custo nem margem."""
+    restaurant = panel(request, slug, MANAGE)
+    if day not in ("today", "yesterday"):
+        raise HttpError(400, "Dia inválido.")
+    when = timezone.localdate() - timedelta(days=1 if day == "yesterday" else 0)
+    return reports.summary(restaurant, when, money=False)
 
 
 @router.get("/{slug}/products")
 def list_products(request, slug: str):
     restaurant = panel(request, slug, MANAGE)
     qs = Product.objects.filter(restaurant=restaurant, is_active=True).select_related("category")
+    money = sees_money(request, restaurant)
     return [
         {
             "id": p.id, "name": p.name, "description": p.description,
-            "price": float(p.price), "cost_price": float(p.cost_price),
+            "price": float(p.price), **({"cost_price": float(p.cost_price)} if money else {}),
             "is_star": p.is_star, "image_url": p.image_url,
             "category_id": p.category_id, "category": p.category.name,
         }
@@ -307,6 +330,8 @@ def create_product(request, slug: str, payload: ProductIn):
     check_image_url(payload.image_url)
     data = payload.model_dump()
     check_product(data)
+    if not sees_money(request, restaurant):
+        data.pop("cost_price", None)
     category = category_of(restaurant, data.pop("category_id"))
     product = Product.objects.create(restaurant=restaurant, category=category, **data)
     return {"success": True, "id": product.id}
@@ -318,6 +343,8 @@ def update_product(request, product_id: int, payload: ProductPatch):
     data = payload.model_dump(exclude_unset=True)
     check_image_url(data.get("image_url"))
     check_product(data)
+    if not sees_money(request, product.restaurant):
+        data.pop("cost_price", None)
     if data.get("category_id"):
         product.category = category_of(product.restaurant, data["category_id"])
     data.pop("category_id", None)
