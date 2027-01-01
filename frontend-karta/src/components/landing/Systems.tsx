@@ -7,7 +7,7 @@ import { Phone, type ScreenName } from "./Screens";
 const SYSTEMS: { id: ScreenName; name: string; title: string; text: string }[] = [
   { id: "menu", name: "Menu QR", title: "O cliente pede da mesa.", text: "Lê o código, escolhe e envia, sem instalar nada." },
   { id: "cozinha", name: "Cozinha", title: "A cozinha vê logo o pedido.", text: "Cada mesa aparece no ecrã da cozinha, do recebido ao pronto." },
-  { id: "gerencia", name: "Gerência", title: "Vês quanto te sobra.", text: "Uma frase diz o que entrou e o que falta cobrar, <a href=""></a>o lado, o que sobra depois do custo dos pratos." },
+  { id: "gerencia", name: "Gerência", title: "Vês quanto te sobra.", text: "Uma frase diz o que entrou e o que falta cobrar, ao lado, o que sobra depois do custo dos pratos." },
 ];
 
 const ease = [0.32, 0.72, 0, 1] as const;
