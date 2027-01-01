@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChefHat, ExternalLink, House, LogOut, Moon, Pencil, Plus, Printer, QrCode, RefreshCw, Settings, Star, Sun, Trash2, Users, Utensils, Wallet, Menu as MenuIcon } from "lucide-react";
+import { ChefHat, ExternalLink, House, LogOut, Moon, Plus, Printer, QrCode, RefreshCw, Settings, Star, Sun, Trash2, Users, Utensils, Menu as MenuIcon } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { CategorySimple, Product, Restaurant } from "@/types";
 import { Logo } from "@/app/control/_control/Logo";
@@ -193,7 +193,6 @@ export default function AdminPage() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const menuUrl = `${origin}/karta/${slug}`;
   const links = [
-    ...(money ? [{ href: `/konta/${slug}`, label: "Konta", icon: Wallet }] : []),
     { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(gate.access.role === "owner" ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
@@ -203,7 +202,7 @@ export default function AdminPage() {
 
   return (
     <div data-gc={theme} className="gc-root gc-control flex h-dvh overflow-hidden bg-(--bg) text-(--ink) antialiased print:h-auto print:overflow-visible print:bg-white">
-      <Rail groups={GROUPS} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} money={money} name={gate.access.name} onLogout={logout} />
+      <Rail groups={GROUPS} current={tab} onGo={(id) => setTab(id as Tab)} slug={slug} owner={gate.access.role === "owner"} name={gate.access.name} onLogout={logout} />
 
       <div className="flex min-w-0 flex-1 flex-col p-2 md:py-3 md:pl-4 md:pr-3 print:p-0">
         <header className="mb-2 flex h-11 shrink-0 items-center gap-1 px-1 md:mb-3 print:hidden">
@@ -255,17 +254,17 @@ export default function AdminPage() {
                         {products.filter((p) => !only || Number(p.category_id) === only).map((p) => {
                           const m = margin(p);
                           return (
-                            <li key={p.id} className="flex items-center gap-3 p-3">
-                              <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--soft) text-(--muted)">
-                                {p.image_url ? <Image src={mediaUrl(p.image_url)} alt="" fill unoptimized sizes="56px" className="object-cover" /> : <Utensils size={17} />}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="flex items-center gap-1.5 text-[14px] font-semibold"><span className="truncate">{p.name}</span>{p.is_star && <Star size={12} className="shrink-0 fill-current" />}</p>
-                                <p className="truncate text-[12.5px] text-(--muted)">{kz(p.price)} {money && ` · custo ${kz(p.cost_price)}`}</p>
-                                {money && <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${m.warn ? "border-(--ink)" : "border-(--line) text-(--muted)"}`}>{m.label}</span>}
-                              </div>
-                              <button type="button" onClick={() => openEdit(p)} aria-label={`Editar ${p.name}`} className={iconButton}><Pencil size={16} /></button>
-                              <button type="button" onClick={() => setRemoving({ path: `products/${p.id}`, name: p.name })} aria-label={`Remover ${p.name}`} className={iconButton}><Trash2 size={16} /></button>
+                            <li key={p.id}>
+                              <button type="button" onClick={() => openEdit(p)} aria-label={`Editar ${p.name}`} className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-(--soft)">
+                                <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--soft) text-(--muted)">
+                                  {p.image_url ? <Image src={mediaUrl(p.image_url)} alt="" fill unoptimized sizes="56px" className="object-cover" /> : <Utensils size={17} />}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><span className="truncate">{p.name}</span>{p.is_star && <Star size={12} className="shrink-0 fill-current" />}</span>
+                                  {money && m.warn && <span className="block truncate text-[12px] text-[#a33a2b]">{m.label}</span>}
+                                </span>
+                                <span className="shrink-0 text-[14px] font-semibold tabular-nums">{kz(p.price)}</span>
+                              </button>
                             </li>
                           );
                         })}
@@ -396,6 +395,7 @@ export default function AdminPage() {
                 <button type="button" onClick={() => setMore(true)} className="text-[13px] font-medium underline underline-offset-4">Descrição e destaque</button>
               )}
               <button disabled={busy} className={`${primary} w-full !h-12`}>{busy ? "A guardar..." : "Guardar"}</button>
+              {editing.id && <button type="button" onClick={() => { setRemoving({ path: `products/${editing.id}`, name: editing.form.name }); setEditing(null); }} className="flex h-10 w-full items-center justify-center gap-2 text-[13px] text-(--muted) hover:text-(--ink)"><Trash2 size={14} /> Remover produto</button>}
               {!editing.id && <button disabled={busy} value="another" className={`${secondary} w-full !h-12`}>Guardar e adicionar outro</button>}
             </form>
           )}

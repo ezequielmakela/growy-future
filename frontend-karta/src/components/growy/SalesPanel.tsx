@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, useInView, useReducedMotion } from "framer-motion";
-import { CalendarCheck, ChevronDown, CircleX, Receipt, Star, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ChevronDown, CircleX, Receipt, type LucideIcon } from "lucide-react";
 
 /*
  * O dono quer saber: entrou? houve mais pedidos? Uma frase, dois números, um gráfico.
@@ -64,8 +64,10 @@ function Big({ label, value, unit, change, icon, compact, replay }: { label: str
         </p>
         {change !== null && <p className={`mt-2 text-[12px] font-semibold ${up ? "text-[#1d6b45]" : "text-[#a33a2b]"}`}>{up ? "↗ subiu" : "↘ desceu"} {num(Math.abs(change))}%</p>}
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {compact && (
+      // eslint-disable-next-line @next/next/no-img-element
       <img src={icon} alt="" width={88} height={88} className={`shrink-0 drop-shadow-[0_10px_12px_rgb(16_28_48/0.14)] ${compact ? "h-14 w-14" : "h-[88px] w-[88px]"}`} />
+      )}
     </div>
   );
 }
@@ -81,18 +83,24 @@ export function SalesPanel({ data, compact = false, replay = 0, children }: { da
 
   const facts: [LucideIcon, string, string][] = [
     [Receipt, "Média por pedido", `${num(data.ticket)} Kz`],
-    [Wallet, "Falta cobrar", `${num(data.unpaid)} Kz`],
-    [Star, "Mais vendido", data.top || "Sem vendas"],
     [CalendarCheck, "Melhor dia", best ? day(best.date) : "Sem vendas"],
     [CircleX, "Anulados", num(data.cancelled ?? 0)],
   ];
 
   return (
     <div className="@container text-left text-(--ink)">
-      {!compact && <p className="mb-2 text-[17px] font-medium leading-snug tracking-[-0.02em] text-balance">{summary(data)}</p>}
-      <div className={`grid divide-(--line) ${compact ? "divide-y" : "divide-y @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"}`}>
+      <div className={`grid divide-(--line) ${compact ? "divide-y" : "divide-y @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0"}`}>
         <Big label={`Faturamento ${today ? "de hoje" : "do mês"}`} unit="Kz" value={data.sales.value} change={data.sales.change} icon="/3d/dinheiro.webp" compact={compact} replay={replay} />
         <Big label={`Pedidos ${today ? "de hoje" : "do mês"}`} value={data.orders.value} change={data.orders.change} icon="/3d/pedidos.webp" compact={compact} replay={replay} />
+        {!compact && (
+          <div className="py-4 @2xl:px-6">
+            <p className="text-[13px] text-(--muted)">Falta cobrar</p>
+            <p className="mt-1.5 whitespace-nowrap text-[34px] font-semibold leading-none tracking-[-0.045em]">
+              <span className="mr-1.5 text-[0.6em] font-medium text-(--muted)">Kz</span>
+              <Count key={replay} value={data.unpaid} />
+            </p>
+          </div>
+        )}
       </div>
 
       {/* faturamento é ego: isto é o que fica depois de pagar os pratos */}
@@ -139,7 +147,7 @@ export function SalesPanel({ data, compact = false, replay = 0, children }: { da
           </button>
           {open && (
             <div className="mt-3 space-y-3">
-              <div className={`${card} grid grid-cols-2 gap-x-4 gap-y-5 p-5 @2xl:grid-cols-5`}>
+              <div className={`${card} grid grid-cols-2 gap-x-4 gap-y-5 p-5 @2xl:grid-cols-3`}>
                 {facts.map(([Icon, label, value]) => (
                   <div key={label} className="min-w-0">
                     <p className="flex items-center gap-1.5 text-[12px] text-(--muted)"><Icon size={14} strokeWidth={1.6} className="shrink-0" />{label}</p>

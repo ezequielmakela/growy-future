@@ -262,7 +262,7 @@ export default function KDSPage() {
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <h3 className="text-[26px] font-semibold leading-none tracking-[-0.03em]">Mesa {o.table_number}</h3>
-                              <p className="mt-1.5 text-[12px] text-(--muted)">{o.order_code} · <span className={late ? "font-semibold text-(--ink)" : ""}>{minutes < 1 ? "agora" : `há ${minutes} min`}</span></p>
+                              <p className="mt-1.5 text-[12px] text-(--muted)">{o.order_code.split("-").pop()} · <span className={late ? "font-semibold text-(--ink)" : ""}>{minutes < 1 ? "agora" : `há ${minutes} min`}</span></p>
                             </div>
                             {manages && <Badge status={o.payment_status === "paid" ? "Pago" : "Por pagar"} />}
                           </div>

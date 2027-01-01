@@ -43,6 +43,9 @@ export function RevenueChart({ points, monthly, cumulative, hidden }: { points: 
   const every = n > 20 ? 6 : n > 12 ? 3 : 1;
   const money = (v: number) => (hidden ? "••••" : kz(v));
 
+  /* sem dinheiro no período não há curva: um eixo vazio não diz nada */
+  if (!data.some((p) => p.value || p.previous)) return <p className="py-10 text-center text-[13px] text-(--hero-muted)">Ainda sem pagamentos neste período</p>;
+
   return (
     <div className="mt-4 text-(--hero-ink)">
       <p role="status" className="flex h-4 flex-wrap gap-x-3 text-[12px] tabular-nums text-(--hero-muted)">

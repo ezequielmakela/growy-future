@@ -4,7 +4,7 @@ import "@/app/control/_control/control.css";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowDownToLine, History, LayoutDashboard, LayoutGrid, LogOut, Moon, Receipt, Sun, Trash2, Utensils } from "lucide-react";
+import { History, LayoutDashboard, LayoutGrid, LogOut, Moon, Receipt, Sun, Trash2, Utensils } from "lucide-react";
 import { Dishes } from "@/app/admin/[slug]/_admin/Dishes";
 import { Logo } from "@/app/control/_control/Logo";
 import { Card, Empty, Segmented, iconButton, primary, secondary } from "@/app/control/_control/kit";
@@ -125,7 +125,6 @@ export default function KontaPage() {
   const verdict = !now || (!now.revenue && !now.expenses) ? "empty" : now.profit < 0 ? "loss" : missing ? "unknown" : now.profit > 0 ? "gain" : "even";
   const year = data ? Number(data.month.slice(0, 4)) : 0;
   const pickYear = (y: number) => setMonth(y === new Date().getFullYear() ? today().slice(0, 7) : `${y}-12`);
-  const best = nice(Math.max(1, ...(data?.days.map((d) => d.revenue) ?? [])));
   const peak = nice(Math.max(1, ...(data?.months.map((m) => Math.abs(m.profit)) ?? [])));
   const losses = data?.months.some((m) => m.profit < 0);
   const logout = () => void signOut().catch((e: Error) => setNotice(e.message));
@@ -181,7 +180,7 @@ export default function KontaPage() {
             ) : !data || !now ? (
               <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
             ) : (
-              <div className="mx-auto max-w-[1180px] space-y-4">
+              <div className="mx-auto max-w-[960px] space-y-4">
                 {tab === "resumo" && (
                   <>
                     <section className={`${PANEL} grid overflow-hidden xl:grid-cols-[1.7fr_1fr_1fr_1fr]`}>
@@ -193,7 +192,6 @@ export default function KontaPage() {
                         <p className="mt-3 whitespace-nowrap text-[40px] font-semibold leading-none tracking-[-0.045em] tabular-nums">{verdict === "unknown" ? "—" : kz(Math.abs(now.profit))}</p>
                         <p className="mt-2.5 text-[12.5px] text-(--muted)">
                           {now.label}{data.current ? ", até hoje" : ""}
-                          {(verdict === "gain" || verdict === "loss") && now.margin !== null && ` · margem de ${now.margin}%`}
                         </p>
                         {verdict === "unknown" && (
                           <button type="button" onClick={() => (missing === "despesas" ? setTab("despesas") : router.push(`/admin/${slug}?v=menu`))} className={`${primary} mt-4`}>
@@ -202,17 +200,34 @@ export default function KontaPage() {
                         )}
                       </div>
                       <dl className="grid divide-y divide-(--line) border-t border-(--line) sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:col-span-3 xl:border-l xl:border-t-0">
-                        {([["Entrou", now.revenue, ArrowDownToLine], ["Custo dos pratos", -now.cost, Utensils], ["Despesas", -now.expenses, Receipt]] as const).map(([label, value, Icon]) => (
+                        {([["Entrou", now.revenue], ["Custo dos pratos", -now.cost], ["Despesas", -now.expenses]] as const).map(([label, value]) => (
                           <div key={label} className="flex items-center justify-between gap-3 px-5 py-4 sm:flex-col sm:items-start sm:justify-center sm:py-5">
-                            <dt className="flex items-center gap-3 text-[12.5px] text-(--muted) sm:flex-col sm:items-start"><span className={CHIP}><Icon size={16} strokeWidth={1.6} /></span>{label}</dt>
-                            <dd className="whitespace-nowrap text-[19px] font-semibold tracking-[-0.02em] tabular-nums">{value < 0 ? "− " : ""}{kz(Math.abs(value))}</dd>
+                            <dt className="text-[12.5px] text-(--muted)">{label}</dt>
+                            <dd className="text-right sm:text-left">
+                              <span className="block whitespace-nowrap text-[19px] font-semibold tracking-[-0.02em] tabular-nums">{value < 0 ? "− " : ""}{kz(Math.abs(value))}</span>
+                              {label === "Entrou" && data.current && <span className="block text-[11.5px] tabular-nums text-(--muted)">Hoje {kz(data.today)}</span>}
+                            </dd>
                           </div>
                         ))}
                       </dl>
                     </section>
 
-                    <div className="grid gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-                      <div className="min-w-0 space-y-4">
+                    {(data.reading.todo.length > 0 || data.reading.happening.length > 0) && (
+                      <section className={PANEL}>
+                        <h2 className="border-b border-(--line) px-5 py-3.5 text-[13px] font-semibold">{data.reading.todo.length ? "O que fazer" : "O que está a acontecer"}</h2>
+                        {data.reading.todo.length > 0 && (
+                          <ol className="divide-y divide-(--line)">
+                            {data.reading.todo.map((t, i) => (
+                              <li key={t} className="flex gap-3 px-5 py-4 text-[14.5px] leading-snug">
+                                <b className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-(--strong) text-[11px] tabular-nums text-(--on-strong)">{i + 1}</b>{t}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                        <p className={`px-5 py-3.5 text-[12.5px] leading-relaxed text-(--muted) ${data.reading.todo.length ? "border-t border-(--line)" : ""}`}>{data.reading.happening.join(" ")}</p>
+                      </section>
+                    )}
+
                         <section className={PANEL}>
                           <div className="flex items-center justify-between gap-3 border-b border-(--line) px-5 py-3.5">
                             <h2 className="text-[13px] font-semibold">Lucro de Janeiro a Dezembro</h2>
@@ -252,47 +267,6 @@ export default function KontaPage() {
                             )}
                           </div>
                         </section>
-
-                        <section className={PANEL}>
-                          <div className="flex items-center justify-between gap-3 border-b border-(--line) px-5 py-3.5">
-                            <h2 className="text-[13px] font-semibold">Entradas por dia</h2>
-                            {data.current && <span className="text-[12.5px] text-(--muted)">Hoje <b className="font-semibold tabular-nums text-(--ink)">{kz(data.today)}</b></span>}
-                          </div>
-                          <div className="px-3 pb-3 pt-5 sm:px-5">
-                            <div className="relative h-36">
-                              <Grid top={best} />
-                              <div className="absolute inset-y-0 left-14 right-0 flex items-end gap-[2px] sm:gap-1">
-                                {data.days.map((d) => (
-                                  <span key={d.date} title={`${d.date.slice(8)}: ${kz(d.revenue)}`} className="group flex h-full min-w-0 flex-1 items-end rounded-t hover:bg-(--soft)">
-                                    <span className="w-full rounded-t-[3px] bg-(--strong) opacity-85 group-hover:opacity-100" style={{ height: `${(d.revenue / best) * 100}%` }} />
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                            <p className="mt-2 flex justify-between pl-14 text-[10.5px] text-(--muted)"><span>Dia 1</span><span>Dia {data.days.length}</span></p>
-                          </div>
-                        </section>
-                      </div>
-
-                      <section className={`${PANEL} h-fit`}>
-                        <h2 className="border-b border-(--line) px-5 py-3.5 text-[13px] font-semibold">O que está a acontecer</h2>
-                        <div className="divide-y divide-dashed divide-(--line)">
-                          {data.reading.happening.map((t) => <p key={t} className="px-5 py-3.5 text-[13.5px] leading-relaxed">{t}</p>)}
-                        </div>
-                        {data.reading.todo.length > 0 && (
-                          <>
-                            <h2 className="border-y border-(--line) bg-(--soft) px-5 py-2.5 text-[12px] font-semibold">O que fazer</h2>
-                            <ol className="divide-y divide-dashed divide-(--line)">
-                              {data.reading.todo.map((t, i) => (
-                                <li key={t} className="flex gap-3 px-5 py-3.5 text-[13.5px] leading-snug">
-                                  <b className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-(--strong) text-[11px] tabular-nums text-(--on-strong)">{i + 1}</b>{t}
-                                </li>
-                              ))}
-                            </ol>
-                          </>
-                        )}
-                      </section>
-                    </div>
                   </>
                 )}
 

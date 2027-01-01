@@ -80,7 +80,7 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
           <SalesPanel
             key={data.period}
             replay={read.stamp}
-            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, margin: data.margin, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
+            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
           >
           <Card className="p-6">
             <CardTitle title="Mais vendidos" />
