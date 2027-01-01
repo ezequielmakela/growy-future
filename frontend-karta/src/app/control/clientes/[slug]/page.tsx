@@ -39,7 +39,8 @@ export default function ClientPage() {
   if (c.contract_status === "suspended" && c.contract_ends_at) actions.push("reactivate");
   if (["pending", "expired", "grace"].includes(c.contract_status)) actions.push("activate");
   if (c.access_status === "active") actions.push("suspend");
-  const label: Record<ContractAction, string> = { activate: "Activar", suspend: "Suspender", reactivate: "Reactivar" };
+  if (c.contract_status === "pending" && !c.contract_ends_at && c.payments.length === 0) actions.unshift("pilot");
+  const label: Record<ContractAction, string> = { pilot: "Piloto de 14 dias", activate: "Activar", suspend: "Suspender", reactivate: "Reactivar" };
   const wa = whatsappLink(c.whatsapp, `Olá! É da Growy, sobre o ${c.name}.`);
   const days = daysUntil(c.contract_ends_at);
 
@@ -57,6 +58,15 @@ export default function ClientPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  /* o dia de decidir é o último do piloto: fica na agenda de quem vende */
+  const pilot = c.payments.length === 0 && c.contract_ends_at && ["active", "expiring", "grace"].includes(c.contract_status);
+  const calendar = () => {
+    const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Luanda" }).replaceAll("-", "");
+    const end = new Date(c.contract_ends_at!);
+    const q = new URLSearchParams({ action: "TEMPLATE", text: `Growy: decisão do piloto, ${c.name}`, dates: `${day(end)}/${day(new Date(end.getTime() + 864e5))}` });
+    return `https://calendar.google.com/calendar/render?${q}`;
   };
 
   const numbers = [
@@ -84,6 +94,7 @@ export default function ClientPage() {
         <div className="flex flex-wrap gap-2">
           <a href={`/karta/${c.slug}`} target="_blank" rel="noopener noreferrer" className={secondary}>Cardápio <ArrowUpRight size={14} /></a>
           {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={secondary}><MessageCircle size={15} /> WhatsApp</a>}
+          {pilot && <a href={calendar()} target="_blank" rel="noopener noreferrer" className={secondary}>Marcar decisão <ArrowUpRight size={14} /></a>}
           {actions.map((a) => <button key={a} type="button" onClick={() => setAction(a)} className={secondary}>{label[a]}</button>)}
           <Link href={`/control/pagamentos/novo?cliente=${c.slug}`} className={primary}><Plus size={15} /> Registar pagamento</Link>
         </div>

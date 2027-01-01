@@ -1,6 +1,6 @@
 export type Status = "active" | "expiring" | "grace" | "expired" | "suspended" | "pending";
 export type Period = "today" | "month" | "30d" | "year" | "all";
-export type ContractAction = "activate" | "suspend" | "reactivate";
+export type ContractAction = "pilot" | "activate" | "suspend" | "reactivate";
 
 export interface Client {
   slug: string;

@@ -101,6 +101,24 @@ def activate_contract(restaurant, *, extends_days=CONTRACT_DAYS, actor=None):
     return restaurant
 
 
+PILOT_DAYS = 14
+
+
+@transaction.atomic
+def start_pilot(restaurant, *, actor=None):
+    """14 dias sem pagar, uma só vez: só para quem nunca teve contrato nem pagou."""
+    if restaurant.contract_ends_at or Payment.objects.filter(restaurant=restaurant).exists():
+        raise HttpError(409, "Este restaurante já teve acesso. O piloto é só para começar.")
+    now = timezone.now()
+    restaurant.contract_started_at = now
+    restaurant.contract_ends_at = now + timedelta(days=PILOT_DAYS)
+    restaurant.access_status = "active"
+    restaurant.is_active = True
+    restaurant.save(update_fields=["contract_started_at", "contract_ends_at", "access_status", "is_active"])
+    ControlAudit.objects.create(actor=actor, action="pilot_started", restaurant=restaurant)
+    return restaurant
+
+
 @transaction.atomic
 def suspend_contract(restaurant, *, actor=None, notes=""):
     restaurant.access_status = "suspended"

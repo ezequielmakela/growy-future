@@ -53,27 +53,55 @@ def history(r):
         Customer.objects.create(restaurant=r, name=name, whatsapp=f"+244 000 000 00{i}", card_token=uuid.uuid4())
         for i, name in enumerate(["Cliente Exemplo A", "Cliente Exemplo B", "Cliente Exemplo C"], start=1)
     ]
-    for n in range(240):
-        when = now - timedelta(days=(n * 7) % 330, minutes=n)
-        customer = people[n % 3] if n % 9 == 0 else None
-        items = [products[n % len(products)], products[(n * 3 + 1) % len(products)]]
-        order = Order.objects.create(
-            restaurant=r, customer=customer, table_number=str(n % 12 + 1), status="delivered",
-            payment_status="paid", paid_at=when, total_amount=sum(p.price for p in items),
+    # cerca de um ano de vendas, para o Konta mostrar meses comparáveis
+    orders, baskets = [], []
+    n = 0
+    for day in range(15, 365):
+        for i in range(7 + day * 3 % 4):
+            n += 1
+            when = now - timedelta(days=day, minutes=i * 19)
+            items = [products[n % len(products)], products[(n * 3 + 1) % len(products)]]
+            orders.append(Order(
+                restaurant=r, order_code=f"DEMO-H{n:05}", customer=people[n % 3] if n % 90 == 0 else None,
+                table_number=str(n % 12 + 1), status="delivered", payment_status="paid", paid_at=when,
+                total_amount=sum(p.price for p in items),
+            ))
+            baskets.append((when, items))
+    Order.objects.bulk_create(orders, batch_size=500)
+    # o MySQL não devolve os ids numa criação em bloco: lêem-se pelo código
+    saved = {o.order_code: o for o in Order.objects.filter(restaurant=r, order_code__startswith="DEMO-H")}
+    lines = []
+    for order, (when, items) in zip(orders, baskets):
+        row = saved[order.order_code]
+        row.created_at = when
+        lines += [OrderItem(order=row, product=p, quantity=1, unit_price=p.price, unit_cost=p.cost_price) for p in items]
+        if order.customer:
+            c = order.customer
+            c.total_visits += 1
+            c.total_spent += order.total_amount
+            c.last_visit_at = max(c.last_visit_at or when, when)
+    Order.objects.bulk_update(saved.values(), ["created_at"], batch_size=500)
+    OrderItem.objects.bulk_create(lines, batch_size=500)
+    for c in people:
+        c.save()
+    expenses(r)
+
+
+# despesas de um mês inteiro, em proporção às vendas de exemplo
+MONTHLY = (("Renda (exemplo)", 600_000), ("Salários (exemplo)", 1_100_000), ("Energia e água (exemplo)", 250_000), ("Gás (exemplo)", 100_000))
+
+
+def expenses(r):
+    today = timezone.localdate()
+    month = today.replace(day=1)
+    for back in range(12):
+        # no mês em curso conta só o que corresponde aos dias já passados
+        share = min(today.day / 30, 1) if back == 0 else 1
+        day = today if back == 0 else month.replace(day=5)
+        Expense.objects.bulk_create(
+            [Expense(restaurant=r, description=name, amount=round(value * share), date=day) for name, value in MONTHLY]
         )
-        Order.objects.filter(pk=order.pk).update(created_at=when)
-        for p in items:
-            OrderItem.objects.create(order=order, product=p, quantity=1, unit_price=p.price, unit_cost=p.cost_price)
-        if customer:
-            customer.total_visits += 1
-            customer.total_spent += order.total_amount
-            customer.last_visit_at = max(customer.last_visit_at or when, when)
-            customer.save()
-    for m in range(0, 330, 30):
-        Expense.objects.create(
-            restaurant=r, description="Renda e energia (exemplo)", amount=18000,
-            date=timezone.localdate() - timedelta(days=m),
-        )
+        month = (month - timedelta(days=1)).replace(day=1)
 
 
 def recent(r):

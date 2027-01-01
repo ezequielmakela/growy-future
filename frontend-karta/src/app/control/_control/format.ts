@@ -57,6 +57,7 @@ export function eventNote(action: string, notes: string) {
 }
 
 export const ACTIONS: Record<string, string> = {
+  pilot_started: "Piloto iniciado",
   payment_created: "Pagamento registado",
   activated: "Contrato activado",
   suspended: "Acesso suspenso",

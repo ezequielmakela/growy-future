@@ -6,6 +6,7 @@ import { call, post } from "./api";
 import type { ContractAction } from "./types";
 
 const COPY: Record<ContractAction, { title: string; text: (n: string) => string; button: string; done: string }> = {
+  pilot: { title: "Começar o piloto?", text: (n) => `${n} fica activo por 14 dias, sem pagamento. Só pode ser feito uma vez.`, button: "Começar 14 dias", done: "Piloto iniciado." },
   suspend: { title: "Suspender o acesso?", text: (n) => `${n} deixa de conseguir entrar e receber pedidos. Podes reactivar depois.`, button: "Suspender", done: "Acesso suspenso." },
   activate: { title: "Activar sem pagamento?", text: (n) => `${n} fica activo por 90 dias. Se o cliente pagou, usa antes "Registar pagamento".`, button: "Activar 90 dias", done: "Contrato activado." },
   reactivate: { title: "Reactivar o acesso?", text: (n) => `${n} volta a ter acesso. Confirma que está regularizado.`, button: "Reactivar", done: "Acesso reactivado." },

@@ -15,7 +15,7 @@ export function Cloche() {
   return (
     <section ref={ref} className="relative h-[220vh]">
       <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center overflow-hidden px-6 pt-16 text-center">
-        <Rise text="Faturamento é ego, Lucro é rei." className="lp-title max-w-[520px]" />
+        <Rise text="Faturamento é ego. Lucro é rei." className="lp-title max-w-[520px]" />
         <p className="lp-sub">Levanta a tampa: de tudo o que vendes, só uma parte fica contigo.</p>
         <div className="relative mt-[10vh] aspect-[900/760] w-[min(620px,100%,58svh)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}

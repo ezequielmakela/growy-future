@@ -498,6 +498,17 @@ def activate(request, slug: str, payload: ActivateIn):
     return {"success": True, "contract_ends_at": _iso(restaurant.contract_ends_at)}
 
 
+@router.post("/restaurants/{slug}/pilot")
+def pilot(request, slug: str):
+    _require_staff(request)
+    with transaction.atomic():
+        restaurant = _restaurant(slug, lock=True)
+        if restaurant.access_status == "suspended":
+            raise HttpError(409, "Este restaurante está suspenso.")
+        services.start_pilot(restaurant, actor=request.auth)
+    return {"success": True, "contract_ends_at": _iso(restaurant.contract_ends_at)}
+
+
 @router.post("/restaurants/{slug}/suspend")
 def suspend(request, slug: str):
     _require_staff(request)
