@@ -10,7 +10,7 @@ const pexels = (id: string, file = `pexels-photo-${id}`, ext = "jpeg") =>
 
 const PILLARS = [
   { name: "Diagnóstico", text: "Vendas, custos e operação, até encontrar onde o dinheiro se perde.", image: pexels("40468542") },
-  { name: "Priorização", text: "Escolhemos o problema que mais pesa. Um de cada vez.", image: pexels("38230254") },
+  { name: "Priorização", text: "Escolhemos o problema que mais pesa, um de cada vez.", image: pexels("38230254") },
   { name: "Estratégia", text: "Desenhamos a solução, com meta e prazo que se podem medir.", image: pexels("7095", "people-coffee-notes-tea", "jpg") },
   { name: "Implementação", text: "Aplicamos contigo: menu, sistema, processos e equipa.", image: pexels("10375828") },
   { name: "Optimização", text: "Comparamos os números e ajustamos o que ainda falha.", image: pexels("4473492") },
