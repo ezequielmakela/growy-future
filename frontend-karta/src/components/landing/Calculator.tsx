@@ -51,7 +51,7 @@ export function Calculator() {
       rows: [["Ingredientes", `- ${kz(v.plate)}`], ["Custo sobre o preço", pct(v.plate, v.price)]],
     },
     mes: {
-      fields: [["sales", "Quanto vendes por mês?", "Kz", 1000000000], ["cost", "Custo dos produtos (CMV)", "Kz", 1000000000], ["fixed", "Renda, salários e outras despesas", "Kz", 1000000000]],
+      fields: [["sales", "Quanto vendes por mês?", "Kz", 1000000000], ["cost", "Custo dos produtos (CMV)", "Kz", 1000000000], ["fixed", "Renda, salários, gás, energia e outras despesas", "Kz", 1000000000]],
       title: "No fim do mês sobram",
       result: v.sales - v.cost - v.fixed,
       rows: [["Margem bruta", pct(v.sales - v.cost, v.sales)], ["Fica de cada 100 Kz", `${v.sales ? Math.round(((v.sales - v.cost - v.fixed) / v.sales) * 100) : 0} Kz`]],
@@ -68,8 +68,8 @@ export function Calculator() {
     <section id="calculadora" className="lp-white scroll-mt-20 px-2 py-6 sm:px-4">
       <div className="mx-auto max-w-[1400px] rounded-[32px] bg-[#101c30] px-4 py-16 text-white sm:px-8 sm:py-20">
         <Reveal className="text-center">
-          <Rise text="Vê quanto ficas de verdade." className="lp-title mx-auto max-w-[640px]" />
-          <p className="mx-auto mt-4 max-w-[480px] text-[16px] text-[#ffffff]/65">Toca num separador e escreve os teus números.</p>
+          <Rise text="Vê quanto fica de verdade." className="lp-title mx-auto max-w-[640px]" />
+          <p className="mx-auto mt-4 max-w-[480px] text-[16px] text-[#ffffff]/65">Meta os teus números e vê o que sobra antes de te pagares.</p>
         </Reveal>
         <Reveal delay={100} className="mx-auto mt-10 max-w-[560px] space-y-3">
           <div role="tablist" aria-label="Tipo de conta" className={`${box} grid grid-cols-3 gap-1 p-1.5`}>

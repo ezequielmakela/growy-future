@@ -15,8 +15,8 @@ export function Cloche() {
   return (
     <section ref={ref} className="relative h-[220vh]">
       <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center overflow-hidden px-6 pt-16 text-center">
-        <Rise text="Faturamento é ego. Lucro é rei." className="lp-title max-w-[520px]" />
-        <p className="lp-sub">Levanta a tampa: de tudo o que vendes, só uma parte fica contigo.</p>
+        <Rise text="Faturamento é ego,  Lucro é rei." className="lp-title max-w-[520px]" />
+        <p className="lp-sub">Faturar 2 milhões não serve de nada se 1,4 milhão for para fornecedores, gás, renda e salários, o que fica no teu bolso depois do custo real é o único número que paga as contas.</p>
         <div className="relative mt-[10vh] aspect-[900/760] w-[min(620px,100%,58svh)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/3d/prato.webp" alt="" className="absolute inset-0 h-full w-full drop-shadow-[0_24px_24px_rgb(16_28_48/0.16)]" />
@@ -29,7 +29,7 @@ export function Cloche() {
             <img src="/3d/tampa.webp" alt="" className="h-full w-full" />
           </motion.div>
         </div>
-        <p className="mt-2 text-[12px] text-[#8a94a6]">Exemplo</p>
+        <p className="mt-2 text-[12px] text-[#8a94a6]">Custo real vs Preço de venda</p>
       </div>
     </section>
   );

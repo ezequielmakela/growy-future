@@ -7,13 +7,12 @@ import { CTA } from "./cta";
 import { Rise } from "./Rise";
 
 const QUESTIONS = [
-  ["Quanto tempo dura o diagnóstico?", "Cerca de 30 minutos, sobre as vendas, os custos e a operação."],
-  ["Quem realiza?", "A equipa da Growy, contigo."],
-  ["Como me preparar?", "Traz uma ideia das vendas do mês, do que gastas em produtos e das despesas fixas. Não precisa de estar tudo organizado."],
-  ["Posso levar alguém?", "Sim. Quanto mais perto da operação essa pessoa estiver, melhor."],
-  ["É personalizado?", "Sim. O que propomos parte do que encontrarmos no teu restaurante."],
-  ["O cliente precisa de instalar uma app?", "Não. Lê o QR da mesa e o menu abre no telemóvel."],
-  ["Substitui o software de faturação AGT?", "Não. O Growy OS trata do menu, da cozinha e da gestão. A faturação certificada continua no teu software."],
+  ["Já tenho menu digital, qual é a diferença?", "Menu digital mostra pratos. O Growy OS liga o pedido à cozinha, controla o que falta cobrar e mostra a margem real depois do custo."],
+  ["Preciso de trocar o meu software de faturação AGT?", "Não, continuas com a tua faturação certificada. O Growy OS trata da operação, menu, cozinha e rentabilidade."],
+  ["Quanto tempo leva a montar no meu restaurante?", "O essencial (menu, QR nas mesas e painel de cozinha) fica operacional no mesmo dia. O resto é afinado com a equipa."],
+  ["E se a internet falhar a meio do serviço?", "A cozinha continua a ver os pedidos já recebidos. Recomendamos router com dois SIM e formação para contingência."],
+  ["O cliente precisa de instalar app?", "Não, lê o QR da mesa e o menu abre no telemóvel em segundos."],
+  ["Quanto custa e como funciona o pagamento?", "O valor depende do diagnóstico (tamanho da operação e problemas a corrigir). Não há mensalidade surpresa: definimos implementação e acompanhamento contigo."],
 ];
 
 export function Faq() {
@@ -40,7 +39,7 @@ export function Closing() {
   return (
     <section className="lp-white">
       <div className="lp-wrap border-t border-[#e7eaf0] py-20 text-center sm:py-24">
-        <Rise text="Sabe quanto te fica, todos os dias." className="lp-title mx-auto max-w-[520px]" />
+        <Rise text="Saiba quanto fica, todos os dias." className="lp-title mx-auto max-w-[520px]" />
         <Button href={CTA.href} className="mt-8">{CTA.label}</Button>
       </div>
     </section>
@@ -68,7 +67,7 @@ export function Footer() {
             </div>
           ))}
         </nav>
-        <p className="mt-14 border-t border-white/10 pt-6 text-[13px] text-white/55">Growy. Growth Partner para restaurantes em Angola.</p>
+        <p className="mt-14 border-t border-white/10 pt-6 text-[13px] text-white/55"><b>Growth Partner para gastronomia em Angola.</b></p>
       </div>
     </footer>
   );
