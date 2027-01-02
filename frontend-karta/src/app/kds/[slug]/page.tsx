@@ -16,10 +16,10 @@ import { authFetch } from "@/lib/session";
 
 const ROLES: readonly Role[] = ["owner", "manager", "kitchen"];
 const COLUMNS = [
-  { key: "received", label: "Recebidos", short: "Novos" },
+  { key: "received", label: "Novo", short: "Novo" },
   { key: "preparing", label: "Em preparo", short: "Preparo" },
-  { key: "delivered", label: "Prontos", short: "Prontos" },
-  { key: "paid", label: "Pagos", short: "Pagos" },
+  { key: "delivered", label: "Pronto", short: "Pronto" },
+  { key: "paid", label: "Pago", short: "Pago" },
 ] as const;
 type Column = (typeof COLUMNS)[number]["key"];
 const LATE_MINUTES = 15;
@@ -54,7 +54,6 @@ export default function KDSPage() {
   const ready = gate.status === "ok";
   /* só esconde botões: quem manda é o servidor */
   const manages = ready && gate.access.role !== "kitchen";
-  const columns = COLUMNS.filter((c) => manages || c.key !== "paid");
 
   /* o ecrã da cozinha não pode adormecer */
   useEffect(() => {
@@ -190,7 +189,6 @@ export default function KDSPage() {
     if (key === "received") return <button type="button" disabled={disabled} onClick={() => patch(o, "status", { status: "preparing" })} className={`${primary} ${big}`}>Iniciar preparação</button>;
     if (key === "preparing") return <button type="button" disabled={disabled} onClick={() => patch(o, "status", { status: "delivered" })} className={`${primary} ${big}`}>Está pronto</button>;
     if (key === "delivered") {
-      if (!manages) return <p className="py-1 text-center text-[12px] text-(--muted)">Pronto para levar à mesa</p>;
       return <button type="button" disabled={disabled} onClick={() => patch(o, "payment", { payment_status: "paid" })} className={`${secondary} ${big}`}>Marcar como pago</button>;
     }
     if (!manages) return null;
@@ -229,10 +227,10 @@ export default function KDSPage() {
         </div>
       )}
 
-      <div className={`grid shrink-0 ${manages ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-full border border-(--line) bg-(--shell) p-1 md:hidden`}>
-        {columns.map((c) => (
+      <div className={`grid shrink-0 grid-cols-4 gap-1 rounded-full border border-(--line) bg-(--shell) p-1 md:hidden`}>
+        {COLUMNS.map((c) => (
           <button key={c.key} type="button" onClick={() => setColumn(c.key)} aria-pressed={column === c.key} className={`h-9 rounded-full text-[11.5px] font-medium ${column === c.key ? "bg-(--strong) text-(--on-strong)" : "text-(--muted)"}`}>
-            {c.short}{manages && ` ${byColumn(c.key).length}`}
+            {c.short} {byColumn(c.key).length}
           </button>
         ))}
       </div>
@@ -242,14 +240,14 @@ export default function KDSPage() {
       ) : loading ? (
         <div className="flex flex-1 items-center justify-center"><NewtonsCradle color="var(--ink)" label="A carregar pedidos" /></div>
       ) : (
-        <div className={`grid min-h-0 flex-1 gap-3 ${manages ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-          {columns.map((c) => {
+        <div className={"grid min-h-0 flex-1 gap-3 md:grid-cols-4"}>
+          {COLUMNS.map((c) => {
             const list = byColumn(c.key);
             return (
               <section key={c.key} aria-label={c.label} className={`min-h-0 flex-col rounded-[20px] border border-(--line) bg-(--shell) md:flex ${column === c.key ? "flex" : "hidden"}`}>
                 <div className="hidden items-center justify-between px-4 py-3 md:flex">
                   <h2 className="text-[13px] font-semibold">{c.label}</h2>
-                  {manages && <span className="rounded-full bg-(--soft) px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">{list.length}</span>}
+                  <span className="rounded-full bg-(--soft) px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">{list.length}</span>
                 </div>
                 <div data-lenis-prevent className="gc-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
                   {list.length === 0 && <p className="py-14 text-center text-[13px] text-(--muted)">Sem pedidos</p>}
@@ -282,7 +280,7 @@ export default function KDSPage() {
                               </li>
                             ))}
                           </ul>
-                          {manages && <p className="mb-3 text-right text-[13px] font-semibold tabular-nums text-(--muted)">{money(o.total_amount)}</p>}
+                          {manages && o.total_amount !== null && <p className="mb-3 text-right text-[13px] font-semibold tabular-nums text-(--muted)">{money(o.total_amount)}</p>}
                           {action(o, c.key)}
                           {manages && o.payment_status === "pending" && (c.key === "received" || c.key === "preparing") && (
                             <button type="button" disabled={busy.includes(o.id)} onClick={() => setCancelling(o)} className="mt-1 flex h-9 w-full items-center justify-center text-[12px] text-(--muted) hover:text-(--ink)">Cancelar pedido</button>

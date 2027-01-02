@@ -6,9 +6,10 @@ O texto vem de regras fixas sobre os números (sem IA).
 
 from datetime import date, timedelta
 
+from django.db import transaction
 from django.utils import timezone
 
-from .models import ControlAudit, Expense, Order, OrderItem
+from .models import ControlAudit, Expense, Order, OrderItem, Restaurant
 from .reports import kz
 from .services import day_range
 
@@ -60,7 +61,7 @@ def daily(restaurant, month):
 def totals(restaurant, year):
     months = window(year)
     since = day_range(months[0])[0]
-    rows = {m: {"revenue": 0.0, "costed": 0.0, "cost": 0.0, "expenses": 0.0, "unpaid": 0.0, "orders": 0} for m in months}
+    rows = {m: {"revenue": 0.0, "costed": 0.0, "cost": 0.0, "expenses": 0.0, "tax": 0.0, "unpaid": 0.0, "orders": 0} for m in months}
 
     def month_of(moment):
         return timezone.localtime(moment).date().replace(day=1)
@@ -86,13 +87,14 @@ def totals(restaurant, year):
             row["costed"] += qty * float(price)
             row["cost"] += qty * float(cost)
 
-    for day, amount in Expense.objects.filter(restaurant=restaurant, date__gte=months[0], date__lt=add_months(months[-1], 1)).values_list("date", "amount"):
+    spent = Expense.objects.filter(restaurant=restaurant, date__gte=months[0], date__lt=add_months(months[-1], 1))
+    for day, amount, category in spent.values_list("date", "amount", "category"):
         row = rows.get(day.replace(day=1))
         if row:
-            row["expenses"] += float(amount)
+            row["tax" if "imposto" in category else "expenses"] += float(amount)
 
     for row in rows.values():
-        row["profit"] = row["revenue"] - row["cost"] - row["expenses"]
+        row["profit"] = row["revenue"] - row["cost"] - row["expenses"] - row["tax"]
         row["margin"] = round(row["profit"] / row["revenue"] * 100) if row["revenue"] else None
         row["uncosted"] = max(0, round((row["revenue"] - row["costed"]) / row["revenue"] * 100)) if row["revenue"] else 0
     return rows
@@ -141,6 +143,48 @@ def reading(month, rows, expenses):
     return {"happening": happening, "todo": todo[:2]}
 
 
+def repeat_fixed(restaurant):
+    """As despesas fixas passam sozinhas para o mês novo, uma única vez por mês (apagar uma não a faz voltar)."""
+    current = timezone.localdate().replace(day=1)
+    mark = current.strftime("%Y-%m")
+    if restaurant.is_demo:
+        return
+    with transaction.atomic():
+        Restaurant.objects.select_for_update().get(pk=restaurant.pk)
+        if ControlAudit.objects.filter(restaurant=restaurant, action="expenses_auto", notes=mark).exists():
+            return
+        # se o mês passado já foi repetido, vale o que lá ficou (apagar uma fixa pára-a); senão olha até 3 meses atrás
+        previous = add_months(current, -1)
+        kept = ControlAudit.objects.filter(restaurant=restaurant, action="expenses_auto", notes=previous.strftime("%Y-%m")).exists()
+        past = Expense.objects.filter(
+            restaurant=restaurant, category__contains="fixa", date__gte=previous if kept else add_months(current, -3), date__lt=current
+        )
+        latest = past.order_by("-date").values_list("date", flat=True).first()
+        if not latest:
+            return
+        month = latest.replace(day=1)
+        for e in past.filter(date__gte=month, date__lt=add_months(month, 1)):
+            if not Expense.objects.filter(restaurant=restaurant, description=e.description, date__gte=current).exists():
+                Expense.objects.create(restaurant=restaurant, description=e.description, amount=e.amount, date=current, category=e.category)
+        ControlAudit.objects.create(restaurant=restaurant, action="expenses_auto", notes=mark)
+
+
+def star_dish(restaurant, month):
+    """O prato que mais lucro bruto deixou no mês."""
+    items = OrderItem.objects.filter(
+        order__restaurant=restaurant, order__payment_status="paid", unit_cost__gt=0,
+        order__created_at__gte=day_range(month)[0], order__created_at__lt=day_range(add_months(month, 1))[0],
+    ).exclude(order__status="cancelled")
+    dishes = {}
+    for name, qty, price, cost in items.values_list("product__name", "quantity", "unit_price", "unit_cost"):
+        profit, sold = dishes.get(name, (0.0, 0))
+        dishes[name] = (profit + qty * float(price - cost), sold + qty)
+    if not dishes:
+        return None
+    name, (profit, sold) = max(dishes.items(), key=lambda d: d[1][0])
+    return {"name": name, "profit": profit, "quantity": sold}
+
+
 def changes(restaurant):
     """O que foi anulado, devolvido ou mudado nos últimos 30 dias, e por quem."""
     since = timezone.now() - timedelta(days=30)
@@ -159,6 +203,7 @@ def changes(restaurant):
 
 
 def overview(restaurant, month=None):
+    repeat_fixed(restaurant)
     today = timezone.localdate()
     current = today.replace(day=1)
     oldest = first_year(restaurant)
@@ -178,12 +223,12 @@ def overview(restaurant, month=None):
             {
                 "month": m.strftime("%Y-%m"), "label": MONTHS[m.month - 1],
                 "has_data": bool(r["revenue"] or r["expenses"]),
-                **{k: r[k] for k in ("revenue", "cost", "expenses", "profit", "margin", "uncosted", "unpaid", "orders")},
+                **{k: r[k] for k in ("revenue", "cost", "expenses", "tax", "profit", "margin", "uncosted", "unpaid", "orders")},
             }
             for m, r in rows.items() if m.year == month.year
         ],
-        "reading": reading(month, rows, expenses),
-        "expenses": [{"id": e.pk, "description": e.description, "amount": float(e.amount), "date": e.date.isoformat()} for e in expenses],
-        "can_repeat": not expenses and Expense.objects.filter(restaurant=restaurant, date__gte=add_months(month, -1), date__lt=month).exists(),
+        "reading": reading(month, rows, [e for e in expenses if "imposto" not in e.category]),
+        "expenses": [{"id": e.pk, "description": e.description, "amount": float(e.amount), "date": e.date.isoformat(), "fixed": "fixa" in e.category, "tax": "imposto" in e.category} for e in expenses],
+        "star": star_dish(restaurant, month),
         "changes": changes(restaurant),
     }

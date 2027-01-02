@@ -12,6 +12,7 @@ import { Logo } from "@/app/control/_control/Logo";
 import { Card, EASE, Empty, Segmented, iconButton, primary, secondary } from "@/app/control/_control/kit";
 import "@/app/control/_control/control.css";
 import { Overview } from "./_admin/Overview";
+import { Dishes } from "./_admin/Dishes";
 import { SendSummary } from "./_admin/SendSummary";
 import { Rail, type Group } from "./_admin/Rail";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
@@ -26,12 +27,12 @@ const ROLES: readonly Role[] = ["owner", "manager"];
 /* cada entrada de um submenu abre o seu próprio ecrã */
 const GROUPS: (Group & { id: string })[] = [
   { id: "home", label: "Início", icon: House, items: [{ id: "overview", label: "Visão geral" }] },
-  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "categories", label: "Categorias" }] },
+  { id: "menu", label: "Menu", icon: Utensils, items: [{ id: "menu", label: "Pratos" }, { id: "profit", label: "Rentabilidade" }, { id: "categories", label: "Categorias" }] },
   { id: "room", label: "Salão", icon: QrCode, items: [{ id: "qr", label: "QR das mesas" }] },
   { id: "settings", label: "Definições", icon: Settings, items: [{ id: "brand", label: "Marca" }] },
 ];
 const TABS = GROUPS.flatMap((g) => g.items);
-type Tab = "overview" | "menu" | "categories" | "qr" | "brand";
+type Tab = "overview" | "menu" | "profit" | "categories" | "qr" | "brand";
 
 const num = (v: number) => new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 0 }).format(v);
 const kz = (v?: number) => `${num(Number(v) || 0)} Kz`;
@@ -95,7 +96,7 @@ export default function AdminPage() {
   const [brand, setBrand] = useState({ primary: "#101c30", background: "#f5f7fa", text: "#101c30", logo: "" });
   const [tables, setTables] = useState(8);
   const ready = gate.status === "ok";
-  /* custo e margem: só o dono (quem decide é o servidor) */
+  /* custo dos pratos: dono e gerente (quem decide é o servidor) */
   const money = (restaurant as { money?: boolean } | null)?.money === true;
 
   const load = useCallback(async () => {
@@ -193,7 +194,7 @@ export default function AdminPage() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const menuUrl = `${origin}/karta/${slug}`;
   const links = [
-    { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
+    ...(gate.access.role === "owner" ? [{ href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat }] : []),
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(gate.access.role === "owner" ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
   ];
@@ -273,6 +274,8 @@ export default function AdminPage() {
                   </Card>
                 </>
               )}
+
+              {tab === "profit" && <Dishes slug={slug} stamp={stamp + saved} onEdit={(id) => { const p = products.find((x) => x.id === id); if (p) openEdit(p); }} />}
 
               {tab === "categories" && (
                 <>

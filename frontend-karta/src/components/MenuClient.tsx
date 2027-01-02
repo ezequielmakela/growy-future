@@ -148,11 +148,11 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const category = restaurant.categories.find((c) => c.id === Number(params.get("c")));
   const [slide, setSlide] = useState(0);
   const [query, setQuery] = useState("");
-  const [form, setForm] = useState({ table: (params.get("table") || "").replace(/[^0-9A-Za-z\- ]/g, "").slice(0, 10), name: "", whatsapp: "", consent: false });
+  const [form, setForm] = useState({ table: (params.get("table") || "").replace(/[^0-9A-Za-z\- ]/g, "").slice(0, 10) });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
-  const [offers, setOffers] = useState(false);
+  const [nudge, setNudge] = useState<{ added: Product; pair: Product } | null>(null);
   const [editTable, setEditTable] = useState(false);
 
   const products = useMemo(() => restaurant.categories.flatMap((c) => c.products), [restaurant]);
@@ -185,7 +185,15 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
     const taken = new Set([...cart.map((i) => i.id), ...base.map((i) => i.id)]);
     const own = new Set(restaurant.categories.filter((c) => c.products.some((p) => base.some((b) => b.id === p.id))).map((c) => c.id));
     const paired = base.map((i) => products.find((p) => p.id === i.suggested_pair?.id));
-    const others = restaurant.categories.filter((c) => !own.has(c.id)).map((c) => c.products.find((p) => p.is_star) ?? c.products.find((p) => p.image_url)).reverse();
+    /* um acompanhamento custa menos do que o prato que acompanha */
+    const limit = Math.max(0, ...base.map((i) => i.price));
+    const others = restaurant.categories
+      .filter((c) => !own.has(c.id))
+      .map((c) => {
+        const cheaper = c.products.filter((p) => p.price < limit && !taken.has(p.id));
+        return cheaper.find((p) => p.is_star) ?? cheaper.find((p) => p.image_url) ?? cheaper[0];
+      })
+      .reverse();
     const list = [...paired, ...others].filter((p): p is Product => !!p && !taken.has(p.id));
     return [...new Map(list.map((p) => [p.id, p])).values()].slice(0, 4);
   };
@@ -195,6 +203,18 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
       if (!prev.some((i) => i.id === p.id)) return delta > 0 ? [...prev, { ...p, quantity: Math.min(delta, 50) }] : prev;
       return prev.map((i) => (i.id === p.id ? { ...i, quantity: Math.min(i.quantity + delta, 50) } : i)).filter((i) => i.quantity > 0);
     });
+
+  /* o "+" rápido sugere um acompanhamento, sem abrir nada nem travar o pedido */
+  const quick = (p: Product) => {
+    change(p, 1);
+    const pair = pairsFor([p])[0];
+    setNudge(pair ? { added: p, pair } : null);
+  };
+  useEffect(() => {
+    if (!nudge) return;
+    const t = setTimeout(() => setNudge(null), 6000);
+    return () => clearTimeout(t);
+  }, [nudge]);
 
   const open = (p: Product) => {
     setSelected(p);
@@ -212,9 +232,6 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || !cart.length) return;
-    const whatsapp = form.whatsapp.replace(/[^\d+]/g, "");
-    if (whatsapp && !/^\+?\d{9,15}$/.test(whatsapp)) return setError("Confirma o número de WhatsApp.");
-    if (whatsapp && !form.consent) return setError("Marca a autorização, ou apaga o número.");
     setBusy(true);
     setError("");
     try {
@@ -223,9 +240,6 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           table_number: form.table.trim(),
-          customer_name: form.name.trim() || null,
-          whatsapp: whatsapp || null,
-          consent: !!whatsapp && form.consent,
           items: cart.map((i) => ({ product_id: i.id, quantity: i.quantity, notes: notes[i.id]?.trim() || null })),
         }),
       });
@@ -319,7 +333,7 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
         {shown.length === 0 && <p className={`py-16 text-center text-sm ${MUTED}`}>{needle ? "Nada encontrado." : "O menu está a ser preparado."}</p>}
         <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
           {shown.map((p) => (
-            <Card key={p.id} product={p} quantity={cart.find((i) => i.id === p.id)?.quantity} onOpen={() => open(p)} onAdd={() => change(p, 1)} />
+            <Card key={p.id} product={p} quantity={cart.find((i) => i.id === p.id)?.quantity} onOpen={() => open(p)} onAdd={() => quick(p)} />
           ))}
         </ul>
         <p className={`py-10 text-center text-[11px] ${MUTED}`}>Menu digital por Growy</p>
@@ -328,6 +342,12 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
       <AnimatePresence>
         {count > 0 && view === "menu" && (
           <motion.div initial={{ y: 100 }} animate={{ y: 0 }} exit={{ y: 100 }} transition={{ duration: 0.4, ease: EASE }} className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg">
+            {nudge && !cart.some((i) => i.id === nudge.pair.id) && (
+              <div role="status" className="mb-2 flex items-center gap-3 rounded-full border border-[var(--ink)]/10 bg-[var(--bg)] py-1.5 pl-4 pr-1.5 shadow-xl">
+                <span className="min-w-0 flex-1 truncate text-[13px]">Vai bem com <b>{nudge.pair.name}</b></span>
+                <button type="button" onClick={() => { change(nudge.pair, 1); setNudge(null); }} className="h-9 shrink-0 rounded-full bg-[var(--ink)] px-4 text-[12.5px] font-semibold text-[var(--bg)]">+ {fmt(nudge.pair.price)}</button>
+              </div>
+            )}
             <button type="button" onClick={() => setView("cart")} className={`${PRIMARY} shadow-2xl`}>
               <span className="flex items-center gap-2"><ShoppingBag size={17} /> Ver pedido · {count}</span>
               <span className="tabular-nums">{fmt(total)}</span>
@@ -394,20 +414,6 @@ export function MenuClient({ restaurant }: { restaurant: Restaurant }) {
                   </div>
                 ) : (
                   <FloatingInput label="Número da mesa" required value={form.table} onChange={(e) => setForm({ ...form, table: e.target.value.replace(/[^0-9A-Za-z\- ]/g, "") })} maxLength={10} />
-                )}
-                {!offers ? (
-                  <button type="button" onClick={() => setOffers(true)} className={`h-10 w-full text-[13px] underline-offset-4 hover:underline ${MUTED}`}>Receber ofertas no WhatsApp (opcional)</button>
-                ) : (
-                  <>
-                    <FloatingInput label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" maxLength={80} />
-                    <FloatingInput label="WhatsApp" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} type="tel" autoComplete="tel" maxLength={18} />
-                  </>
-                )}
-                {form.whatsapp && (
-                  <label className={`flex items-start gap-3 px-1 py-2 text-[13px] ${MUTED}`}>
-                    <input type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--ink)]" />
-                    Aceito que {restaurant.name} guarde o meu número e me envie ofertas por WhatsApp.
-                  </label>
                 )}
               </div>
 

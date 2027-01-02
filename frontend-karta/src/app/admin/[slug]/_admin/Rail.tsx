@@ -35,7 +35,7 @@ export function Rail({ groups, current, onGo, slug, owner, name, onLogout }: { g
   const reveal = cn("whitespace-nowrap transition-[opacity,transform]", SMOOTH, open ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0");
   const quiet = "text-(--muted) hover:bg-(--soft) hover:text-(--ink)";
   const links = [
-    { href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat },
+    ...(owner ? [{ href: `/kds/${slug}`, label: "Cozinha", icon: ChefHat }] : []),
     { href: `/karta/${slug}`, label: "Ver o menu", icon: ExternalLink },
     ...(owner ? [{ href: `/equipa/${slug}`, label: "Equipa", icon: Users }] : []),
   ];

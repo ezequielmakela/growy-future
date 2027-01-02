@@ -96,7 +96,7 @@ def summary(restaurant, day, money=True):
             lines.append(f"Falta cobrar: {kz(unpaid)}")
         if costed and money:
             partial = "" if costed >= sum(paid) else ", só nos pratos com custo"
-            lines.append(f"Sobra depois do custo dos pratos{partial}: {kz(earned)}")
+            lines.append(f"Lucro bruto{partial}: {kz(earned)}")
         if top:
             name, qty = max(top.items(), key=lambda t: t[1])
             lines.append(f"Mais vendido: {name} ({qty})")

@@ -43,8 +43,6 @@ export default function HomePage() {
   };
   const data = metrics.data;
   const stamp = metrics.stamp;
-  const todo = ["grace", "expired", "pending", "expiring"].flatMap((s) => (clients.data ?? []).filter((c) => c.contract_status === s));
-
   const count = (...states: string[]) => (clients.data ?? []).filter((c) => states.includes(c.contract_status)).length;
   const tiles = [
     { label: "Activos", value: count("active", "expiring"), note: "com acesso agora", href: "/control/clientes" },
@@ -117,7 +115,7 @@ export default function HomePage() {
           </Card>
 
           <div className="grid items-start gap-4 xl:grid-cols-2">
-            <Agenda clients={todo} />
+            <Agenda clients={clients.data ?? []} />
             <Entries hidden={hidden} />
           </div>
         </div>

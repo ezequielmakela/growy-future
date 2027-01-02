@@ -2,7 +2,6 @@ import os
 import re
 import uuid
 from collections import defaultdict
-import calendar
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -31,7 +30,7 @@ FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 
 
 def sees_money(request, restaurant):
-    """Custo, margem e lucro são do dono (e da equipa Growy). O gerente opera, não vê o que sobra."""
+    """O Konta (despesas, impostos, lucro) é do dono. O gerente vê faturamento, custo dos pratos e lucro bruto."""
     user = request.auth
     if user.is_staff or restaurant.is_demo:
         return True
@@ -61,6 +60,8 @@ class ExpenseIn(Schema):
     description: str
     amount: float
     date: date
+    fixed: bool = False  # repete todos os meses
+    tax: bool = False
 
 
 @router.get("/{slug}/konta")
@@ -78,27 +79,8 @@ def add_expense(request, slug: str, payload: ExpenseIn):
         raise HttpError(400, "Valor inválido.")
     if payload.date > timezone.localdate() + timedelta(days=31):
         raise HttpError(400, "Data demasiado à frente.")
-    expense = Expense.objects.create(restaurant=restaurant, description=description, amount=round(payload.amount, 2), date=payload.date)
+    expense = Expense.objects.create(category=" ".join(f for f, on in (("fixa", payload.fixed), ("imposto", payload.tax)) if on), restaurant=restaurant, description=description, amount=round(payload.amount, 2), date=payload.date)
     return {"success": True, "id": expense.pk}
-
-
-@router.post("/{slug}/expenses/repeat")
-def repeat_expenses(request, slug: str, month: str):
-    """Renda e salários repetem-se: copia as do mês anterior, uma única vez."""
-    restaurant = owner_panel(request, slug, write=True)
-    target = month_of(month)
-    if not target or not 2020 <= target.year or target > timezone.localdate():
-        raise HttpError(400, "Mês inválido.")
-    mine = Expense.objects.filter(restaurant=restaurant)
-    if mine.filter(date__gte=target, date__lt=konta.add_months(target, 1)).exists():
-        raise HttpError(409, "Este mês já tem despesas.")
-    last = calendar.monthrange(target.year, target.month)[1]
-    copies = [
-        Expense(restaurant=restaurant, description=e.description, amount=e.amount, category=e.category, date=target.replace(day=min(e.date.day, last)))
-        for e in mine.filter(date__gte=konta.add_months(target, -1), date__lt=target)
-    ]
-    Expense.objects.bulk_create(copies)
-    return {"success": True, "copied": len(copies)}
 
 
 @router.delete("/expenses/{expense_id}")
@@ -130,7 +112,7 @@ def check_product(data):
 @router.get("/{slug}/restaurant")
 def get_restaurant(request, slug: str):
     r = panel(request, slug, MANAGE)
-    return {"name": r.name, "slug": r.slug, "branding": merge_branding(r), "money": sees_money(request, r)}
+    return {"name": r.name, "slug": r.slug, "branding": merge_branding(r), "money": True}
 
 
 @router.get("/{slug}/setup")
@@ -345,7 +327,7 @@ def metrics(request, slug: str, period: str = "month"):
     margin = {"value": base - float(costed["cost"] or 0), "base": base, "complete": base >= everything}
 
     return {
-        **({"margin": margin} if sees_money(request, restaurant) else {}),
+        "margin": margin,
         "period": period,
         "granularity": "month" if monthly else "day",
         **{k: card(k) for k in ("sales", "orders", "ticket", "unpaid", "cancelled")},
@@ -361,8 +343,6 @@ def metrics(request, slug: str, period: str = "month"):
 @router.get("/{slug}/dishes")
 def dish_report(request, slug: str, days: int = 30):
     restaurant = panel(request, slug, MANAGE)
-    if not sees_money(request, restaurant):
-        raise HttpError(403, "Só o dono vê a margem dos pratos.")
     if days not in (7, 30, 90):
         raise HttpError(400, "Período inválido.")
     return reports.dishes(restaurant, days)
@@ -370,23 +350,22 @@ def dish_report(request, slug: str, days: int = 30):
 
 @router.get("/{slug}/summary")
 def owner_summary(request, slug: str, day: str = "today"):
-    """O que o gerente manda ao dono: entradas e pendentes, sem custo nem margem."""
+    """O que o gerente manda ao dono: entradas, pendentes e lucro bruto."""
     restaurant = panel(request, slug, MANAGE)
     if day not in ("today", "yesterday"):
         raise HttpError(400, "Dia inválido.")
     when = timezone.localdate() - timedelta(days=1 if day == "yesterday" else 0)
-    return reports.summary(restaurant, when, money=False)
+    return reports.summary(restaurant, when)
 
 
 @router.get("/{slug}/products")
 def list_products(request, slug: str):
     restaurant = panel(request, slug, MANAGE)
     qs = Product.objects.filter(restaurant=restaurant, is_active=True).select_related("category")
-    money = sees_money(request, restaurant)
     return [
         {
             "id": p.id, "name": p.name, "description": p.description,
-            "price": float(p.price), **({"cost_price": float(p.cost_price)} if money else {}),
+            "price": float(p.price), "cost_price": float(p.cost_price),
             "is_star": p.is_star, "image_url": p.image_url,
             "category_id": p.category_id, "category": p.category.name,
         }
@@ -404,8 +383,6 @@ def create_product(request, slug: str, payload: ProductIn):
     check_image_url(payload.image_url)
     data = payload.model_dump()
     check_product(data)
-    if not sees_money(request, restaurant):
-        data.pop("cost_price", None)
     category = category_of(restaurant, data.pop("category_id"))
     product = Product.objects.create(restaurant=restaurant, category=category, **data)
     return {"success": True, "id": product.id}
@@ -417,18 +394,19 @@ def update_product(request, product_id: int, payload: ProductPatch):
     data = payload.model_dump(exclude_unset=True)
     check_image_url(data.get("image_url"))
     check_product(data)
-    if not sees_money(request, product.restaurant):
-        data.pop("cost_price", None)
     if data.get("category_id"):
         product.category = category_of(product.restaurant, data["category_id"])
     data.pop("category_id", None)
-    before = float(product.price)
+    before, cost_before = float(product.price), float(product.cost_price or 0)
     for key, value in data.items():
         if value is not None:
             setattr(product, key, value)
     product.save()
     if float(product.price) != before:
         note(request, product.restaurant_id, "local_price", f"{product.name}: {reports.kz(before)} → {reports.kz(float(product.price))}")
+    # o custo mexe no lucro do dono: também fica escrito
+    if float(product.cost_price or 0) != cost_before:
+        note(request, product.restaurant_id, "local_price", f"Custo de {product.name}: {reports.kz(cost_before)} → {reports.kz(float(product.cost_price or 0))}")
     return {"success": True}
 
 

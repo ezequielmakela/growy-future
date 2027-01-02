@@ -4,8 +4,7 @@ import "@/app/control/_control/control.css";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { History, LayoutDashboard, LayoutGrid, LogOut, Moon, Receipt, Sun, Trash2, Utensils } from "lucide-react";
-import { Dishes } from "@/app/admin/[slug]/_admin/Dishes";
+import { History, LayoutDashboard, LayoutGrid, LogOut, Moon, Receipt, Star, Sun, Trash2 } from "lucide-react";
 import { Logo } from "@/app/control/_control/Logo";
 import { Card, Empty, Segmented, iconButton, primary, secondary } from "@/app/control/_control/kit";
 import { Confirm, GateScreen, Toast, useTheme } from "@/components/growy/shell";
@@ -24,8 +23,8 @@ const CHANGES: Record<string, string> = {
   local_expense: "Despesa apagada",
 };
 
-type Month = { month: string; label: string; has_data: boolean; revenue: number; cost: number; expenses: number; profit: number; margin: number | null; uncosted: number; unpaid: number };
-type Expense = { id: number; description: string; amount: number; date: string };
+type Month = { month: string; label: string; has_data: boolean; revenue: number; cost: number; expenses: number; tax: number; profit: number; margin: number | null; uncosted: number; unpaid: number };
+type Expense = { id: number; description: string; amount: number; date: string; fixed: boolean; tax: boolean };
 type Data = {
   name: string;
   month: string;
@@ -36,14 +35,16 @@ type Data = {
   months: Month[];
   reading: { happening: string[]; todo: string[] };
   expenses: Expense[];
-  can_repeat: boolean;
+  star: { name: string; profit: number; quantity: number } | null;
   changes: { id: number; action: string; who: string; amount: number | null; notes: string; when: string }[];
 };
-type Tab = "resumo" | "despesas" | "pratos" | "mexidas";
+type Tab = "resumo" | "despesas" | "mexidas";
 
-const QUICK = ["Renda", "Salários", "Energia", "Água", "Gás", "Internet"];
+const QUICK = ["Renda", "Salários", "Energia", "Água", "Gás", "Internet", "Imposto"];
+/* o que se paga todos os meses já vem marcado para repetir */
+const MONTHLY = ["Renda", "Salários", "Internet"];
 
-const NAV = [["resumo", "Resumo", LayoutGrid], ["despesas", "Despesas", Receipt], ["pratos", "Pratos", Utensils], ["mexidas", "Alterações", History]] as const;
+const NAV = [["resumo", "Resumo", LayoutGrid], ["despesas", "Despesas", Receipt], ] as const;
 const short = new Intl.NumberFormat("pt-PT", { notation: "compact", maximumFractionDigits: 1 });
 const PANEL = "rounded-2xl border border-(--line) bg-(--card)";
 const CHIP = "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-(--line) bg-(--soft) text-(--muted)";
@@ -81,7 +82,7 @@ export default function KontaPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ description: "", amount: "", date: today() });
+  const [form, setForm] = useState({ description: "", amount: "", date: today(), fixed: false, tax: false });
   const [removing, setRemoving] = useState<Expense | null>(null);
   const ready = gate.status === "ok";
 
@@ -112,10 +113,10 @@ export default function KontaPage() {
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const ok = await run(() => api(`${slug}/expenses`, "POST", { description: form.description, amount: Number(form.amount), date: form.date }), "Despesa registada.");
+    const ok = await run(() => api(`${slug}/expenses`, "POST", { description: form.description, amount: Number(form.amount), date: form.date, fixed: form.fixed, tax: form.tax }), "Despesa registada.");
     if (ok) {
       setMonth(form.date.slice(0, 7));
-      setForm({ description: "", amount: "", date: today() });
+      setForm({ description: "", amount: "", date: today(), fixed: false, tax: false });
     }
   };
 
@@ -128,7 +129,7 @@ export default function KontaPage() {
   const peak = nice(Math.max(1, ...(data?.months.map((m) => Math.abs(m.profit)) ?? [])));
   const losses = data?.months.some((m) => m.profit < 0);
   const logout = () => void signOut().catch((e: Error) => setNotice(e.message));
-  const current = NAV.find(([id]) => id === tab)!;
+  const current = NAV.find(([id]) => id === tab) ?? (["mexidas", "Alterações", History] as const);
   const Current = current[2];
   const side = "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-medium text-(--muted) transition-colors hover:bg-(--soft) hover:text-(--ink)";
 
@@ -166,7 +167,7 @@ export default function KontaPage() {
           <button type="button" onClick={logout} aria-label="Terminar sessão" className={iconButton}><LogOut size={18} strokeWidth={1.6} /></button>
         </header>
         <div className="mb-3 flex justify-center md:hidden">
-          <Segmented value={tab} options={NAV.map(([id, label]) => [id, label])} onChange={setTab} />
+          <Segmented<Tab> value={tab} options={NAV.map(([id, label]) => [id, label])} onChange={setTab} />
         </div>
 
         <div className="md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-hidden md:rounded-[24px] md:border md:border-(--line) md:bg-(--shell)">
@@ -183,34 +184,57 @@ export default function KontaPage() {
               <div className="mx-auto max-w-[960px] space-y-4">
                 {tab === "resumo" && (
                   <>
-                    <section className={`${PANEL} grid overflow-hidden xl:grid-cols-[1.7fr_1fr_1fr_1fr]`}>
-                      <div className={`p-5 sm:p-6 ${verdict === "gain" ? "bg-emerald-600/[0.06]" : verdict === "loss" ? "bg-red-600/[0.06]" : ""}`}>
-                        <p className={`flex items-center gap-2 text-[14px] font-semibold ${verdict === "gain" ? "text-emerald-600" : verdict === "loss" ? "text-red-600" : "text-(--muted)"}`}>
-                          <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-current" />
-                          {verdict === "gain" ? (data.current ? "Estás a ganhar" : "Ganhaste") : verdict === "loss" ? (data.current ? "Estás a perder" : "Perdeste") : verdict === "even" ? "Nem ganho nem perda" : verdict === "empty" ? "Sem registos" : "Ainda não dá para saber"}
-                        </p>
-                        <p className="mt-3 whitespace-nowrap text-[40px] font-semibold leading-none tracking-[-0.045em] tabular-nums">{verdict === "unknown" ? "—" : kz(Math.abs(now.profit))}</p>
-                        <p className="mt-2.5 text-[12.5px] text-(--muted)">
-                          {now.label}{data.current ? ", até hoje" : ""}
-                        </p>
-                        {verdict === "unknown" && (
-                          <button type="button" onClick={() => (missing === "despesas" ? setTab("despesas") : router.push(`/admin/${slug}?v=menu`))} className={`${primary} mt-4`}>
-                            {missing === "despesas" ? "Registar despesas" : "Preencher custos"}
-                          </button>
+                    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+                      <div className="flex flex-col gap-4">
+                        <section className={`${PANEL} flex flex-1 flex-col justify-center p-5 sm:p-6 ${verdict === "gain" ? "!bg-emerald-600/[0.07]" : verdict === "loss" ? "!bg-red-600/[0.07]" : ""}`}>
+                          <p className={`flex items-center gap-2 text-[14px] font-semibold ${verdict === "gain" ? "text-emerald-600" : verdict === "loss" ? "text-red-600" : "text-(--muted)"}`}>
+                            <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-current" />
+                            {verdict === "gain" ? (data.current ? "Estás a ganhar" : "Ganhaste") : verdict === "loss" ? (data.current ? "Estás a perder" : "Perdeste") : verdict === "even" ? "Nem ganho nem perda" : verdict === "empty" ? "Sem registos" : "Ainda não dá para saber"}
+                          </p>
+                          <p className="mt-4 whitespace-nowrap text-[44px] font-semibold leading-none tracking-[-0.05em] tabular-nums">{verdict === "unknown" ? "—" : kz(Math.abs(now.profit))}</p>
+                          <p className="mt-3 text-[12.5px] text-(--muted)">
+                            Lucro líquido · {now.label}{data.current ? ", até hoje" : ""}
+                          </p>
+                          {verdict === "unknown" && (
+                            <button type="button" onClick={() => (missing === "despesas" ? setTab("despesas") : router.push(`/admin/${slug}?v=menu`))} className={`${primary} mt-4`}>
+                              {missing === "despesas" ? "Registar despesas" : "Preencher custos"}
+                            </button>
+                          )}
+                        </section>
+                        {data.star && (
+                          <section className={`${PANEL} flex items-center gap-3 p-4`}>
+                            <span className={CHIP}><Star size={16} strokeWidth={1.6} /></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[12px] text-(--muted)">Prato estrela</span>
+                              <span className="block truncate text-[14.5px] font-semibold">{data.star.name}</span>
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className="block text-[14.5px] font-semibold tabular-nums">{kz(data.star.profit)}</span>
+                              <span className="block text-[11.5px] text-(--muted)">de lucro bruto</span>
+                            </span>
+                          </section>
                         )}
                       </div>
-                      <dl className="grid divide-y divide-(--line) border-t border-(--line) sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:col-span-3 xl:border-l xl:border-t-0">
-                        {([["Entrou", now.revenue], ["Custo dos pratos", -now.cost], ["Despesas", -now.expenses]] as const).map(([label, value]) => (
-                          <div key={label} className="flex items-center justify-between gap-3 px-5 py-4 sm:flex-col sm:items-start sm:justify-center sm:py-5">
-                            <dt className="text-[12.5px] text-(--muted)">{label}</dt>
-                            <dd className="text-right sm:text-left">
-                              <span className="block whitespace-nowrap text-[19px] font-semibold tracking-[-0.02em] tabular-nums">{value < 0 ? "− " : ""}{kz(Math.abs(value))}</span>
-                              {label === "Entrou" && data.current && <span className="block text-[11.5px] tabular-nums text-(--muted)">Hoje {kz(data.today)}</span>}
-                            </dd>
+                      <dl className={`${PANEL} px-5 py-2`}>
+                        {([
+                          ["Faturamento", now.revenue, false],
+                          ["Custo dos pratos", -now.cost, false],
+                          ["Lucro bruto", now.revenue - now.cost, true],
+                          ["Despesas", -now.expenses, false],
+                          ["Lucro operacional", now.revenue - now.cost - now.expenses, true],
+                          ["Impostos", -now.tax, false],
+                          ["Lucro líquido", now.profit, true],
+                        ] as const).map(([label, value, total]) => (
+                          <div key={label} className={`flex items-center justify-between gap-3 py-3 ${total ? "border-t border-(--line) font-semibold" : "text-(--muted)"}`}>
+                            <dt className="text-[13.5px]">
+                              {label}
+                              {label === "Faturamento" && data.current && <span className="block text-[11.5px] tabular-nums">Hoje {kz(data.today)}</span>}
+                            </dt>
+                            <dd className="whitespace-nowrap text-[15px] tabular-nums">{value < 0 ? "− " : ""}{kz(Math.abs(value))}</dd>
                           </div>
                         ))}
                       </dl>
-                    </section>
+                    </div>
 
                     {(data.reading.todo.length > 0 || data.reading.happening.length > 0) && (
                       <section className={PANEL}>
@@ -267,6 +291,9 @@ export default function KontaPage() {
                             )}
                           </div>
                         </section>
+                    <button type="button" onClick={() => setTab("mexidas")} className="mx-auto flex h-10 items-center gap-2 text-[12.5px] text-(--muted) hover:text-(--ink)">
+                      <History size={14} strokeWidth={1.6} /> Ver o que foi anulado ou mudado
+                    </button>
                   </>
                 )}
 
@@ -278,7 +305,7 @@ export default function KontaPage() {
                           <p className="text-[13px] font-semibold">Coloca os dados. O Konta faz as contas.</p>
                           <div className="flex flex-wrap gap-2">
                             {QUICK.map((q) => (
-                              <button key={q} type="button" aria-pressed={form.description === q} onClick={() => setForm({ ...form, description: q })} className={`rounded-lg border px-3 py-1.5 text-[12.5px] ${form.description === q ? "border-(--strong) bg-(--strong) text-(--on-strong)" : "border-(--line)"}`}>{q}</button>
+                              <button key={q} type="button" aria-pressed={form.description === q} onClick={() => setForm({ ...form, description: q, fixed: MONTHLY.includes(q), tax: q === "Imposto" })} className={`rounded-lg border px-3 py-1.5 text-[12.5px] ${form.description === q ? "border-(--strong) bg-(--strong) text-(--on-strong)" : "border-(--line)"}`}>{q}</button>
                             ))}
                           </div>
                           <FloatingInput label="O que foi (renda, salários, gás...)" required maxLength={255} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -286,20 +313,21 @@ export default function KontaPage() {
                             <FloatingInput label="Valor (Kz)" required type="number" min={1} inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
                             <FloatingInput label="Data" required type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
                           </div>
+                          {([["fixed", "Repete todos os meses"], ["tax", "É um imposto"]] as const).map(([key, label]) => (
+                            <label key={key} className="flex cursor-pointer items-center gap-2.5 text-[13px]">
+                              <input type="checkbox" checked={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} className="h-4 w-4 accent-(--strong)" />
+                              {label}
+                            </label>
+                          ))}
                           <button disabled={busy} className={`${primary} w-full`}>Registar despesa</button>
-                          <p className="text-[12px] leading-snug text-(--muted)">Não registes compras de ingredientes: já contam no custo dos pratos.</p>
+                          <p className="text-[12px] leading-snug text-(--muted)">Compras de ingredientes não entram aqui: já estão no custo dos pratos.</p>
                         </form>
                       </section>
-                      {data.can_repeat && (
-                        <button type="button" disabled={busy} onClick={() => run(() => api(`${slug}/expenses/repeat?month=${data.month}`, "POST"), "Despesas copiadas.")} className={`${secondary} w-full`}>
-                          Repetir as despesas do mês anterior
-                        </button>
-                      )}
                     </div>
                     <section className={PANEL}>
                       <div className="flex items-center justify-between gap-3 border-b border-(--line) px-5 py-3.5">
                         <h2 className="text-[13px] font-semibold">{`Despesas de ${now.label.toLowerCase()}`}</h2>
-                        <span className="text-[13px] font-semibold tabular-nums">{kz(now.expenses)}</span>
+                        <span className="text-[13px] font-semibold tabular-nums">{kz(now.expenses + now.tax)}</span>
                       </div>
                       {data.expenses.length === 0 ? <Empty title="Sem despesas neste mês">Regista a renda e os salários para o lucro ser real.</Empty> : (
                         <ul className="divide-y divide-dashed divide-(--line)">
@@ -308,7 +336,7 @@ export default function KontaPage() {
                               <span className={CHIP}><Receipt size={16} strokeWidth={1.6} /></span>
                               <span className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
                                 <span className="block truncate text-[13.5px] font-medium">{x.description}</span>
-                                <span className="block text-[12px] tabular-nums text-(--muted)">{x.date.split("-").reverse().join("/")}</span>
+                                <span className="block text-[12px] tabular-nums text-(--muted)">{x.date.split("-").reverse().join("/")}{x.tax ? " · Imposto" : x.fixed ? " · Todos os meses" : ""}</span>
                               </span>
                               <span className="whitespace-nowrap text-right text-[13.5px] font-semibold tabular-nums sm:w-32">{kz(x.amount)}</span>
                               <button type="button" onClick={() => setRemoving(x)} aria-label={`Apagar ${x.description}`} className={iconButton}><Trash2 size={15} /></button>
@@ -319,8 +347,6 @@ export default function KontaPage() {
                     </section>
                   </div>
                 )}
-
-                {tab === "pratos" && <div className="mx-auto max-w-[860px] space-y-4"><Dishes slug={slug} stamp={0} onEdit={() => router.push(`/admin/${slug}?v=menu`)} /></div>}
 
                 {tab === "mexidas" && (
                   <section className={PANEL}>

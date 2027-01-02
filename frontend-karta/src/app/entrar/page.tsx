@@ -23,7 +23,7 @@ const SLIDES: Slide[] = [
 const MODULES = [
   { key: "konta", label: "Konta", note: "Lucro e despesas", Icon: Wallet, roles: ["owner"] },
   { key: "admin", label: "Gerência", note: "Vendas, menu e mesas", Icon: LayoutDashboard, roles: ["owner", "manager"] },
-  { key: "kds", label: "Cozinha", note: "Os pedidos à medida que chegam", Icon: ChefHat, roles: ["owner", "manager", "kitchen"] },
+  { key: "kds", label: "Cozinha", note: "Os pedidos à medida que chegam", Icon: ChefHat, roles: ["kitchen"] },
   { key: "karta", label: "Menu digital", note: "O que o cliente vê na mesa", Icon: QrCode, roles: ["owner", "manager", "kitchen"] },
 ];
 
@@ -63,6 +63,7 @@ export default function EntrarPage() {
       if (setup?.dishes === 0) return router.replace(`/comecar/${first.slug}`);
     }
     if (signing && data.restaurants?.length === 1 && first?.role === "kitchen" && !isBlocked(first.contract_status)) return router.replace(`/kds/${first.slug}`);
+    if (signing && data.restaurants?.length === 1 && first?.role === "manager" && !first.is_demo && !isBlocked(first.contract_status)) return router.replace(`/admin/${first.slug}`);
     setSession({ ...data, restaurants: data.restaurants ?? [] });
     setForm({ username: "", password: "" });
     setPending(false);
@@ -152,7 +153,7 @@ export default function EntrarPage() {
                 ) : (
                   <>
                     <div className="space-y-2">
-                      {MODULES.filter((m) => m.roles.includes(r.role) || (m.key === "konta" && r.is_demo)).map(({ key, label, note, Icon }, i) => (
+                      {MODULES.filter((m) => m.roles.includes(r.role) || ((m.key === "konta" || m.key === "kds") && r.is_demo)).map(({ key, label, note, Icon }, i) => (
                         <motion.button key={key} type="button" onClick={() => router.push(`/${key}/${r.slug}`)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07, duration: 0.45, ease: EASE }} className="gc-btn group flex w-full items-center gap-3.5 rounded-2xl border border-[#e7eaf0] p-3 text-left">
                           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#101c30] text-[#f5f7fa]">
                             <Icon size={18} strokeWidth={1.6} />

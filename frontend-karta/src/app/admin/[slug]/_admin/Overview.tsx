@@ -7,7 +7,8 @@ import { PeriodSwitch } from "@/app/control/_control/PeriodSwitch";
 import { Card, CardTitle, Empty, ErrorBar } from "@/app/control/_control/kit";
 import { num } from "@/app/control/_control/format";
 import type { Period, Point } from "@/app/control/_control/types";
-import { SalesPanel } from "@/components/growy/SalesPanel";
+import { Orders } from "./Orders";
+import { kz } from "@/lib/admin";
 import { NewtonsCradle } from "@/components/ui/newtons-cradle";
 import { API, mediaUrl } from "@/lib/api";
 import { authFetch } from "@/lib/session";
@@ -61,10 +62,40 @@ function useMetrics(slug: string, period: Period, stamp: number) {
   return { data, error, read, reload: () => setRetry((r) => r + 1) };
 }
 
+const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("pt-AO", { day: "numeric", month: "short" });
+
+/* barras simples: o gerente quer ver a subida ou a queda, e mostrar ao dono */
+function Chart({ series, title }: { series: Point[]; title: string }) {
+  const points = series.filter((p) => !p.future);
+  const max = Math.max(1, ...points.map((p) => p.value));
+  const [picked, setPicked] = useState<number | null>(null);
+  const shown = points[picked ?? points.length - 1];
+  if (!shown) return null;
+  return (
+    <Card className="p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[13px] font-semibold">{title}</p>
+        <p className="text-[12px] text-(--muted)">{day(shown.date)}: <b className="text-(--ink)">{kz(shown.value)}</b></p>
+      </div>
+      <div className="mt-4 flex h-32 items-end gap-[3px] border-b border-(--line)" onPointerLeave={() => setPicked(null)}>
+        {points.map((p, i) => (
+          <button key={p.date} type="button" aria-label={`${day(p.date)}: ${kz(p.value)}`} onPointerEnter={() => setPicked(i)} onClick={() => setPicked(i)} className="flex h-full min-w-0 flex-1 items-end">
+            <span className={cn("block w-full rounded-t-[3px]", p === shown ? "bg-(--ink)" : "bg-(--ink)/15")} style={{ height: `${Math.max(p.value ? 4 : 1, (p.value / max) * 100)}%` }} />
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
   const [period, setPeriod] = useState<Period>("today");
-  const { data, error, read, reload } = useMetrics(slug, period, stamp);
+  const [touched, setTouched] = useState(0);
+  const { data, error, read, reload } = useMetrics(slug, period, stamp + touched);
   const stale = !!data && data.period !== period;
+  const when = data?.period === "today" ? "de hoje" : "do mês";
+  const margin = data?.margin;
+  const known = !!margin && (margin.base > 0 || !data?.sales.value);
 
   return (
     <>
@@ -77,30 +108,43 @@ export function Overview({ slug, stamp }: { slug: string; stamp: number }) {
         !error && <div className="flex h-60 items-center justify-center"><NewtonsCradle color="var(--ink)" /></div>
       ) : (
         <div className={cn("space-y-4 transition-opacity duration-300", stale && "opacity-60")}>
-          <SalesPanel
-            key={data.period}
-            replay={read.stamp}
-            data={{ period: data.period === "today" ? "today" : "month", sales: data.sales, orders: data.orders, ticket: data.ticket.value, unpaid: data.unpaid.value, cancelled: data.cancelled?.value, top: data.top[0]?.name, series: data.series }}
-          >
-          <Card className="p-6">
-            <CardTitle title="Mais vendidos" />
-            {data.top.length === 0 ? (
-              <Empty title="Ainda sem pedidos" />
-            ) : (
-              <ul className="mt-3 divide-y divide-(--line)">
-                {data.top.slice(0, 3).map((t) => (
-                  <li key={t.name} className="flex items-center gap-3 py-3">
-                    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--soft) text-(--muted)">
-                      {t.image_url ? <Image src={mediaUrl(t.image_url)} alt="" fill unoptimized sizes="48px" className="object-cover" /> : <Utensils size={16} />}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{t.name}</span>
-                    <span className="shrink-0 text-[14px] font-semibold tabular-nums">{num(t.quantity)}×</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          </SalesPanel>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { label: `Faturamento ${when}`, value: kz(data.sales.value), change: data.sales.change },
+              { label: `Lucro bruto ${when}`, value: known ? kz(margin.value) : "—", note: !known ? "Falta o custo dos pratos" : margin.complete ? "Depois do custo dos pratos" : "Só pratos com custo" },
+              { label: `Pedidos ${when}`, value: num(data.orders.value), change: data.orders.change },
+              { label: "Falta cobrar", value: kz(data.unpaid.value) },
+            ].map((f) => (
+              <div key={f.label} className="rounded-2xl border border-(--line) bg-(--card) p-4 sm:p-5">
+                <dt className="text-[12.5px] text-(--muted)">{f.label}</dt>
+                <dd className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.035em] tabular-nums sm:text-[26px]">{f.value}</dd>
+                {f.note && <dd className="mt-1.5 text-[11.5px] text-(--muted)">{f.note}</dd>}
+                {typeof f.change === "number" && <dd className={cn("mt-1.5 text-[11.5px] font-semibold", f.change >= 0 ? "text-[#1d6b45]" : "text-[#a33a2b]")}>{f.change >= 0 ? "↗ subiu" : "↘ desceu"} {num(Math.abs(f.change))}%</dd>}
+              </div>
+            ))}
+          </dl>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <Chart key={data.period} series={data.series} title={data.period === "today" ? "Últimos dias" : "Dia a dia"} />
+            <Card className="p-5">
+              <CardTitle title="Pratos mais pedidos" />
+              {data.top.length === 0 ? (
+                <Empty title="Ainda sem pedidos" />
+              ) : (
+                <ul className="mt-2 divide-y divide-(--line)">
+                  {data.top.slice(0, 3).map((t) => (
+                    <li key={t.name} className="flex items-center gap-3 py-2.5">
+                      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--soft) text-(--muted)">
+                        {t.image_url ? <Image src={mediaUrl(t.image_url)} alt="" fill unoptimized sizes="40px" className="object-cover" /> : <Utensils size={15} />}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{t.name}</span>
+                      <span className="shrink-0 text-[14px] font-semibold tabular-nums">{num(t.quantity)}×</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+          <Orders slug={slug} stamp={stamp} onChange={() => setTouched((n) => n + 1)} />
         </div>
       )}
     </>

@@ -38,9 +38,12 @@ def list_orders(request, slug: str):
     hide_money = Membership.objects.filter(
         user=request.auth, restaurant=restaurant, role=Membership.Role.KITCHEN
     ).exists()
-    # a cozinha só vê o que tem para fazer e o que acabou de sair: nada de histórico do dia
-    kitchen_queue = Q(status__in=["received", "preparing"], created_at__gte=services.day_start() - timedelta(days=1)) | Q(
-        status="delivered", created_at__gte=timezone.now() - timedelta(minutes=45)
+    # a cozinha vê a fila (novo, em preparo, pronto) e o que foi pago há pouco: nada de histórico do dia
+    yesterday = services.day_start() - timedelta(days=1)
+    kitchen_queue = (
+        Q(status__in=["received", "preparing"], created_at__gte=yesterday)
+        | Q(status="delivered", payment_status="pending", created_at__gte=yesterday)
+        | Q(status="delivered", payment_status="paid", paid_at__gte=timezone.now() - timedelta(minutes=45))
     )
     orders = (
         Order.objects.filter(restaurant=restaurant)
@@ -66,7 +69,7 @@ def list_orders(request, slug: str):
             "order_code": o.order_code,
             "table_number": o.table_number,
             "status": o.status,
-            "payment_status": "pending" if hide_money else o.payment_status,
+            "payment_status": o.payment_status,
             "total_amount": None if hide_money else float(o.total_amount),
             "created_at": o.created_at.isoformat(),
             "items": [
@@ -98,7 +101,13 @@ def set_status(request, order_id: int, payload: StatusIn):
 
 @router.patch("/orders/{order_id}/payment")
 def set_paid(request, order_id: int, payload: PaymentIn):
-    before = item(request, Order, order_id, MANAGE)
+    # quem entrega na mesa confirma o pagamento; fica registado quem foi. Devolver continua a ser de quem gere
+    before = item(request, Order, order_id, ANY_STAFF)
+    # marcar pago fecha o pedido: a cozinha só o faz depois de pronto, para nenhum saltar a fila
+    if before.status != "delivered" and Membership.objects.filter(
+        user=request.auth, restaurant_id=before.restaurant_id, role=Membership.Role.KITCHEN
+    ).exists():
+        raise HttpError(409, "Marca primeiro como pronto.")
     already = before.payment_status == "paid"
     order = services.mark_paid(order_id)
     if not already and order.payment_status == "paid":

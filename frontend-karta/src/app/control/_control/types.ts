@@ -18,6 +18,9 @@ export interface Client {
   payments_count: number;
   orders_30d: number;
   last_order_at: string | null;
+  owner_login_at: string | null;
+  dishes_without_cost: number;
+  expenses_this_month: boolean;
 }
 export interface Payment {
   id: number;

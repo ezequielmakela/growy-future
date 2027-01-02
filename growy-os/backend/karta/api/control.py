@@ -24,7 +24,7 @@ from ninja.throttling import AnonRateThrottle
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .. import reports as money, services
-from ..models import ControlAudit, Membership, Order, Payment, Product, Restaurant
+from ..models import ControlAudit, Expense, Membership, Order, Payment, Product, Restaurant
 from ..schemas import LoginIn
 from . import auth as accounts
 
@@ -204,6 +204,18 @@ def _client_rows(restaurants):
         .order_by()
     }
     latest = _latest_payments()
+    # sinais de quem está a deixar de usar
+    logins = dict(
+        Membership.objects.filter(restaurant_id__in=ids, role=Membership.Role.OWNER)
+        .values_list("restaurant_id").annotate(last=Max("user__last_login")).order_by()
+    )
+    uncosted = dict(
+        Product.objects.filter(restaurant_id__in=ids, is_active=True, cost_price__lte=0)
+        .values_list("restaurant_id").annotate(n=Count("id")).order_by()
+    )
+    spent = set(
+        Expense.objects.filter(restaurant_id__in=ids, date__gte=timezone.localdate().replace(day=1)).values_list("restaurant_id", flat=True)
+    )
 
     rows = []
     for r in restaurants:
@@ -227,6 +239,9 @@ def _client_rows(restaurants):
                 "payments_count": total.get("count", 0),
                 "orders_30d": use.get("recent", 0),
                 "last_order_at": _iso(use.get("last")),
+                "owner_login_at": _iso(logins.get(r.pk)),
+                "dishes_without_cost": uncosted.get(r.pk, 0),
+                "expenses_this_month": r.pk in spent,
             }
         )
     return rows
